@@ -356,18 +356,41 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
 /// and the task fails, both at once. `SecureSocket.startConnect` can only
 /// stop the connecting: with a server that takes the connection and never
 /// answers, its handshake, and the connection, stay open for good.
+///
+/// The task gives itself up when nobody has taken the connection within
+/// [reachTimeout]. The handshake is not counted: that somebody is there is
+/// known by then, and a handshake takes as long as the slower of the two
+/// devices needs for it. A phone that has just started the app may be busy
+/// for longer than an address without a device is worth waiting for.
 Future<ConnectionTask<SecureSocket>> startTlsConnect(
   String host,
   int port, {
   required SecurityContext context,
   required bool Function(X509Certificate certificate) onBadCertificate,
+  Duration? reachTimeout,
   Duration closeLinger = kCloseLinger,
 }) async {
   final connecting = await RawSocket.startConnect(host, port);
   final secured = Completer<SecureSocket>();
   _Plain? plain;
+  Timer? reaching;
+  void giveUp(String why) {
+    reaching?.cancel();
+    connecting.cancel();
+    // A handshake given up is reset, as on the listener's side.
+    plain?.end(reset: !secured.isCompleted);
+    if (!secured.isCompleted) secured.completeError(SocketException(why));
+  }
+
+  if (reachTimeout != null) {
+    reaching = Timer(
+      reachTimeout,
+      () => giveUp('Nobody took the connection within $reachTimeout'),
+    );
+  }
   connecting.socket.then(
     (raw) {
+      reaching?.cancel();
       if (secured.isCompleted) {
         raw.close();
         return;
@@ -394,19 +417,14 @@ Future<ConnectionTask<SecureSocket>> startTlsConnect(
       );
     },
     onError: (Object error, StackTrace stack) {
+      reaching?.cancel();
       if (!secured.isCompleted) secured.completeError(error, stack);
     },
   );
-  return ConnectionTask.fromSocket(secured.future, () {
-    connecting.cancel();
-    // A handshake given up is reset, as on the listener's side.
-    plain?.end(reset: !secured.isCompleted);
-    if (!secured.isCompleted) {
-      secured.completeError(
-        const SocketException('The connection was given up'),
-      );
-    }
-  });
+  return ConnectionTask.fromSocket(
+    secured.future,
+    () => giveUp('The connection was given up'),
+  );
 }
 
 /// The plain socket under a TLS one, as Dart's TLS sees it: all goes

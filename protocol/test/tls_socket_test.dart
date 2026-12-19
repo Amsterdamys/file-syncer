@@ -191,6 +191,26 @@ Future<List<int>> clientHello() async {
   return hello;
 }
 
+/// A way to [port] that takes every connection at once, and lets nothing
+/// through for the first [delay]: a device that is slow to answer.
+Future<ServerSocket> slowDoor(int port, Duration delay) async {
+  final door = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+  door.listen((near) async {
+    near.done.ignore();
+    await Future<void>.delayed(delay);
+    final far = await Socket.connect(InternetAddress.loopbackIPv4, port);
+    far.done.ignore();
+    for (final (one, other) in [(near, far), (far, near)]) {
+      one.listen(
+        other.add,
+        onError: (Object _) => other.destroy(),
+        onDone: other.destroy,
+      );
+    }
+  });
+  return door;
+}
+
 /// How a connection ended, as [Keeper.ended] tells it, or 'nothing'.
 String howItEnded(Object? end) => switch (end) {
   null => 'a plain end',
@@ -988,6 +1008,57 @@ void main() {
         {'FIN_WAIT_1': waiting, 'the device sees': howItEnded(seen)},
         {'FIN_WAIT_1': Platform.isMacOS ? 0 : null, 'the device sees': 'reset'},
       );
+    });
+  });
+
+  group('the time to take a connection, which its handshake does not have '
+      'to share', () {
+    Future<ConnectionTask<SecureSocket>> connect(
+      String host,
+      int port,
+      Duration within,
+    ) => startTlsConnect(
+      host,
+      port,
+      context: clientContext(),
+      onBadCertificate: (_) => true,
+      reachTimeout: within,
+    );
+
+    test(
+      'an address where nobody takes it is given up in that time',
+      () async {
+        final watch = Stopwatch()..start();
+        final task = await connect(
+          '127.0.0.2',
+          listener.port,
+          const Duration(milliseconds: 300),
+        );
+        await expectLater(
+          task.socket.timeout(const Duration(seconds: 3)),
+          throwsA(isA<SocketException>()),
+        );
+        expect(watch.elapsedMilliseconds, inInclusiveRange(250, 1500));
+      },
+      // Nobody has that address on a Mac: what is sent there gets no answer,
+      // and does not leave the computer.
+      skip: Platform.isMacOS ? false : 'answered on other systems',
+    );
+
+    test('one that takes it at once may be slow with the handshake', () async {
+      final slow = await slowDoor(
+        listener.port,
+        const Duration(milliseconds: 500),
+      );
+      addTearDown(slow.close);
+      final task = await connect(
+        '127.0.0.1',
+        slow.port,
+        const Duration(milliseconds: 200),
+      );
+      final socket = await task.socket.timeout(const Duration(seconds: 3));
+      expect(socket.peerCertificate, isNotNull);
+      socket.destroy();
     });
   });
 

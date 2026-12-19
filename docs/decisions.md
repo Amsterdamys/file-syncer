@@ -4319,3 +4319,34 @@ All of what follows is the builder's call.
 - **The list stays until the review lies over it.** As first built it
   went, and then the review came: Home shone through for a moment
   (seen in a film of the emulator's screen).
+
+## A device that is there and slow is not offline (2026-12-19)
+
+Found by chance, while Recent files was tried on the Android emulator: the
+Mac beside it was shown offline in some searches, though it answered the
+same question from a terminal 25 times out of 25, within about a tenth of
+a second. The app was started ten times in a row and its own log read for
+how the check of the announced Mac ended. The published 2.5.0 proved it
+in 3 of 9 checks, the version with this change in 10 of 10.
+
+- **The cause:** the half second that an address gets to take the
+  connection had counted the TLS handshake as well since 2.0. It is meant
+  for the addresses that belong to nobody, hundreds of them, each of which
+  costs all of it. A device takes the connection at once, but the
+  handshake needs both devices' hands, and an app that has just started is
+  busy with its first pictures and 128 questions for longer than that.
+- **Now the half second ends when somebody takes the connection**
+  (`reachTimeout`, in `startTlsConnect`). The handshake and the answer have
+  the rest of the question's two seconds. An address without a device
+  costs what it did.
+- **An announced device has the two seconds for the connecting too:** it
+  says that it is there, and is one, not hundreds. A packet lost on the
+  Wi-Fi is sent again only after about a second.
+- **What it costs:** an address that takes the connection and then keeps
+  TLS waiting holds its place for two seconds instead of half a second.
+  Only something hostile in the home network is likely to do that. 200 of
+  them would hold up the check of a newly announced device for 25 seconds
+  (it was 6); the asking of every address does not wait for those places,
+  and finds it anyway.
+- **Sending is as it was:** three seconds for the connecting and the
+  handshake together.

@@ -608,6 +608,17 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   second times four. A second search right after the first is much
   faster, because the system remembers for a while which addresses did
   not answer.
+- **A limit for "nobody is there" must end when somebody takes the
+  connection.** Ours counted the TLS handshake too, and an app that had
+  just started, busy for half a second, gave up devices that had taken its
+  connection long before (2026-12-19). The log of the app shows it:
+  "Check of …: no answer" in one start and "proved" in the next, at the
+  same address. Count a dozen starts (`am force-stop`, `am start`) of both
+  versions before believing a change made it better or worse.
+- **An address that never answers, for a test:** `127.0.0.2` on a Mac.
+  Nobody has it, and nothing sent there leaves the computer (other
+  systems answer it as `127.0.0.1`). A server with a full queue is none:
+  macOS resets what comes after.
 - **To try such code on the real network without touching the owner's
   app:** a throwaway test file under `app/test/` whose name does not end
   in `_test.dart`, run with `flutter test <file>` and deleted afterwards.
@@ -1592,6 +1603,12 @@ afterwards. Things the emulator showed correctly: discovery,
 sending both ways, questions, notifications, background receiving, a
 restart, forced Doze.
 
+**Recent files and the media picker do not see what `adb push` brought**
+until Android looks over its storage:
+`adb shell content call --method scan_volume --uri content://media --arg external_primary`.
+What the app receives is there at once: it tells Android of each file
+itself (`scanFiles`).
+
 To send from the emulator's app, play the other device on the Mac: the
 `receiver` package on a port of its own, listening on every address of
 the Mac (not only the loopback: the emulator comes in over the Mac's
@@ -1940,19 +1957,20 @@ a person at the screen does. What worked on 2026-12-02:
 ### Play the sender from the terminal
 
 To see what the phone app does when something arrives, without a second
-device: a throwaway Dart script outside the project imports the app's own
-`PeerClient` (`package:screensync/src/peer_client.dart`, pure Dart), the
-protocol and the token, and does what `SendRunner` does: `offer`, `check`
-once a second while the answer is "asking", `upload` each file, `done`.
-Run it with the app's packages:
-`dart --packages=app/.dart_tool/package_config.json <script> …`, against
-`adb forward tcp:<local> tcp:8765`. Since 2.0 the script needs the
-emulator's key: add the emulator to a played device (or the other way
-round) so that the script holds a throwaway key, make its bearer and
-certificate check with `CircleKey` and `circleClient`, and talk HTTPS.
-The script prints states only ("asking", "accepted", "saved"), never the
-key, the bearer or a header. Remove
-the forward afterwards.
+device: a throwaway file under `app/test/` whose name does not end in
+`_test.dart`, with one plain `test()` that uses the app's own `PeerClient`
+and does what `SendRunner` does: `offer`, `check` once a second while the
+answer is "asking", `upload` each file with its `index`, `done`. Run it
+with `flutter test <file>` (plain `dart` cannot: `PeerClient` takes
+Flutter's `Listenable` since 2.0), against
+`adb forward tcp:<local> tcp:8765`, and delete it afterwards. It needs the
+emulator's key: add the emulator to a second copy of the Mac app (or the
+other way round) and read the key from that copy's `settings.json`. Make
+`CircleIdentity.of(key)` **once** and give `access` the same object every
+time: a new one each time counts as a changed key, and every answer is
+thrown away (`offer` gives `null`, though the phone said yes). Print
+states only ("asking", "accepted", "saved"), never the key, the bearer or
+a header. Remove the forward afterwards.
 
 ### Check a shared link
 

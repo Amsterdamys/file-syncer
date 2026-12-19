@@ -1687,6 +1687,31 @@ void main() {
       await eventually(() => device.ended() == 1);
     });
 
+    test('has the whole of that limit, though an address where nobody takes '
+        'the connection has less', () async {
+      final device = await mute();
+      final http = circleClient(
+        testIdentity,
+        connectTimeout: const Duration(milliseconds: 900),
+        reachTimeout: const Duration(milliseconds: 200),
+      );
+      addTearDown(() => http.close(force: true));
+      final watch = Stopwatch()..start();
+      await expectLater(
+        http.getUrl(Uri.parse('https://127.0.0.1:${device.port}/who')),
+        throwsA(isA<SocketException>()),
+      );
+      expect(watch.elapsedMilliseconds, inInclusiveRange(800, 2500));
+      if (!Platform.isMacOS) return;
+      // Nobody has this address on a Mac, and nothing sent there leaves it.
+      watch.reset();
+      await expectLater(
+        http.getUrl(Uri.parse('https://127.0.0.2:${device.port}/who')),
+        throwsA(isA<SocketException>()),
+      );
+      expect(watch.elapsedMilliseconds, inInclusiveRange(150, 800));
+    });
+
     test('a client closed while it waits closes the connection too', () async {
       final device = await mute();
       final http = circleClient(

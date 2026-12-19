@@ -15,18 +15,34 @@ import 'package:screensync_protocol/tls_socket.dart';
 ///
 /// The client checks against the [identity] it was made with, for as long
 /// as it lives: a client for another key is another client.
-HttpClient circleClient(CircleIdentity? identity, {Duration? connectTimeout}) =>
-    _tlsClient(
-      (certificate) =>
-          identity != null && holdsCircleKey(certificate.der, identity),
-      connectTimeout,
-    );
+///
+/// [connectTimeout] is how long a connection may take to be there, its
+/// handshake included; [reachTimeout], how long of it an address gets to
+/// take the connection at all. The second is for asking many addresses,
+/// most of which belong to nobody: one that has taken the connection is a
+/// device, which may be slow, or this one is.
+HttpClient circleClient(
+  CircleIdentity? identity, {
+  Duration? connectTimeout,
+  Duration? reachTimeout,
+}) => _tlsClient(
+  (certificate) =>
+      identity != null && holdsCircleKey(certificate.der, identity),
+  connectTimeout: connectTimeout,
+  reachTimeout: reachTimeout,
+);
 
 /// An HTTPS client that takes any certificate: for a device that is being
 /// added, which has no key yet to check one with. Nothing secret of a
-/// circle may go through it.
-HttpClient anyCertificateClient({Duration? connectTimeout}) =>
-    _tlsClient((_) => true, connectTimeout);
+/// circle may go through it. The two times are those of [circleClient].
+HttpClient anyCertificateClient({
+  Duration? connectTimeout,
+  Duration? reachTimeout,
+}) => _tlsClient(
+  (_) => true,
+  connectTimeout: connectTimeout,
+  reachTimeout: reachTimeout,
+);
 
 /// The client that [circleClient] and [anyCertificateClient] are, with a
 /// check of the test's own: so that a test can see that the server's own
@@ -36,7 +52,7 @@ HttpClient anyCertificateClient({Duration? connectTimeout}) =>
 HttpClient checkedClient(
   bool Function(X509Certificate certificate) accepts, {
   Duration? connectTimeout,
-}) => _tlsClient(accepts, connectTimeout);
+}) => _tlsClient(accepts, connectTimeout: connectTimeout);
 
 /// An HTTPS client whose every connection is TLS 1.2 or later, kept only
 /// when the server's own certificate passes [accepts]. No roots are
@@ -49,14 +65,16 @@ HttpClient checkedClient(
 /// too, before the connection is handed to the client: no byte of a request
 /// goes out before both checks have passed.
 ///
-/// [connectTimeout] counts the handshake as well as the connecting. Given
-/// up, by that time or by closing the client, a connection is closed at
-/// once, wherever it is ([startTlsConnect]): a device that takes the
-/// connection and never answers its TLS keeps nothing open here.
+/// [connectTimeout] counts the handshake as well as the connecting,
+/// [reachTimeout] the connecting alone. Given up, by either time or by
+/// closing the client, a connection is closed at once, wherever it is
+/// ([startTlsConnect]): a device that takes the connection and never
+/// answers its TLS keeps nothing open here.
 HttpClient _tlsClient(
-  bool Function(X509Certificate certificate) accepts,
+  bool Function(X509Certificate certificate) accepts, {
   Duration? connectTimeout,
-) {
+  Duration? reachTimeout,
+}) {
   final context = SecurityContext(withTrustedRoots: false)
     ..minimumTlsProtocolVersion = TlsProtocolVersion.tls1_2;
   return HttpClient(context: context)
@@ -70,6 +88,7 @@ HttpClient _tlsClient(
         url.port,
         context: context,
         onBadCertificate: accepts,
+        reachTimeout: reachTimeout,
       );
       // Given up by the client (its time ran out, or it was closed) just as
       // TLS came up: the connection that comes up after all is closed.

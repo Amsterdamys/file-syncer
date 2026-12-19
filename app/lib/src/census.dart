@@ -229,7 +229,7 @@ class Census {
     this.ask,
     this.port = kPort,
     this.atOnce = 64,
-    this.connectTimeout = const Duration(milliseconds: 500),
+    this.reachTimeout = const Duration(milliseconds: 500),
   });
 
   final Stream<Sighting> Function() announced;
@@ -244,7 +244,10 @@ class Census {
 
   /// How many addresses are asked at the same time.
   final int atOnce;
-  final Duration connectTimeout;
+
+  /// How long an address gets to take the connection, as in the direct
+  /// search.
+  final Duration reachTimeout;
 
   HttpClient? _client;
 
@@ -252,7 +255,8 @@ class Census {
     final given = ask;
     if (given != null) return given(base);
     final client = _client ??= anyCertificateClient(
-      connectTimeout: connectTimeout,
+      connectTimeout: kQuestionTime,
+      reachTimeout: reachTimeout,
     );
     return askAnyone(client, base);
   }

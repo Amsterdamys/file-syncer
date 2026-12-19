@@ -17,6 +17,26 @@ final otherKey = CircleKey(List.generate(32, (i) => 100 + i));
 /// Another circle: its devices are somebody else's.
 final otherIdentity = CircleIdentity.of(otherKey);
 
+/// A way to [port] that takes every connection at once, and lets nothing
+/// through for the first [delay]: a device that is slow to answer.
+Future<ServerSocket> slowDoor(int port, Duration delay) async {
+  final door = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+  door.listen((near) async {
+    near.done.ignore();
+    await Future<void>.delayed(delay);
+    final far = await Socket.connect(InternetAddress.loopbackIPv4, port);
+    far.done.ignore();
+    for (final (one, other) in [(near, far), (far, near)]) {
+      one.listen(
+        other.add,
+        onError: (Object _) => other.destroy(),
+        onDone: other.destroy,
+      );
+    }
+  });
+  return door;
+}
+
 /// A stranger's certificate made to pass for one of [circle]: the stranger's
 /// own P-256 key and its own subject, with the subject of the circle's
 /// certificate as its issuer, so that a verifier links the two. It is

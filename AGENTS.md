@@ -43,10 +43,12 @@ reaches strangers with the next release: `docs/releasing.md`.
 - `protocol/`: pure Dart. What every device must agree on: port, addresses,
   field names, device ids and names, the key and what is made from it
   (`circle.dart`), the circle's certificate (`certificate.dart`), adding
-  a device with SPAKE2 (`join.dart`, `spake2.dart`), the TLS sockets.
-  `lib/token.dart` is generated and not in git.
+  a device with SPAKE2 (`join.dart`, `spake2.dart`), the TLS sockets, and
+  what a shared link is locked with (`link.dart`, `seal.dart`,
+  `x25519.dart`). `lib/token.dart` is generated and not in git.
 - `receiver/`: pure Dart. The receiving side: the HTTP server, saving files,
-  asking, time limits.
+  asking, time limits. Also the server of a shared link
+  (`link_server.dart`), which only gives.
 - `app/`: the one Flutter app for Android, macOS and Windows.
   `lib/main.dart` starts `desktop_main.dart` (Mac, Windows) or
   `phone_main.dart`. Native parts: Swift under `app/macos/Runner/`, Kotlin
@@ -60,6 +62,9 @@ reaches strangers with the next release: `docs/releasing.md`.
   `activity*.dart` files there (the records and their writing, its
   pages, and sending again from a record):
   `docs/how-it-works.md`, "Activity".
+  Sharing by link, with somebody who has only a browser, is the `link_*`
+  files there and the page in `app/assets/link/`; **Recent files** is the
+  `recent_*` files.
 - `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
   the app on that system), `allow_mac.sh` (lets macOS open a downloaded
   app: takes its quarantine mark away; `make allow` from the
@@ -71,6 +76,10 @@ reaches strangers with the next release: `docs/releasing.md`.
   each version, in a few lines, for that file), `release_key_check.sh` (refuses
   another key than the published one), `make_token.sh` (create the token
   once),
+  `check_link_page.mjs` (uses the page of a shared link in a real Chrome
+  as a person would; `app/tool/link_page.dart` shares files from a
+  terminal for it), `make_link_cipher.sh` (that page's cipher, out of two
+  audited packages),
   `make_icons.sh` (every icon file from the approved drawings),
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
   and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
@@ -99,6 +108,7 @@ tool/make_token.sh                      # once: writes protocol/lib/token.dart
 (cd receiver && dart test)
 (cd app && flutter test)
 (cd app && flutter analyze)             # must be clean; also `dart analyze` in protocol/ and receiver/
+node tool/check_link_page.mjs           # after a change to the page of a shared link or its server
 tool/install_mac.sh                     # build + install the Mac app into /Applications
 make allow                              # a downloaded Mac app that macOS will not open: allow it
 # on Windows: powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
@@ -108,8 +118,8 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-18: protocol 161 tests, receiver 283,
-app 4342. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-19: protocol 206 tests, receiver 329,
+app 4577. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

@@ -1,3 +1,8 @@
+// A busy computer needs longer than the 30 s a test has for the 128 MB that
+// one of these sends. They are about what arrives, not about the time.
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

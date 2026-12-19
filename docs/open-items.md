@@ -24,9 +24,11 @@ Chrome, and in the simulator's Safari. After the review of 2026-12-19
 (half a key in the link) only the page in Chrome, with the app's own
 server started from a terminal.
 
-**Seen of Recent files:** the same emulator (the list, the ticks kept
-over a look at another app, the review, also for a link) and a copy of
-the Mac app with a home folder of its own.
+**Seen of Recent files:** the same emulator (the list, with what had just
+arrived on top, an old photo among it; the ticks kept over a look at
+another app; the review, also for a link; two files sent on from it) and
+a copy of the Mac app with a home folder of its own (the list and the
+review).
 
 **Seen by nobody yet:**
 
@@ -43,6 +45,12 @@ the Mac app with a home folder of its own.
   came there. The code for it has only been compiled on the Mac.
 - How Recent files looks with a real phone's clutter: what other folders
   programs fill with files nobody sends.
+
+**Also in it: a device that is there and slow is no longer shown offline**
+(`docs/decisions.md`, 2026-12-19). Seen on the Android emulator: ten
+starts, ten times found, where 2.5.0 missed it in most. Not seen on a
+real phone, where it should show as devices that are green at once after
+the app starts.
 
 **Not built, on purpose or for later:**
 
@@ -630,9 +638,11 @@ emulator or a simulator.
 - **Whether two seconds are enough for a device that is there**
   (`Search.isThere`): a phone in power saving, or a computer that is
   just waking, may take longer to accept a connection. It would then be
-  shown offline until the search that follows finds it (that search
-  gives each address half a second, so it may not), while a send to it
-  still goes through, since it tries for longer. Not measured.
+  shown offline until the search that follows finds it (since
+  2026-12-19 that search gives an announced device two seconds as well,
+  and any address that takes the connection the rest of them), while a
+  send to it still goes through, since it tries for longer. Not measured
+  on a real phone at rest.
 - **How long a send takes to find out** that a sleeping device is not
   there was not measured either: the look for its announcement (up to
   5 s) and then the connection to its last address (3 s) come first, so
@@ -3940,19 +3950,22 @@ window and a real Windows window with the fix.
   in FIN_WAIT_2, up to the same 60 s. Not seen on Android, an iPhone or
   iPad, or Windows.
 - **An announced device is listed only once it has answered over TLS**
-  (2026-12-12), seen only in the tests on the Mac. Its check has what
-  the direct search gives an address: half a second to connect and
-  finish TLS, two seconds in all. Whether a phone that sleeps, or a
-  Wi-Fi in power saving, answers within that is not seen on a real
-  device; one that does not is missing from that search's list, and is
-  asked again by the next one. At most 16 checks are under way at a
+  (2026-12-12). Its check has two seconds in all. (Up to 2.5.0 it had
+  half a second to connect and finish TLS, which a device that had just
+  started the app often missed: seen on the Android emulator on
+  2026-12-19, and gone with the two seconds.) Whether a phone that
+  sleeps, or a Wi-Fi in power saving, answers within that is not seen
+  on a real device; one that does not is missing from that search's
+  list, and is asked again by the next one. At most 16 checks are under
+  way at a
   time, in all searches together; the direct search asks besides, 64
   addresses at a time on Apple's systems, 128 on Android and 256 on
   Windows. A stranger who announces hundreds of devices with this
   circle's tag, at addresses that keep TLS waiting, still slows the
   list: a stranger cannot pass TLS, so its check holds its place for
-  half a second at most, the client's limit for connecting and TLS, and
-  200 such strangers hold the places for about 6 s (200 / 16 × 0.5 s).
+  two seconds at most, and 200 such strangers hold the places for about
+  25 s (200 / 16 × 2 s); the asking of every address does not wait for
+  those places.
   The devices the user has
   chosen, and the device a send looks for, go first and wait for one
   place at most; a device not chosen yet may appear only that much

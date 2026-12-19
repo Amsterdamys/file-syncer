@@ -827,8 +827,10 @@ void main() {
     });
 
     test('one checked question, as the check of an announced device asks '
-        'it, goes through the client this search keeps for the circle of '
-        'the moment, and through a new one once the key has changed', () async {
+        'it, goes through another client than the asking of hundreds of '
+        'addresses, which gives each little time to take the connection; it '
+        'is kept for the circle of the moment, and a new one comes once the '
+        'key has changed', () async {
       var circle = testIdentity;
       final clients = <HttpClient>[];
       final direct = DirectSearch(
@@ -843,10 +845,17 @@ void main() {
       );
       expect(await direct.all().toList(), [mac]);
       expect(await direct.askChecked(mac.address, tag: tag), same(mac));
-      expect(clients[1], same(clients[0]));
+      expect(await direct.askChecked(mac.address, tag: tag), same(mac));
+      expect(clients[1], isNot(same(clients[0])));
+      expect(clients[2], same(clients[1]));
       circle = otherIdentity;
       expect(await direct.askChecked(mac.address, tag: tag), same(mac));
-      expect(clients[2], isNot(same(clients[0])));
+      expect(clients[3], isNot(same(clients[1])));
+      expect(
+        () => clients[1].getUrl(Uri.parse('https://127.0.0.1:1/who')),
+        throwsA(isA<StateError>()),
+        reason: 'the old client is closed',
+      );
     });
 
     test('a stranger that answers with this circle\'s tag, in another '
@@ -1087,6 +1096,52 @@ void main() {
         found.single.address,
         Uri.parse('https://127.0.0.1:${receiver.port}'),
       );
+    });
+
+    test(
+      'for real: an address where nobody takes the connection costs half a '
+      'second, not the whole time of a question',
+      () async {
+        final watch = Stopwatch()..start();
+        final found = await DirectSearch(
+          tag: () => tag,
+          identity: () => testIdentity,
+          where: () async => [ip('127.0.0.2')],
+        ).all().toList();
+        expect(found, isEmpty);
+        expect(watch.elapsedMilliseconds, inInclusiveRange(450, 1500));
+      },
+      // Nobody has that address on a Mac: what is sent there gets no answer,
+      // and does not leave the computer.
+      skip: Platform.isMacOS ? false : 'answered on other systems',
+    );
+
+    test('for real: a device that takes the connection at once and is slow '
+        'to answer is found too', () async {
+      final receiver = await Receiver.start(
+        security: testIdentity.serverContext(),
+        folder: () => Directory.systemTemp,
+        token: () => 't0k',
+        me: () => const Peer(id: macId, name: 'MacBook Pro'),
+        tag: () => tag,
+        decide: (_) => true,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(receiver.close);
+      final slow = await slowDoor(
+        receiver.port,
+        const Duration(milliseconds: 900),
+      );
+      addTearDown(slow.close);
+      final found = await DirectSearch(
+        tag: () => tag,
+        identity: () => testIdentity,
+        where: () async => [InternetAddress.loopbackIPv4],
+        port: slow.port,
+      ).all().toList();
+      expect(found.single.peer, const Peer(id: macId, name: 'MacBook Pro'));
     });
 
     group('Search: announced and asked as the app uses them', () {
@@ -1381,6 +1436,29 @@ void main() {
         addTearDown(receiver.close);
         return Uri.parse('https://127.0.0.1:${receiver.port}');
       }
+
+      test('one that announces itself and is slow to answer is listed '
+          'all the same: it is one question to a device that says it is '
+          'there, not one of hundreds', () async {
+        final there = await listening(
+          testIdentity.serverContext(),
+          const Peer(id: macId, name: 'MacBook Pro'),
+        );
+        final slow = await slowDoor(
+          there.port,
+          const Duration(milliseconds: 900),
+        );
+        addTearDown(slow.close);
+        final asked = <Uri>[];
+        final address = Uri.parse('https://127.0.0.1:${slow.port}');
+        final search = announcedOnly(
+          device(macId, 'MacBook Pro', address),
+          asked,
+        );
+        final found = await search.all().toList();
+        expect(found.single.address, address);
+        expect(asked, [address]);
+      });
 
       test('with a log, a search writes down how many it heard each way '
           'and how each check of an announced device went; what it lists '

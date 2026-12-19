@@ -84,6 +84,10 @@ Future<List<InternetAddress>> ownAddresses({bool? windows}) async {
 Future<List<InternetAddress>> whereToAsk() async =>
     neighbours(await ownAddresses());
 
+/// How long the question who is there has, from its connecting to the end
+/// of its answer.
+const kQuestionTime = Duration(seconds: 2);
+
 /// Asks whatever listens at [base] who it is (`GET /who`): the device
 /// there, when it is of the circle behind [tag] and has the current
 /// version; `null` for a device of another circle or an older version, for
@@ -95,7 +99,7 @@ Future<FoundDevice?> askWho(
   HttpClient client,
   Uri base, {
   required String tag,
-  Duration timeout = const Duration(seconds: 2),
+  Duration timeout = kQuestionTime,
 }) => _who(
   client,
   base,
@@ -111,7 +115,7 @@ Future<FoundDevice?> askWho(
 Future<FoundDevice?> askJoining(
   HttpClient client,
   Uri base, {
-  Duration timeout = const Duration(seconds: 2),
+  Duration timeout = kQuestionTime,
 }) => _who(
   client,
   base,
@@ -130,7 +134,7 @@ Future<FoundDevice?> askWhoTelling(
   HttpClient client,
   Uri base, {
   required String tag,
-  Duration timeout = const Duration(seconds: 2),
+  Duration timeout = kQuestionTime,
 }) => _who(
   client,
   base,
@@ -167,7 +171,7 @@ Future<FoundDevice?> _who(
 Future<Sighting?> askAnyone(
   HttpClient client,
   Uri base, {
-  Duration timeout = const Duration(seconds: 2),
+  Duration timeout = kQuestionTime,
 }) =>
     _answerOf(client, base, timeout, (json) => sightingFromAnswer(json, base));
 
@@ -270,6 +274,31 @@ int _atOnceHere() => Platform.isWindows
     ? 128
     : 64;
 
+/// A checked client ([circleClient]) for one question after the other, kept
+/// for the circle it was made for, for as long as it is asked for with that
+/// same object; the old one is closed when it is asked for with another.
+/// Its connecting has no more time than the question it is for, so that
+/// none goes on after its question was given up.
+class _KeptClient {
+  _KeptClient({this.reachTimeout});
+
+  final Duration? reachTimeout;
+  HttpClient? _client;
+  CircleIdentity? _for;
+
+  HttpClient of(CircleIdentity? now) {
+    final kept = _client;
+    if (kept != null && identical(_for, now)) return kept;
+    kept?.close(force: true);
+    _for = now;
+    return _client = circleClient(
+      now,
+      connectTimeout: kQuestionTime,
+      reachTimeout: reachTimeout,
+    );
+  }
+}
+
 /// Finds the user's other devices by asking every address of the home
 /// network who is there, one by one, instead of waiting for announcements.
 ///
@@ -286,7 +315,7 @@ class DirectSearch {
     this.askJoin = askJoining,
     this.port = kPort,
     int? atOnce,
-    this.connectTimeout = const Duration(milliseconds: 500),
+    this.reachTimeout = const Duration(milliseconds: 500),
     this.rest = const Duration(seconds: 30),
     this.sendAfter = const Duration(milliseconds: 700),
     this.now = DateTime.now,
@@ -325,8 +354,11 @@ class DirectSearch {
   final int atOnce;
 
   /// How long an address gets to take the connection. Most addresses of a
-  /// home network belong to nobody, and each of them takes this long.
-  final Duration connectTimeout;
+  /// home network belong to nobody, and each of them takes this long. One
+  /// that has taken it has the rest of [kQuestionTime] for the handshake
+  /// and the answer: a phone that has just started the app, or that has
+  /// just woken, needs more than this for them.
+  final Duration reachTimeout;
 
   /// The shortest time between two askings for a send. A send that waits
   /// for its device tries every few seconds for minutes.
@@ -338,41 +370,32 @@ class DirectSearch {
 
   DateTime? _last;
 
-  /// The checked client for the circle it was made for, kept for as long as
-  /// [identity] gives that same object; the old one is closed when it gives
-  /// another.
-  HttpClient? _checked;
-  CircleIdentity? _checkedFor;
+  /// The client that asks all the addresses, for the circle of the moment.
+  late final _checked = _KeptClient(reachTimeout: reachTimeout);
+
+  /// The client that asks a device that says it is there ([askChecked]).
+  final _patient = _KeptClient();
 
   /// The client that takes any certificate, for asking who is adding.
   HttpClient? _anyCertificate;
 
-  HttpClient _circleClient(CircleIdentity? now) {
-    final kept = _checked;
-    if (kept != null && identical(_checkedFor, now)) return kept;
-    kept?.close(force: true);
-    _checkedFor = now;
-    return _checked = circleClient(now, connectTimeout: connectTimeout);
-  }
-
-  /// Asks [base], with [tag], who is there, through the client this search
+  /// Asks [base], with [tag], who is there, through a client this search
   /// keeps for the circle of the moment, which takes only a certificate
   /// that holds the circle's key: what the check of an announced device
   /// asks (`Search`). `null` when no device of the circle answers there.
+  ///
+  /// The device has the whole [kQuestionTime] to take the connection, where
+  /// a search gives each address [reachTimeout]: it says that it is there,
+  /// and is not one of hundreds of addresses that mostly belong to nobody.
+  /// A packet lost on the Wi-Fi is sent again only after about a second.
   Future<FoundDevice?> askChecked(Uri base, {required String tag}) =>
-      ask(_circleClient(identity()), base, tag: tag);
+      ask(_patient.of(identity()), base, tag: tag);
 
-  /// Asks [base] once, as [askChecked] does, but through a client of its
-  /// own that gives the device [patience] to take the connection, where
-  /// a search gives each address [connectTimeout]: this is one question
-  /// to one device that was there a moment ago, not one of hundreds to
-  /// addresses that mostly belong to nobody.
-  Future<FoundDevice?> askOnce(
-    Uri base, {
-    required String tag,
-    Duration patience = const Duration(seconds: 2),
-  }) async {
-    final client = circleClient(identity(), connectTimeout: patience);
+  /// Asks [base] once, as [askChecked] does, through a client of its own:
+  /// what comes of it says how it is there now, and no connection from
+  /// before is used for it.
+  Future<FoundDevice?> askOnce(Uri base, {required String tag}) async {
+    final client = circleClient(identity(), connectTimeout: kQuestionTime);
     try {
       return await ask(client, base, tag: tag);
     } finally {
@@ -380,8 +403,10 @@ class DirectSearch {
     }
   }
 
-  HttpClient get _anyClient =>
-      _anyCertificate ??= anyCertificateClient(connectTimeout: connectTimeout);
+  HttpClient get _anyClient => _anyCertificate ??= anyCertificateClient(
+    connectTimeout: kQuestionTime,
+    reachTimeout: reachTimeout,
+  );
 
   /// For the list of devices: asks at once, every time.
   Stream<FoundDevice> all() => _search(after: Duration.zero, always: true);
@@ -411,7 +436,7 @@ class DirectSearch {
       try {
         final asking = tag();
         if (!joining && asking == null) return;
-        final http = joining ? _anyClient : _circleClient(identity());
+        final http = joining ? _anyClient : _checked.of(identity());
         final addresses = await where();
         if (left) return;
         final began = now();

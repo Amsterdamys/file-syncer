@@ -546,10 +546,12 @@ What this protects against, and what not, is in `docs/decisions.md` under
   - **How fast:** so many addresses at the same time as the system lets
     a program hold connections (64 on Apple's systems, 128 on Android,
     256 on Windows), each with half a second to take the connection.
-    Since 2.0 that half second covers TCP, the TLS handshake and the
-    certificate's check together; whether a phone in power saving
-    answers within it is not measured yet (`docs/open-items.md`). One
-    block took 2.0 seconds on a Mac, with version 1.
+    One that has taken it is somebody: it has the rest of the question's
+    two seconds (`kQuestionTime`) for the TLS handshake, the
+    certificate's check and the answer. (From 2.0 to 2.5.0 the half
+    second covered the handshake as well: `docs/decisions.md`, "A device
+    that is there and slow is not offline".) One block took 2.0 seconds
+    on a Mac, with version 1.
   - **When:** for the list (`DirectSearch.all`) at once, every time. For
     a send (`forSend`) only when the announcements have not brought the
     device up after 0.7 seconds, and not when the last asking began less
@@ -563,8 +565,9 @@ What this protects against, and what not, is in `docs/decisions.md` under
     the tag is public, so anyone can announce it. `Search` passes an
     announced device on only once it has answered `GET /who` at the
     address it announces, through the client that checks the
-    certificate (`DirectSearch.askChecked`, with the direct search's own
-    `circleClient`), with the id it announces, and passes it on under
+    certificate (`DirectSearch.askChecked`, with a `circleClient` that
+    gives it the whole two seconds, as it says that it is there), with
+    the id it announces, and passes it on under
     the name it gave there, not the announced one. A device that has
     proved itself is kept as such, with that name, for its id and
     address while the key stays, so that is one question per announced
