@@ -1221,8 +1221,10 @@ class _RecipientListState extends State<RecipientList>
         ),
       ),
     );
-    final header = Wrap(
+    final twoColumns = desktop && !compact;
+    Widget header = Wrap(
       alignment: WrapAlignment.spaceBetween,
+      runAlignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 10,
       children: [
@@ -1271,6 +1273,9 @@ class _RecipientListState extends State<RecipientList>
           ),
       ],
     );
+    if (twoColumns) {
+      header = ConstrainedBox(constraints: _columnHeading, child: header);
+    }
     final find = HomeLink(
       key: const ValueKey('search-again'),
       label: searching ? s.searchingShort : s.searchAgain,
@@ -1286,7 +1291,7 @@ class _RecipientListState extends State<RecipientList>
     final headerGap = SizedBox(
       height: compact
           ? (panels > 0 ? 5 : 10)
-          : (desktop ? 18 : (panels > 1 ? 10 : 14)),
+          : (twoColumns ? _columnGap : (panels > 1 ? 10 : 14)),
     );
 
     if (n == 0) {
@@ -2780,6 +2785,13 @@ class TileReorder {
   final VoidCallback? onPartner;
 }
 
+/// The line of a heading, and what is under it, where a computer's window
+/// has two columns: the same in both, whatever stands beside the heading,
+/// so that the headings stand on one line, and the devices and the cards
+/// under them too.
+const BoxConstraints _columnHeading = BoxConstraints(minHeight: 44);
+const double _columnGap = 10;
+
 /// **What to send**: a card for each thing this device can send, in the
 /// order of the design "V03 Soft Colors": Files, Text, Media, Folders.
 /// Files and Text are everywhere; [folder] and [media] say whether the
@@ -2999,6 +3011,7 @@ class SendActions extends StatelessWidget {
         );
       },
     );
+    final twoColumns = desktop && !compact;
     final link = onLink == null
         ? null
         : PrefsLink(
@@ -3014,24 +3027,28 @@ class SendActions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (heading && link == null) ...[
+        if (heading && link == null && !twoColumns) ...[
           title,
-          SizedBox(height: desktop ? 18 : 17),
+          const SizedBox(height: 17),
         ] else if (heading) ...[
           // The button is as high as a finger needs, and higher than the
           // heading: less air under both. Where the two do not fit one
           // line it stands under the heading.
           LayoutBuilder(
-            builder: (context, box) => SizedBox(
-              width: math.min(box.maxWidth, _widest),
+            builder: (context, box) => ConstrainedBox(
+              constraints: _columnHeading.copyWith(
+                minWidth: math.min(box.maxWidth, _widest),
+                maxWidth: math.min(box.maxWidth, _widest),
+              ),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
+                runAlignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [title, link!],
+                children: [title, ?link],
               ),
             ),
           ),
-          SizedBox(height: desktop ? 10 : 8),
+          SizedBox(height: twoColumns ? _columnGap : 8),
         ] else if (link != null) ...[
           Center(child: link),
           const SizedBox(height: 4),

@@ -20,6 +20,7 @@ import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/link_share.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/send_controller.dart';
@@ -339,6 +340,52 @@ void main() {
       expect(line.right, lessThan(cards.left));
       // The devices have a little more of the width than the cards.
       expect(list.width, greaterThan(cards.width));
+    });
+
+    testWidgets('the headings of the two columns stand on one line, and the '
+        'devices and the cards under them too, with the button By link '
+        'beside the one and Select all beside the other, and without', (
+      tester,
+    ) async {
+      List<DeviceChoice> devices(int n) => [
+        for (var i = 0; i < n; i++)
+          DeviceChoice(
+            SavedDevice(id: 'd$i', name: 'Device $i'),
+            found: true,
+            chosen: false,
+          ),
+      ];
+      for (final link in [false, true]) {
+        app.links = link ? LinkShare(app: app) : null;
+        for (final size in [usual, const Size(1190, 735)]) {
+          for (final n in [0, 1, 2]) {
+            send.rows = devices(n);
+            await pump(tester, size: size, wordFont: true);
+            final why = 'link $link, $size, $n devices';
+            expect(
+              find.byKey(const ValueKey('action-link')),
+              link ? findsOneWidget : findsNothing,
+              reason: why,
+            );
+            expect(
+              tester.getCenter(find.text('What to send')).dy,
+              closeTo(tester.getCenter(find.text('Send to')).dy, 0.6),
+              reason: why,
+            );
+            final cards = tester.getRect(
+              find.byKey(const ValueKey('action-file')),
+            );
+            final under = n == 0
+                ? find.byKey(const ValueKey('no-devices'))
+                : find.byKey(const ValueKey('recipients-grid'));
+            expect(
+              tester.getRect(under).top,
+              closeTo(cards.top, 0.6),
+              reason: why,
+            );
+          }
+        }
+      }
     });
 
     testWidgets('at 600 wide the cards are under the devices, without '
