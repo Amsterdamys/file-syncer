@@ -123,6 +123,11 @@ class LinkOver extends LinkEvent {
 /// bytes.
 const _mostAsked = 4096;
 
+/// The most that is read of one connection, which asks one thing: its
+/// headers and its question. Dart's HTTP server takes a megabyte of
+/// headers, and what it keeps of many short ones is fifty times as much.
+const _mostHeard = 24 * 1024;
+
 /// How many questions and browsers one link remembers: more than people
 /// make, and few enough that nobody who has the link fills the memory.
 const _mostSeen = 20000;
@@ -367,8 +372,20 @@ class LinkServer {
     if (_over != null || _shut) return;
     _tell(LinkOver(why));
     _over = why;
-    _last = Timer(_openFor, close);
+    _last = Timer(_openFor, _giveUp);
     _closeWhenDone();
+  }
+
+  /// The time of what was on its way is up too. Whoever follows it hears
+  /// that it broke off: nothing is told after the close.
+  void _giveUp() {
+    for (final browser in _browsers.values) {
+      for (final download in browser.downloads.values) {
+        if (!download.going) continue;
+        _tell(LinkBroken(browser.number, download.file));
+      }
+    }
+    unawaited(close());
   }
 
   void _closeWhenDone() {
@@ -731,7 +748,8 @@ class _Stream {
   }
 }
 
-/// A listening socket that closes at once what comes while it is [_full].
+/// A listening socket that closes at once what comes while it is [_full],
+/// and lets nobody send without an end ([_Visitor]).
 class _Door extends Stream<Socket> implements ServerSocket {
   _Door(this._socket, this._full);
 
@@ -750,6 +768,7 @@ class _Door extends Stream<Socket> implements ServerSocket {
         socket.destroy();
         return false;
       })
+      .map<Socket>(_Visitor.new)
       .listen(
         onData,
         onError: onError,
@@ -765,4 +784,108 @@ class _Door extends Stream<Socket> implements ServerSocket {
 
   @override
   Future<ServerSocket> close() => _socket.close();
+}
+
+/// The connection of somebody who came: [_socket] itself, but for two
+/// things. It is cut once more than [_mostHeard] came from it. And where
+/// it was reset before anybody listened to it, it says that an option
+/// could not be set, and ends, where [_socket] would throw: Dart's HTTP
+/// server, which sets one first of all, then lets go of it without
+/// closing it, and each one costs a descriptor for good.
+class _Visitor extends Stream<Uint8List> implements Socket {
+  _Visitor(this._socket);
+
+  final Socket _socket;
+  int _heard = 0;
+
+  @override
+  StreamSubscription<Uint8List> listen(
+    void Function(Uint8List event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => _socket
+      .where((chunk) {
+        _heard += chunk.length;
+        if (_heard <= _mostHeard) return true;
+        _socket.destroy();
+        return false;
+      })
+      .listen(
+        onData,
+        onError: onError,
+        onDone: onDone,
+        cancelOnError: cancelOnError,
+      );
+
+  @override
+  bool setOption(SocketOption option, bool enabled) {
+    try {
+      return _socket.setOption(option, enabled);
+    } on Object {
+      _socket.destroy();
+      return false;
+    }
+  }
+
+  @override
+  Uint8List getRawOption(RawSocketOption option) =>
+      _socket.getRawOption(option);
+
+  @override
+  void setRawOption(RawSocketOption option) => _socket.setRawOption(option);
+
+  @override
+  void destroy() => _socket.destroy();
+
+  @override
+  int get port => _socket.port;
+
+  @override
+  int get remotePort => _socket.remotePort;
+
+  @override
+  InternetAddress get address => _socket.address;
+
+  @override
+  InternetAddress get remoteAddress => _socket.remoteAddress;
+
+  @override
+  Encoding get encoding => _socket.encoding;
+
+  @override
+  set encoding(Encoding value) => _socket.encoding = value;
+
+  @override
+  void add(List<int> data) => _socket.add(data);
+
+  @override
+  void write(Object? object) => _socket.write(object);
+
+  @override
+  void writeAll(Iterable<dynamic> objects, [String separator = '']) =>
+      _socket.writeAll(objects, separator);
+
+  @override
+  void writeln([Object? object = '']) => _socket.writeln(object);
+
+  @override
+  void writeCharCode(int charCode) => _socket.writeCharCode(charCode);
+
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      _socket.addError(error, stackTrace);
+
+  @override
+  Future<dynamic> addStream(Stream<List<int>> stream) =>
+      _socket.addStream(stream);
+
+  @override
+  Future<dynamic> flush() => _socket.flush();
+
+  @override
+  Future<dynamic> close() => _socket.close();
+
+  @override
+  Future<dynamic> get done => _socket.done;
 }

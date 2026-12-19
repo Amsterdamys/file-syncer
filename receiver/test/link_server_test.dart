@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_protocol/tls_socket.dart' show resetOnClose;
 import 'package:screensync_receiver/screensync_receiver.dart';
 import 'package:test/test.dart';
 
@@ -185,6 +186,12 @@ class SlowReader {
   }
 
   void hangUp() => socket.destroy();
+}
+
+/// How many descriptors this process has open.
+int _descriptors() {
+  final listed = Process.runSync('lsof', ['-p', '$pid']).stdout as String;
+  return listed.split('\n').where((line) => line.contains('TCP')).length;
 }
 
 void main() {
@@ -778,6 +785,30 @@ void main() {
       await expectClosed(server.port);
     });
 
+    test('comes for what has begun too: a reader that stands there for as '
+        'long again is told as broken, and the port is closed', () async {
+      final (server, browser) = await serve(
+        [put('a.bin', some(60 * kLinkPiece)), put('b.bin', some(5))],
+        openFor: const Duration(milliseconds: 500),
+        // Nobody else lets go of it.
+        stall: const Duration(seconds: 30),
+        comeBack: const Duration(seconds: 30),
+      );
+      final pass = await browser.pass();
+      final reader = await browser.slowly(pass, 0);
+      // This one has all of its file, and nobody said so.
+      await browser.file(pass, 1, bytes: 5);
+      await eventually(() => events.whereType<LinkOver>().isNotEmpty);
+      expect(events.whereType<LinkBroken>(), isEmpty);
+      await eventually(() => events.whereType<LinkBroken>().length == 2);
+      expect(
+        {for (final e in events.whereType<LinkBroken>()) '$e'},
+        {'LinkBroken(1, 0)', 'LinkBroken(1, 1)'},
+      );
+      await reader.rest();
+      await expectClosed(server.port);
+    });
+
     test('on Stop cuts everything at once', () async {
       final bytes = some(60 * kLinkPiece);
       final (server, browser) = await serve([put('a.bin', bytes)]);
@@ -823,6 +854,68 @@ void main() {
       // All it knew it knows still.
       expect(await browser.file(pass, 0, bytes: 100), bytes);
       expect((await browser.open('111111')).words!['tries'], 3);
+    });
+
+    test('visitors that reset their connection at once cost nothing', () async {
+      final (server, browser) = await serve([put('a.txt', some(1))]);
+      // Dart's HTTP server fails at such a connection before it knows it,
+      // and would keep its descriptor.
+      final before = _descriptors();
+      for (var round = 0; round < 20; round++) {
+        await Future.wait([
+          for (var i = 0; i < 25; i++)
+            () async {
+              try {
+                final socket = await Socket.connect('127.0.0.1', server.port);
+                socket.setRawOption(resetOnClose!);
+                socket.destroy();
+              } on Object {
+                // Turned away before it could: as good. Dart has several
+                // errors for it.
+              }
+            }(),
+        ]);
+      }
+      await eventually(() => server.connections == 0);
+      await eventually(() => _descriptors() <= before + 4);
+      expect((await browser.open(code)).words!['ok'], isTrue);
+    });
+
+    test('no more is read of a visitor than a question can have: whoever '
+        'sends headers without an end is cut', () async {
+      final (server, browser) = await serve([
+        put('a.txt', some(1)),
+      ], askTimeout: const Duration(seconds: 30));
+      final socket = await Socket.connect('127.0.0.1', server.port);
+      final cut = Completer<void>();
+      socket.listen(
+        (_) {},
+        onError: (Object _) => cut.isCompleted ? null : cut.complete(),
+        onDone: () => cut.isCompleted ? null : cut.complete(),
+      );
+      socket.done.ignore();
+      socket.add(ascii.encode('GET / HTTP/1.1\r\nHost: x\r\n'));
+      var sent = 0;
+      while (!cut.isCompleted && sent < 200000) {
+        socket.add(ascii.encode('a${sent.toRadixString(36)}:\r\n' * 100));
+        sent += 700;
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      await cut.future.timeout(const Duration(seconds: 2));
+      expect(sent, lessThan(200000));
+      socket.destroy();
+      await eventually(() => server.connections == 0);
+
+      // A browser with all the cookies that other things on this address
+      // gave it is far from that.
+      final client = HttpClient();
+      final request = await client.get('127.0.0.1', server.port, '/');
+      request.headers.set('cookie', 'a=${'b' * 12000}');
+      final answer = await request.close();
+      expect(answer.statusCode, 200);
+      await answer.drain<void>();
+      client.close(force: true);
+      expect((await browser.open(code)).words!['ok'], isTrue);
     });
 
     test('holds only so many connections', () async {
