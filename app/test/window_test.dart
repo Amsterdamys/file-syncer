@@ -937,44 +937,52 @@ void main() {
 
     for (final lang in ['en', 'ru', 'sr']) {
       for (final size in [smallest, usual, const Size(1280, 800)]) {
-        testWidgets('where files can be dragged onto the window, Home says '
-            'so under its cards, in $lang at $size, with twelve devices, '
-            'and everything still fits', (tester) async {
-          app.fakeShell.drops = FileDrops((_) {});
-          app.current = app.current.copyWith(language: lang);
-          send.rows = [
-            for (var i = 0; i < 12; i++)
-              DeviceChoice(
-                SavedDevice(id: 'd$i', name: 'Device $i'),
-                found: true,
-                chosen: i == 0,
+        for (final count in [2, 12]) {
+          testWidgets('where files can be dragged onto the window, the sign '
+              'of it fills the room Home leaves free and lies over '
+              'nothing: $lang at $size with $count devices', (tester) async {
+            app.fakeShell.drops = FileDrops((_) {});
+            app.current = app.current.copyWith(language: lang);
+            send.rows = [
+              for (var i = 0; i < count; i++)
+                DeviceChoice(
+                  SavedDevice(id: 'd$i', name: 'Device $i'),
+                  found: true,
+                  chosen: i == 0,
+                ),
+            ];
+            await pump(tester, size: size, wordFont: true);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            final invite = find.byKey(const ValueKey('drop-invite'));
+            final cards = tester.getRect(find.byType(SendActions));
+            final list = tester.getRect(find.byType(RecipientList));
+            if (count == 2) {
+              // With room to spare it is there, and large.
+              expect(invite, findsOneWidget);
+              expect(tester.getSize(invite).height, greaterThanOrEqualTo(44));
+            }
+            if (invite.evaluate().isEmpty) return;
+            expect(
+              find.descendant(
+                of: invite,
+                matching: find.text(app.strings.dropInvite),
               ),
-          ];
-          await pump(tester, size: size, wordFont: true);
-          expect(tester.takeException(), isNull);
-          final invite = find.byKey(const ValueKey('drop-invite'));
-          expect(invite, findsOneWidget);
-          expect(
-            find.descendant(
-              of: invite,
-              matching: find.text(app.strings.dropInvite),
-            ),
-            findsOneWidget,
-          );
-          final box = tester.getRect(invite);
-          expect(box.bottom, lessThanOrEqualTo(size.height));
-          expect(box.left, greaterThanOrEqualTo(0));
-          expect(box.right, lessThanOrEqualTo(size.width));
-          // The cards above it can still be clicked.
-          expect(
-            find.byKey(const ValueKey('action-file')).hitTestable(),
-            findsOneWidget,
-          );
-          expect(
-            tester.getRect(find.byKey(const ValueKey('action-file'))).bottom,
-            lessThanOrEqualTo(box.top),
-          );
-        });
+              findsOneWidget,
+            );
+            final box = tester.getRect(invite);
+            expect(box.overlaps(cards), isFalse, reason: 'over the cards');
+            expect(box.overlaps(list), isFalse, reason: 'over the devices');
+            expect(box.bottom, lessThanOrEqualTo(size.height));
+            expect(box.left, greaterThanOrEqualTo(0));
+            expect(box.right, lessThanOrEqualTo(size.width));
+            // What is under it can still be clicked.
+            expect(
+              find.byKey(const ValueKey('action-file')).hitTestable(),
+              findsOneWidget,
+            );
+          });
+        }
       }
     }
 

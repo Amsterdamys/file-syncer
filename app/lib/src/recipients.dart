@@ -2803,13 +2803,7 @@ class SendActions extends StatelessWidget {
     this.desktop = false,
     this.heading = true,
     this.panels = 0,
-    this.dropInvite,
   });
-
-  /// Under the cards of a computer's window, which takes files that are
-  /// dragged onto it: the sign of that, and these words. `null` where
-  /// nothing can be dropped.
-  final String? dropInvite;
 
   /// How many panels Home has above: with them the cards are lower.
   final int panels;
@@ -2991,20 +2985,7 @@ class SendActions extends StatelessWidget {
           alignment: compact
               ? Alignment.topCenter
               : AlignmentDirectional.topStart,
-          child: SizedBox(
-            width: width,
-            child: dropInvite == null
-                ? grid
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      grid,
-                      SizedBox(height: compact ? 8 : 12),
-                      DropInvite(dropInvite!, compact: compact),
-                    ],
-                  ),
-          ),
+          child: SizedBox(width: width, child: grid),
         );
       },
     );
@@ -3023,48 +3004,63 @@ const double _cardPadX = 10;
 
 /// The sign that files can be dragged here: a tray with an arrow into
 /// it and what to do, in a frame of dashes, as drop places look
-/// everywhere. Only to look at: the whole window takes the files.
+/// everywhere. It fills the room it is given: the sign above the words
+/// where that is high enough, beside them where it is low. Only to look
+/// at: the whole window takes the files.
 class DropInvite extends StatelessWidget {
-  const DropInvite(this.text, {super.key, this.compact = false});
+  const DropInvite(this.text, {super.key});
 
   final String text;
-  final bool compact;
+
+  /// From this height on the sign stands above the words.
+  static const double tall = 104;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return CustomPaint(
-      key: const ValueKey('drop-invite'),
-      painter: _Dashes(p.accent.withValues(alpha: 0.55)),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: compact ? 7 : 10,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SymbolIcon(
-              Symbol.download,
-              size: compact ? 15 : 17,
-              color: p.accent,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final high = box.maxHeight >= tall;
+        final sign = SymbolIcon(
+          Symbol.download,
+          size: high ? 30 : 17,
+          color: p.accent,
+        );
+        final words = Text(
+          text,
+          textAlign: TextAlign.center,
+          maxLines: high ? 3 : 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: high ? 15 : 13.5,
+            height: 1.25,
+            fontWeight: FontWeight.w600,
+            color: p.muted,
+          ),
+        );
+        return CustomPaint(
+          key: const ValueKey('drop-invite'),
+          painter: _Dashes(p.accent.withValues(alpha: 0.55)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Center(
+              child: high
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [sign, const SizedBox(height: 10), words],
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        sign,
+                        const SizedBox(width: 8),
+                        Flexible(child: words),
+                      ],
+                    ),
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                text,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: compact ? 12.5 : 13.5,
-                  height: 1.25,
-                  fontWeight: FontWeight.w600,
-                  color: p.muted,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -3085,7 +3081,7 @@ class _Dashes extends CustomPainter {
       ..addRRect(
         RRect.fromRectAndRadius(
           (Offset.zero & size).deflate(0.7),
-          const Radius.circular(12),
+          const Radius.circular(16),
         ),
       );
     for (final metric in path.computeMetrics()) {

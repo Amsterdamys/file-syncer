@@ -231,6 +231,62 @@ class _DeskHomeState extends State<DeskHome> {
   final _listKey = GlobalKey();
   final _panelsKey = GlobalKey();
 
+  /// The cards, and the whole of Home: to find the room that is free.
+  final _actionsKey = GlobalKey();
+  final _rootKey = GlobalKey();
+
+  /// Where the sign that files can be dragged here stands: the room
+  /// that nothing else of Home uses. `null` while there is none.
+  Rect? _zone;
+
+  /// The least room the sign is shown in.
+  static const double _zoneLeast = 44;
+
+  /// After this frame: where the free room is now. Beside the devices
+  /// (a wide window) it is under the cards, as wide as they are, down
+  /// to the window's foot; in one column it is between the devices and
+  /// the cards.
+  void _findZone(bool wide) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Rect? zone;
+      final root = _rootKey.currentContext?.findRenderObject();
+      final cards = _actionsKey.currentContext?.findRenderObject();
+      final list = _listKey.currentContext?.findRenderObject();
+      if (app.shell.drops != null &&
+          root is RenderBox &&
+          cards is RenderBox &&
+          list is RenderBox &&
+          root.hasSize &&
+          cards.hasSize &&
+          list.hasSize) {
+        Rect of(RenderBox box) => MatrixUtils.transformRect(
+          box.getTransformTo(root),
+          Offset.zero & box.size,
+        );
+        final c = of(cards);
+        final l = of(list);
+        final free = wide
+            ? Rect.fromLTRB(
+                c.left,
+                c.bottom + 16,
+                c.right,
+                root.size.height - 22,
+              )
+            : Rect.fromLTRB(l.left, l.bottom + 12, l.right, c.top - 12);
+        if (free.width >= 160 && free.height >= _zoneLeast) {
+          zone = Rect.fromLTRB(
+            free.left.roundToDouble(),
+            free.top.roundToDouble(),
+            free.right.roundToDouble(),
+            free.bottom.roundToDouble(),
+          );
+        }
+      }
+      if (zone != _zone) setState(() => _zone = zone);
+    });
+  }
+
   AppController get app => widget.app;
   SendController get send => widget.send;
 
@@ -271,17 +327,23 @@ class _DeskHomeState extends State<DeskHome> {
             panels: panelCount,
             onAddDevice: widget.onAddDevice,
           );
-          final actions = SendActions(
-            s: s,
-            desktop: true,
-            heading: wide,
-            folder: app.shell.sendsFolders,
-            panels: panelCount,
-            onFile: widget.onSendFiles,
-            dropInvite: app.shell.drops == null ? null : s.dropInvite,
-            onFolder: widget.onSendFolder,
-            onText: widget.onSendText,
+          final actions = _ActionsBox(
+            key: _actionsKey,
+            child: SendActions(
+              s: s,
+              desktop: true,
+              heading: wide,
+              folder: app.shell.sendsFolders,
+              panels: panelCount,
+              onFile: widget.onSendFiles,
+              onFolder: widget.onSendFolder,
+              onText: widget.onSendText,
+            ),
           );
+          _findZone(wide);
+          final zone = _zone;
+          // Says when the devices take more room, or less.
+          final listBox = SizeChangedLayoutNotifier(child: list);
           final side = wide ? (broad ? 42.0 : 34.0) : 22.0;
           final Widget page;
           if (!wide) {
@@ -300,7 +362,7 @@ class _DeskHomeState extends State<DeskHome> {
               anchorLast: true,
               children: [
                 ...before,
-                list,
+                listBox,
                 Padding(
                   padding: EdgeInsets.only(
                     top: panelCount > 0 ? 7 : 19,
@@ -332,7 +394,7 @@ class _DeskHomeState extends State<DeskHome> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SizedBox(width: left, child: list),
+                          SizedBox(width: left, child: listBox),
                           SizedBox(width: gap),
                           Expanded(child: actions),
                         ],
@@ -355,7 +417,7 @@ class _DeskHomeState extends State<DeskHome> {
               ],
             );
           }
-          return _HomePage(
+          final home = _HomePage(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: box.maxHeight),
               child: Align(
@@ -370,10 +432,48 @@ class _DeskHomeState extends State<DeskHome> {
               ),
             ),
           );
+          // The sign that files can be dragged here fills the room the
+          // page leaves free; it is looked for again whenever something
+          // of the page changes its size or the page moves.
+          return NotificationListener<ScrollNotification>(
+            onNotification: (_) {
+              _findZone(wide);
+              return false;
+            },
+            child: NotificationListener<SizeChangedLayoutNotification>(
+              onNotification: (_) {
+                _findZone(wide);
+                return false;
+              },
+              child: Stack(
+                key: _rootKey,
+                fit: StackFit.expand,
+                children: [
+                  home,
+                  if (zone != null)
+                    Positioned.fromRect(
+                      rect: zone,
+                      child: IgnorePointer(child: DropInvite(s.dropInvite)),
+                    ),
+                ],
+              ),
+            ),
+          );
         },
       ),
     );
   }
+}
+
+/// The cards, as one box whose place can be asked, and which says when
+/// its size changes.
+class _ActionsBox extends StatelessWidget {
+  const _ActionsBox({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizeChangedLayoutNotifier(child: child);
 }
 
 /// Home's page: it scrolls when the window is low. When something inside

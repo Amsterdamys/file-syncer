@@ -4114,9 +4114,18 @@ we are on the main screen, only on the main screen."
   files that go nowhere (`DropZone` in `file_drops.dart`).
 - **While files are held over Home a hint lies over it**: "Drop the
   files here to send them".
-- **Home says that it takes them, always**: under the cards a frame of
-  dashes with the arrow into a tray and "Or drag files and folders into
-  this window" (`DropInvite` in `recipients.dart`). The owner: "make
+- **Home says that it takes them**: a frame of dashes with the arrow
+  into a tray and "Or drag files and folders into this window"
+  (`DropInvite` in `recipients.dart`) fills the room Home leaves free:
+  beside the devices (two columns) it stands under the cards down to
+  the window's foot, in one column between the devices and the cards.
+  First it was one line under the cards; the owner: "not just one line
+  beneath the icons … if it's one column then in the whole free area".
+  It lies over the page and takes no room of its own
+  (`_findZone` in `desk_home.dart` measures the free room after each
+  frame in which something changed its size); with less than 44 of
+  room it is not shown, and the hint while files are held over the
+  window is all there is. The owner: "make
   sure that there is this generally known icon shown in the main area,
   so it's instantly clear that you can drag and drop there." Only where
   the system can hand over dropped files; never on a phone.
