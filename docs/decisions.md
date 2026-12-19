@@ -4114,6 +4114,12 @@ we are on the main screen, only on the main screen."
   files that go nowhere (`DropZone` in `file_drops.dart`).
 - **While files are held over Home a hint lies over it**: "Drop the
   files here to send them".
+- **Home says that it takes them, always**: under the cards a frame of
+  dashes with the arrow into a tray and "Or drag files and folders into
+  this window" (`DropInvite` in `recipients.dart`). The owner: "make
+  sure that there is this generally known icon shown in the main area,
+  so it's instantly clear that you can drag and drop there." Only where
+  the system can hand over dropped files; never on a phone.
 - **Written in the app's own native parts**, on the channel
   `screensync/drops`: the Mac's window registers for files itself
   (`Drops.swift`, `MainFlutterWindow`), Windows gets an `IDropTarget`

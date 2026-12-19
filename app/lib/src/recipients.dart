@@ -2803,7 +2803,13 @@ class SendActions extends StatelessWidget {
     this.desktop = false,
     this.heading = true,
     this.panels = 0,
+    this.dropInvite,
   });
+
+  /// Under the cards of a computer's window, which takes files that are
+  /// dragged onto it: the sign of that, and these words. `null` where
+  /// nothing can be dropped.
+  final String? dropInvite;
 
   /// How many panels Home has above: with them the cards are lower.
   final int panels;
@@ -2985,7 +2991,20 @@ class SendActions extends StatelessWidget {
           alignment: compact
               ? Alignment.topCenter
               : AlignmentDirectional.topStart,
-          child: SizedBox(width: width, child: grid),
+          child: SizedBox(
+            width: width,
+            child: dropInvite == null
+                ? grid
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      grid,
+                      SizedBox(height: compact ? 8 : 12),
+                      DropInvite(dropInvite!, compact: compact),
+                    ],
+                  ),
+          ),
         );
       },
     );
@@ -3001,6 +3020,87 @@ class SendActions extends StatelessWidget {
 }
 
 const double _cardPadX = 10;
+
+/// The sign that files can be dragged here: a tray with an arrow into
+/// it and what to do, in a frame of dashes, as drop places look
+/// everywhere. Only to look at: the whole window takes the files.
+class DropInvite extends StatelessWidget {
+  const DropInvite(this.text, {super.key, this.compact = false});
+
+  final String text;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return CustomPaint(
+      key: const ValueKey('drop-invite'),
+      painter: _Dashes(p.accent.withValues(alpha: 0.55)),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: compact ? 7 : 10,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SymbolIcon(
+              Symbol.download,
+              size: compact ? 15 : 17,
+              color: p.accent,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: compact ? 12.5 : 13.5,
+                  height: 1.25,
+                  fontWeight: FontWeight.w600,
+                  color: p.muted,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A rounded frame of dashes.
+class _Dashes extends CustomPainter {
+  const _Dashes(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.7),
+          const Radius.circular(12),
+        ),
+      );
+    for (final metric in path.computeMetrics()) {
+      for (var at = 0.0; at < metric.length; at += 9) {
+        canvas.drawPath(
+          metric.extractPath(at, math.min(at + 5, metric.length)),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dashes old) => old.color != color;
+}
 
 /// What takes most of the colour out of a card that is off, as the
 /// design's `saturate(.62)`.

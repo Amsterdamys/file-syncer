@@ -530,6 +530,9 @@ abstract class Strings {
 
   /// Over a computer's window while files are held over it.
   String get dropToSend;
+
+  /// Under the cards of a computer's Home: files can be dragged there.
+  String get dropInvite;
   String get sendFolderMessage;
 
   /// Said when the folder that was chosen to be sent has no file in it
@@ -2069,6 +2072,8 @@ class _En extends Strings {
   String get chooseFilesMessage => 'Choose the files or folders to send';
   @override
   String get dropToSend => 'Drop the files here to send them';
+  @override
+  String get dropInvite => 'Or drag files and folders into this window';
   @override
   String get sendFolderMessage => 'Choose the folder to send';
   @override
@@ -4227,6 +4232,8 @@ class _Ru extends Strings {
   String get chooseFilesMessage => 'Выберите файлы или папки для отправки';
   @override
   String get dropToSend => 'Отпустите файлы здесь, чтобы отправить';
+  @override
+  String get dropInvite => 'Или перетащите файлы и папки в это окно';
   @override
   String get sendFolderMessage => 'Выберите папку для отправки';
   @override
@@ -6421,6 +6428,8 @@ class _Sr extends Strings {
   String get chooseFilesMessage => 'Izaberite fajlove ili fascikle za slanje';
   @override
   String get dropToSend => 'Pustite fajlove ovde da ih pošaljete';
+  @override
+  String get dropInvite => 'Ili prevucite fajlove i fascikle u ovaj prozor';
   @override
   String get sendFolderMessage => 'Izaberite fasciklu za slanje';
   @override

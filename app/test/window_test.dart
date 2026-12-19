@@ -935,6 +935,56 @@ void main() {
       expect(find.text('This PC'), findsOneWidget);
     });
 
+    for (final lang in ['en', 'ru', 'sr']) {
+      for (final size in [smallest, usual, const Size(1280, 800)]) {
+        testWidgets('where files can be dragged onto the window, Home says '
+            'so under its cards, in $lang at $size, with twelve devices, '
+            'and everything still fits', (tester) async {
+          app.fakeShell.drops = FileDrops((_) {});
+          app.current = app.current.copyWith(language: lang);
+          send.rows = [
+            for (var i = 0; i < 12; i++)
+              DeviceChoice(
+                SavedDevice(id: 'd$i', name: 'Device $i'),
+                found: true,
+                chosen: i == 0,
+              ),
+          ];
+          await pump(tester, size: size, wordFont: true);
+          expect(tester.takeException(), isNull);
+          final invite = find.byKey(const ValueKey('drop-invite'));
+          expect(invite, findsOneWidget);
+          expect(
+            find.descendant(
+              of: invite,
+              matching: find.text(app.strings.dropInvite),
+            ),
+            findsOneWidget,
+          );
+          final box = tester.getRect(invite);
+          expect(box.bottom, lessThanOrEqualTo(size.height));
+          expect(box.left, greaterThanOrEqualTo(0));
+          expect(box.right, lessThanOrEqualTo(size.width));
+          // The cards above it can still be clicked.
+          expect(
+            find.byKey(const ValueKey('action-file')).hitTestable(),
+            findsOneWidget,
+          );
+          expect(
+            tester.getRect(find.byKey(const ValueKey('action-file'))).bottom,
+            lessThanOrEqualTo(box.top),
+          );
+        });
+      }
+    }
+
+    testWidgets('without it (a phone) Home says nothing of dragging', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.byKey(const ValueKey('drop-invite')), findsNothing);
+    });
+
     testWidgets('files dragged onto Home are listed for sending: a hint '
         'says so while they are held over the window; Settings take none, '
         'nor does a send that runs', (tester) async {

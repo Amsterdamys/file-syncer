@@ -278,6 +278,7 @@ class _DeskHomeState extends State<DeskHome> {
             folder: app.shell.sendsFolders,
             panels: panelCount,
             onFile: widget.onSendFiles,
+            dropInvite: app.shell.drops == null ? null : s.dropInvite,
             onFolder: widget.onSendFolder,
             onText: widget.onSendText,
           );

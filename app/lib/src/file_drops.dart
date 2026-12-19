@@ -219,7 +219,7 @@ class _DropHint extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SymbolIcon(Symbol.file, size: 34, color: p.accent),
+                    SymbolIcon(Symbol.download, size: 34, color: p.accent),
                     const SizedBox(height: 12),
                     Text(
                       label,
