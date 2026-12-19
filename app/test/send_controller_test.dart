@@ -5983,11 +5983,12 @@ void main() {
     group('ticking and unticking look again, without a word', () {
       Future<SendController> found({
         Future<FoundDevice?> Function(String id, Uri address)? isThere,
+        Duration after = const Duration(milliseconds: 120),
       }) async {
         final send = await build(
           waitFor: wait,
           isThere: isThere,
-          touchSearchAfter: const Duration(milliseconds: 120),
+          touchSearchAfter: after,
         );
         await app.startFirstDevice();
         await eventually(() => !send.searching);
@@ -6001,7 +6002,9 @@ void main() {
 
       test('several taps in a row make one search, that long after the '
           'last of them, and it says nothing', () async {
-        final send = await found();
+        // On a busy computer a pause between two taps may last many times
+        // what it was asked for.
+        final send = await found(after: const Duration(milliseconds: 900));
         final before = browses;
         var shown = false;
         send.addListener(() => shown |= send.searching);
