@@ -9,6 +9,7 @@ import 'controller.dart';
 import 'design.dart';
 import 'duplicate_check.dart';
 import 'l10n.dart';
+import 'link_page.dart';
 import 'parts.dart';
 import 'prefs_parts.dart';
 import 'review_sort.dart';
@@ -405,6 +406,18 @@ class _SendPageState extends State<SendPage> {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(s.checkingHint, style: quiet),
+          ),
+        // Or to somebody who is none of the user's devices.
+        if (app.links != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: SyncOpenRow(
+              key: const ValueKey('review-by-link'),
+              symbol: Symbol.link,
+              title: s.linkTitle,
+              sub: s.linkFor,
+              onTap: () => giveToLink(context, app, send.takeDraft),
+            ),
           ),
         // A list that is one whole folder can be copied by itself from
         // now on. It opens the editor; the list stays as it is, unsent.

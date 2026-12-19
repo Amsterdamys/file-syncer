@@ -10,6 +10,8 @@
 /// stands: a device may be named anything.
 library;
 
+import 'package:screensync_receiver/screensync_receiver.dart';
+
 import 'census.dart';
 import 'finder.dart';
 import 'vpn.dart';
@@ -308,6 +310,42 @@ class EventLog {
     _lastAddresses = words;
     _add('Addresses: $words');
   }
+
+  // Sharing by link: counts, sizes and places in the list. Never a file's
+  // name, the link, its code or its key.
+
+  void linkOpened({
+    required int port,
+    required int files,
+    required int bytes,
+  }) => _detail(
+    'Link: open on port $port, '
+    '$files ${files == 1 ? 'file' : 'files'}, ${_megabytes(bytes)}',
+  );
+
+  void linkFailed(String why) => _detail('Link: could not be opened, $why');
+
+  void linkMoved() => _detail('Link: this device has another address now');
+
+  void linkStopped() => _detail('Link: stopped here');
+
+  void linkEvent(LinkEvent event) => _detail(switch (event) {
+    LinkOpened(:final browser) => 'Link: browser $browser gave the right code',
+    LinkWrongCode(:final tries) => 'Link: a wrong code, $tries tries left',
+    LinkGiving(:final browser, :final file) =>
+      'Link: file ${file + 1} goes to browser $browser',
+    LinkGiven(:final browser, :final file) =>
+      'Link: file ${file + 1} arrived in browser $browser',
+    LinkBroken(:final browser, :final file) =>
+      'Link: file ${file + 1} broke off on its way to browser $browser',
+    LinkFileGone(:final file) =>
+      'Link: file ${file + 1} is not there any more as it was',
+    LinkOver(:final why) => switch (why) {
+      LinkEnd.stopped => 'Link: closed',
+      LinkEnd.expired => 'Link: closed, the hour is over',
+      LinkEnd.tooManyTries => 'Link: closed after too many wrong codes',
+    },
+  });
 
   void listening(int port) => _add('Listening on port $port');
 

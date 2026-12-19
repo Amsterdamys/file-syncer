@@ -296,6 +296,20 @@ class FakeShell implements Shell {
   @override
   Future<void> keepAwake(bool on) async => keptAwake.add(on);
 
+  /// Each time files began to be shared by link, or that was over.
+  final sharing = <bool>[];
+
+  @override
+  Future<void> keepSharing(bool on, Strings s) async => sharing.add(on);
+
+  /// Whether a text can be handed to another app, and those that were.
+  @override
+  bool sharesText = false;
+  final handedOver = <String>[];
+
+  @override
+  Future<void> shareText(String text) async => handedOver.add(text);
+
   /// When set, the next Copy fails with it.
   Object? copyError;
 
@@ -1204,6 +1218,16 @@ class FakeSend extends SendController {
 
   @override
   void closeShown() => calls.add('closeShown');
+
+  /// The files of the review that is shown, for what takes them.
+  List<PickedFile> drafted = const [];
+
+  @override
+  List<PickedFile> takeDraft() {
+    calls.add('takeDraft');
+    show(null);
+    return drafted;
+  }
 
   @override
   void stopShown() => calls.add('stopShown');

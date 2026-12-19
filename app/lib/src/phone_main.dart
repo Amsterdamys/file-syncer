@@ -17,6 +17,7 @@ import 'joiner.dart';
 import 'journal.dart';
 import 'activity_recording.dart';
 import 'known_devices.dart';
+import 'link_share.dart';
 import 'duplicate_check.dart';
 import 'peer_client.dart';
 import 'phone_shell.dart';
@@ -45,6 +46,7 @@ class _Awake {
   bool _receiving = false;
   bool _preparing = false;
   bool _adding = false;
+  bool _sharing = false;
 
   void sending(bool on) => _apply(() => _sending = on);
 
@@ -58,10 +60,15 @@ class _Awake {
   /// listening for the new one.
   void adding(bool on) => _apply(() => _adding = on);
 
+  /// Files are shared by link on an iPhone or iPad, or not any more: a
+  /// device that locks stops the link. An Android phone has a way of its
+  /// own for it, which leaves the screen to itself (`keepSharing`).
+  void sharing(bool on) => _apply(() => _sharing = on);
+
   void _apply(void Function() change) {
     change();
     // The screen lock is the system's to sort out if this fails.
-    final on = _sending || _receiving || _preparing || _adding;
+    final on = _sending || _receiving || _preparing || _adding || _sharing;
     WakelockPlus.toggle(enable: on).catchError((Object _) {});
     phoneChannel
         .invokeMethod<void>('hold', {'on': on})
@@ -114,7 +121,12 @@ Future<void> iosMain() async {
   final model = await iosModel();
   final navigator = GlobalKey<NavigatorState>();
   final awake = _Awake();
-  final shell = IosShell(navigator, busy: awake.preparing, awake: awake.adding);
+  final shell = IosShell(
+    navigator,
+    busy: awake.preparing,
+    awake: awake.adding,
+    sharing: awake.sharing,
+  );
   await _run(
     navigator: navigator,
     shell: shell,
@@ -187,6 +199,9 @@ Future<void> _run({
   );
   // The history of what is sent and received, in the same database.
   attachActivity(app, known, log: log);
+  // Files for somebody without the app. What keeps the phone awake for
+  // them is the shell's part (`keepSharing`).
+  app.links = LinkShare(app: app);
   // A new key ends the old key's connections at once.
   final client = PeerClient(access: () => app.access, keyChanges: app);
   // What the devices announce, and what they answer when asked directly:
@@ -342,10 +357,13 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
         // What is over was on the screen long enough: who comes back
         // starts on Home, and Activity keeps what was.
         widget.send.leftScreen();
+        widget.app.links?.leftScreen();
         widget.sync?.news.dismiss();
         // A send in progress goes on; only receiving may stop.
         widget.app.leftScreen();
       case AppLifecycleState.resumed:
+        // An open link listens again, if the phone had stopped it.
+        unawaited(widget.app.links?.backOnScreen());
         // Auto-sync catches up once the app listens again.
         unawaited(
           widget.app.backOnScreen().then((_) => widget.sync?.resumed()),

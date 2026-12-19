@@ -117,12 +117,31 @@ object Engine {
                     call.argument<String>("events"),
                 )
                 try {
-                    if (on) ReceiveService.start(app) else ReceiveService.stop(app)
+                    ReceiveService.update(app, start = on)
                     result.success(null)
                 } catch (e: Exception) {
                     // The system doesn't let it start right now.
                     result.error("service", e.message, null)
                 }
+            }
+            // Files are shared by link, or not any more: the app runs on
+            // meanwhile without its screen, also where it receives only
+            // while it is open. Nothing is written down about it.
+            "sharing" -> {
+                val on = call.argument<Boolean>("on") == true
+                Background.sharing = if (on) call.argument<String>("text") else null
+                Awake.share(app, on)
+                try {
+                    ReceiveService.update(app, start = on)
+                    result.success(null)
+                } catch (e: Exception) {
+                    // The link works while the app is on the screen.
+                    result.error("service", e.message, null)
+                }
+            }
+            "shareText" -> {
+                activity?.shareText(call.argument<String>("text") ?: "")
+                result.success(null)
             }
             "hold" -> {
                 Awake.hold(app, call.argument<Boolean>("on") == true)

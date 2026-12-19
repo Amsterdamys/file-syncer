@@ -75,6 +75,16 @@ object Notices {
             .build()
     }
 
+    /** The permanent notification is up: it gets the words of now. */
+    fun refreshListening(context: Context) {
+        try {
+            if (manager(context).activeNotifications.none { it.id == LISTENING }) return
+            manager(context).notify(LISTENING, listening(context))
+        } catch (e: Exception) {
+            // It says what it said.
+        }
+    }
+
     private fun number(id: String): Int? = when (id) {
         "ask" -> ASK
         "text" -> TEXT

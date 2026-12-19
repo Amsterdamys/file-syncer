@@ -15,6 +15,18 @@ import 'symbols.dart';
 /// The channel that `MainActivity.kt` answers.
 const MethodChannel phoneChannel = MethodChannel('screensync/phone');
 
+/// Lets the user choose an app in the phone's own share sheet, and hands
+/// [text] to it.
+Future<void> handText(String text) async {
+  try {
+    await phoneChannel.invokeMethod<void>('shareText', {'text': text});
+  } on PlatformException {
+    // Nothing to do about it here: it can be copied.
+  } on MissingPluginException {
+    // The same.
+  }
+}
+
 /// How long copies of what another app shared are made before the page
 /// that says so comes up: a photo is copied sooner, and a page that came
 /// and went at once would only flicker.
@@ -410,6 +422,19 @@ class PhoneShell implements Shell {
 
   @override
   Future<void> keepAwake(bool on) async => awake?.call(on);
+
+  /// The phone keeps the app running for a link, and says in its permanent
+  /// notification what for; it goes back to what [setBackground] said when
+  /// the link is over.
+  @override
+  Future<void> keepSharing(bool on, Strings s) =>
+      _tell('sharing', {'on': on, 'text': s.linkNotice});
+
+  @override
+  bool get sharesText => true;
+
+  @override
+  Future<void> shareText(String text) => handText(text);
 
   /// What the phone was last told about receiving in the background.
   Map<String, Object?>? _backgroundTold;

@@ -331,4 +331,13 @@ class WindowShell implements Shell {
 
   @override
   Future<void> keepAwake(bool on) async {}
+
+  @override
+  Future<void> keepSharing(bool on, Strings s) async {}
+
+  @override
+  bool get sharesText => false;
+
+  @override
+  Future<void> shareText(String text) async {}
 }

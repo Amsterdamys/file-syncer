@@ -205,8 +205,12 @@ class DeskHome extends StatefulWidget {
     required this.onSendFiles,
     required this.onSendText,
     this.onSendFolder,
+    this.onShareLink,
     this.onAddDevice,
   });
+
+  /// Opens **Share by link**; without it there is no such button.
+  final VoidCallback? onShareLink;
 
   final AppController app;
   final SendController send;
@@ -302,6 +306,7 @@ class _DeskHomeState extends State<DeskHome> {
       listenable: Listenable.merge([
         app,
         send,
+        ?app.links,
         ?AutoSyncScope.maybeOf(context)?.changes,
       ]),
       builder: (context, _) => LayoutBuilder(
@@ -338,6 +343,7 @@ class _DeskHomeState extends State<DeskHome> {
               onFile: widget.onSendFiles,
               onFolder: widget.onSendFolder,
               onText: widget.onSendText,
+              onLink: widget.onShareLink,
             ),
           );
           _findZone(wide);

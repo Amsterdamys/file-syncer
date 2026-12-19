@@ -14,6 +14,7 @@ import 'design.dart';
 import 'fit_column.dart';
 import 'joiner.dart';
 import 'l10n.dart';
+import 'link_page.dart';
 import 'parts.dart';
 import 'phone_settings.dart';
 import 'phone_shell.dart';
@@ -286,6 +287,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 listenable: Listenable.merge([
                   widget.app,
                   widget.send,
+                  ?widget.app.links,
                   ?AutoSyncScope.maybeOf(context)?.changes,
                 ]),
                 builder: (context, _) =>
@@ -340,6 +342,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onAddDevice: () => showAddDevice(context, widget.app),
     );
     final shell = widget.app.shell;
+    final links = widget.app.links;
     final actions = SendActions(
       s: s,
       folder: shell.sendsFolders,
@@ -349,6 +352,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onFolder: canSend ? _sendFolder : null,
       onMedia: canSend ? _sendMedia : null,
       onText: canSend ? _sendText : null,
+      onLink: links == null ? null : () => shareByLink(widget.app),
     );
     // What another app handed over stands in place of the cards until
     // the user says where it goes, or lets go of it.
@@ -363,6 +367,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 : (send.canReviewHeld ? null : s.sharedBusy),
             onReview: send.canReviewHeld ? send.reviewHeld : null,
             onCancel: send.dropHeld,
+            onLink: links == null || held.files.isEmpty
+                ? null
+                : () => giveToLink(context, widget.app, send.takeHeld),
           );
     final strip = widget.app.problem != null;
     final above = panelCount > 0 || strip;

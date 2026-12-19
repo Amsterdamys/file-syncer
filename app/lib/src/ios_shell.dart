@@ -34,7 +34,7 @@ Future<String> iosModel() async {
 /// send come from two places, the photo library and the Files app, and
 /// are handed over as copies.
 class IosShell implements Shell {
-  IosShell(this.navigator, {this.busy, this.awake})
+  IosShell(this.navigator, {this.busy, this.awake, this.sharing})
     : _inApp = InApp(navigator) {
     phoneChannel.setMethodCallHandler((call) async {
       // The picked photos are being copied out of the library.
@@ -51,6 +51,10 @@ class IosShell implements Shell {
   /// not: a device that locks stops listening, and the new device would
   /// find nobody adding.
   final void Function(bool on)? awake;
+
+  /// Hears `true` while files are shared by link, and `false` once they
+  /// are not: a device that locks stops the link.
+  final void Function(bool on)? sharing;
 
   /// The app's navigator, to put sheets on whatever screen is showing.
   final GlobalKey<NavigatorState> navigator;
@@ -322,4 +326,13 @@ class IosShell implements Shell {
 
   @override
   Future<void> keepAwake(bool on) async => awake?.call(on);
+
+  @override
+  Future<void> keepSharing(bool on, Strings s) async => sharing?.call(on);
+
+  @override
+  bool get sharesText => true;
+
+  @override
+  Future<void> shareText(String text) => handText(text);
 }

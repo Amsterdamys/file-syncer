@@ -43,6 +43,17 @@ void main() {
       expect((held, released), (1, 1));
     });
 
+    test('while files are shared by link, with a transfer inside it', () async {
+      final awake = Awake(hold);
+      awake.sharing(true);
+      await pumpEventQueue();
+      awake.receiving(true);
+      awake.receiving(false);
+      expect((held, released), (1, 0));
+      awake.sharing(false);
+      expect((held, released), (1, 1));
+    });
+
     test('saying the same twice changes nothing', () async {
       final awake = Awake(hold);
       awake

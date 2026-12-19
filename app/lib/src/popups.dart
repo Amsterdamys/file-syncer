@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'controller.dart';
+import 'link_page.dart';
 import 'send_controller.dart';
 import 'send_page.dart';
 import 'sheets.dart';
@@ -75,8 +76,9 @@ class _SteadyState extends State<Steady> {
 /// the chosen files while [SendController.shown] is a list; the page that
 /// follows what travels (`TransfersPage`) for as long as there is a send
 /// that was made to show, or [AppController.arrival] has an arrival, or
-/// both; and the popup of an update for as long as [Updater.shown] has
-/// one. The one that came last lies on top.
+/// both; the page of sharing by link while `LinkShare.shown` says so; and
+/// the popup of an update for as long as [Updater.shown] has one. The one
+/// that came last lies on top.
 ///
 /// A popup does not go by a tap beside it: only its own buttons, through
 /// the controllers, close it.
@@ -108,6 +110,7 @@ class PopupHost extends StatefulWidget {
 class _PopupHostState extends State<PopupHost> {
   Route<void>? _reviewing;
   Route<void>? _following;
+  Route<void>? _linking;
   Route<void>? _updating;
 
   @override
@@ -115,6 +118,7 @@ class _PopupHostState extends State<PopupHost> {
     super.initState();
     widget.send.addListener(_sync);
     widget.app.addListener(_sync);
+    widget.app.links?.addListener(_sync);
     widget.updater?.addListener(_sync);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
@@ -128,7 +132,9 @@ class _PopupHostState extends State<PopupHost> {
     }
     if (old.app != widget.app) {
       old.app.removeListener(_sync);
+      old.app.links?.removeListener(_sync);
       widget.app.addListener(_sync);
+      widget.app.links?.addListener(_sync);
     }
     if (old.updater != widget.updater) {
       old.updater?.removeListener(_sync);
@@ -140,6 +146,7 @@ class _PopupHostState extends State<PopupHost> {
   void dispose() {
     widget.send.removeListener(_sync);
     widget.app.removeListener(_sync);
+    widget.app.links?.removeListener(_sync);
     widget.updater?.removeListener(_sync);
     super.dispose();
   }
@@ -177,6 +184,19 @@ class _PopupHostState extends State<PopupHost> {
         under: reviewing ? null : _reviewing,
       );
     }
+    // Files that go from the review into a link: its page takes the
+    // review's place in the same way.
+    final links = widget.app.links;
+    _linking = _put(
+      navigator,
+      _linking,
+      wanted: links?.shown ?? false,
+      open: () => pageRoute<void>(
+        context,
+        builder: (_) => LinkPage(app: widget.app, links: links!),
+      ),
+      under: reviewing ? null : _reviewing,
+    );
     _reviewing = _put(
       navigator,
       _reviewing,

@@ -125,7 +125,12 @@ Updater makeUpdater({
     saveOffered: app.setUpdateOffered,
     target: () => app.settings.updateTarget,
     saveTarget: app.setUpdateTarget,
-    busy: () => send.running || send.waiting != null || app.canCancelReceiving,
+    busy: () =>
+        send.running ||
+        send.waiting != null ||
+        app.canCancelReceiving ||
+        // An update ends the app, and an open link with it.
+        (app.links?.isOpen ?? false),
     bringForward: bringForward,
     clear: () => clearDownloads(downloads),
     version: version,

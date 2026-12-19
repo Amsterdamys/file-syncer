@@ -8,6 +8,8 @@ import 'arrival_page.dart';
 import 'circle_screens.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'link_page.dart' show linkState, linkWhy;
+import 'link_share.dart';
 import 'send_controller.dart';
 import 'send_runner.dart';
 import 'sheets.dart';
@@ -39,7 +41,7 @@ class HomePanelView {
   });
 
   /// Which panel it is: `sending`, `receiving`, `approval`, `waiting`,
-  /// `unsent`, `arrival`, `notice`. Its key on the screen is
+  /// `unsent`, `arrival`, `notice`, `link`. Its key on the screen is
   /// `panel-<id>`.
   final String id;
   final String title;
@@ -278,6 +280,43 @@ List<HomePanelView> homePanelsOf(
         hint: s.showDetails,
       ),
     );
+  }
+
+  // A link whose page is put away: while it works, and once it is over
+  // until somebody looked.
+  if (app.links case final links?) {
+    if (links.link case final link?) {
+      final progress = link.progress;
+      final over = !links.isOpen;
+      panels.add(
+        HomePanelView(
+          id: 'link',
+          title: switch (link.stage) {
+            LinkStage.failed => s.linkFailed,
+            _ when over => s.linkClosed,
+            _ => s.linkNotice,
+          },
+          meta: switch (link.stage) {
+            LinkStage.opening => s.linkOpening,
+            // How far it is stands beside the title.
+            LinkStage.open => join([
+              progress == null ? linkState(link, s) : s.linkFileGoing,
+              if (link.until case final until?) s.linkUntil(until),
+            ]),
+            _ when !over => s.linkFileGoing,
+            _ => linkWhy(link, s),
+          },
+          tone: over ? PanelTone.held : PanelTone.outgoing,
+          symbol: Symbol.link,
+          fraction: progress,
+          percent: progress == null
+              ? null
+              : s.percent((progress * 1000).floor(), 1000),
+          onOpen: links.show,
+          hint: s.showDetails,
+        ),
+      );
+    }
   }
 
   final unsent = send.undelivered;
@@ -524,6 +563,7 @@ class _HomePanelsState extends State<HomePanels> {
       listenable: Listenable.merge([
         widget.app,
         widget.send,
+        ?widget.app.links,
         ?sync?.scope.changes,
       ]),
       builder: (context, _) => LayoutBuilder(

@@ -2638,6 +2638,32 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
+  /// Gives the list of chosen files to something else than a send (a
+  /// link, `LinkShare.take`): its review is over, nothing of it is sent,
+  /// and the files belong to whoever took them, with the copies made of
+  /// them for sending. Empty when no list is reviewed.
+  List<PickedFile> takeDraft() {
+    final draft = _draft;
+    if (draft == null) return const [];
+    _draft = null;
+    draft.check?.cancel();
+    final under = _shown;
+    if (under != null && under.ended && under.ok) _shown = null;
+    _showNext();
+    _changed();
+    return draft.files;
+  }
+
+  /// The same with the files that another app handed over and that wait
+  /// on Home ([held]). Empty when none do, or when it is a text.
+  List<PickedFile> takeHeld() {
+    final held = _held;
+    if (held == null || held.files.isEmpty) return const [];
+    _held = null;
+    _changed();
+    return held.files;
+  }
+
   /// The phone's app is no longer on the screen: what is over is put
   /// away, as if it had been closed. The page of a send that ended, what
   /// Home says of one with something unsent, and what was said with no

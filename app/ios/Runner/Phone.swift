@@ -27,6 +27,7 @@ import UniformTypeIdentifiers
 /// - `hold` with `on`: asks iOS for the short while it gives an app that
 ///   left the screen with work under way, or gives it back.
 /// - `openFolder` with `path`: the Files app, at that folder of the app.
+/// - `shareText` with `text`: the system's sheet of apps to give it to.
 final class Phone: NSObject {
   private let channel: FlutterMethodChannel
 
@@ -74,6 +75,9 @@ final class Phone: NSObject {
       result(nil)
     case "openFolder":
       openFolder(arguments?["path"] as? String, result)
+    case "shareText":
+      shareText(arguments?["text"] as? String)
+      result(nil)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -305,6 +309,22 @@ final class Phone: NSObject {
       UIApplication.shared.endBackgroundTask(background)
       background = .invalid
     }
+  }
+
+  // MARK: A text for another app
+
+  private func shareText(_ text: String?) {
+    guard let text = text, let screen = topScreen() else { return }
+    let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    // An iPad shows the sheet as a bubble, which has to come from
+    // somewhere: the middle of the screen, with no arrow.
+    if let bubble = sheet.popoverPresentationController {
+      bubble.sourceView = screen.view
+      bubble.sourceRect = CGRect(
+        x: screen.view.bounds.midX, y: screen.view.bounds.midY, width: 0, height: 0)
+      bubble.permittedArrowDirections = []
+    }
+    screen.present(sheet, animated: true)
   }
 
   // MARK: The folder

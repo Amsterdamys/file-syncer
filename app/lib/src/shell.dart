@@ -305,6 +305,19 @@ abstract class Shell {
   /// Nothing on a computer.
   Future<void> keepAwake(bool on);
 
+  /// Files are shared by link now ([on]), or not any more. An Android
+  /// phone keeps the app running meanwhile, also when it does not receive
+  /// while it is closed, and says so in its notification in the language
+  /// [s]: the user leaves the app to send the link. Nothing elsewhere.
+  Future<void> keepSharing(bool on, Strings s);
+
+  /// Whether the system has a way to hand a text to another app, as a
+  /// phone has ([shareText]).
+  bool get sharesText;
+
+  /// Lets the user choose an app, and hands [text] to it. Never throws.
+  Future<void> shareText(String text);
+
   /// Called when another app hands something over to be sent while this
   /// one runs; [takeShared] then gives it. Never called where the system
   /// has no such way, or where it is not built (so far only Android has
@@ -404,6 +417,15 @@ class ChannelShell implements Shell {
 
   @override
   Future<void> keepAwake(bool on) async {}
+
+  @override
+  Future<void> keepSharing(bool on, Strings s) async {}
+
+  @override
+  bool get sharesText => false;
+
+  @override
+  Future<void> shareText(String text) async {}
 
   /// The menu bar icon's three lines, and the app menu's Settings…; the
   /// rest of the app menu stays in English.

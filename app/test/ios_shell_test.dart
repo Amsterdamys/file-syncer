@@ -106,6 +106,19 @@ void main() {
     });
   });
 
+  test('a text goes to the system\'s own share sheet; a link that is open '
+      'keeps the screen on', () async {
+    final sharing = <bool>[];
+    final shell = IosShell(navigator, sharing: sharing.add);
+    expect(shell.sharesText, isTrue);
+    await shell.shareText('the link');
+    expect(calls.single.method, 'shareText');
+    expect(calls.single.arguments, {'text': 'the link'});
+    await shell.keepSharing(true, en);
+    await shell.keepSharing(false, en);
+    expect(sharing, [true, false]);
+  });
+
   test(
     'deviceName asks the device; one that says nothing has no name',
     () async {

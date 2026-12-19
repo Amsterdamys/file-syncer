@@ -16,6 +16,7 @@ import 'joiner.dart';
 import 'journal.dart';
 import 'activity_recording.dart';
 import 'known_devices.dart';
+import 'link_share.dart';
 import 'login_item.dart';
 import 'duplicate_check.dart';
 import 'peer_client.dart';
@@ -139,6 +140,8 @@ Future<void> _macMain() async {
   );
   // The history of what is sent and received, in the same database.
   attachActivity(controller, known, log: log);
+  // Files for somebody without the app: a Mac that sleeps answers nobody.
+  controller.links = LinkShare(app: controller, keepAwake: awake.sharing);
   final (send, joiner, sync) = _sender(
     controller,
     known,
@@ -221,6 +224,9 @@ Future<void> _windowsMain() async {
   );
   // The history of what is sent and received, in the same database.
   attachActivity(controller, known, log: log);
+  // Files for somebody without the app. Nothing keeps a PC from sleeping
+  // yet, here as while files are sent.
+  controller.links = LinkShare(app: controller);
   // Set once auto-sync is made, below: it stops with the app.
   AutoSync? autoSync;
   Future<void> quit() async {

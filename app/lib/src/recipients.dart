@@ -15,6 +15,7 @@ import 'device_art.dart';
 import 'fit_column.dart';
 import 'known_devices.dart';
 import 'l10n.dart';
+import 'prefs_parts.dart';
 import 'send_controller.dart';
 import 'symbols.dart';
 
@@ -2798,12 +2799,20 @@ class SendActions extends StatelessWidget {
     this.onFolder,
     this.onMedia,
     this.onText,
+    this.onLink,
+    this.text = true,
     this.folder = false,
     this.media = false,
     this.desktop = false,
     this.heading = true,
     this.panels = 0,
   });
+
+  /// Opens **Share by link**, which needs no ticked device: so it is not
+  /// one of the cards, and stays on while they are off. Beside the
+  /// heading, or, with no heading, over the cards. Without it there is no
+  /// such button.
+  final VoidCallback? onLink;
 
   /// How many panels Home has above: with them the cards are lower.
   final int panels;
@@ -2814,7 +2823,8 @@ class SendActions extends StatelessWidget {
   final VoidCallback? onMedia;
   final VoidCallback? onText;
 
-  /// Whether there is a card **Folder**, and one **Media**.
+  /// Whether there is a card **Text**, one **Folder**, and one **Media**.
+  final bool text;
   final bool folder;
   final bool media;
   final bool desktop;
@@ -2893,7 +2903,7 @@ class SendActions extends StatelessWidget {
     );
     final kinds = [
       ('action-file', ActionKind.files, s.sendFiles, onFile),
-      ('action-text', ActionKind.text, s.sendTextButton, onText),
+      if (text) ('action-text', ActionKind.text, s.sendTextButton, onText),
       if (media) ('action-media', ActionKind.media, s.sendMedia, onMedia),
       if (folder) ('action-folder', ActionKind.folders, s.sendFolder, onFolder),
     ];
@@ -2989,11 +2999,43 @@ class SendActions extends StatelessWidget {
         );
       },
     );
+    final link = onLink == null
+        ? null
+        : PrefsLink(
+            key: const ValueKey('action-link'),
+            // Beside the heading it says what that leaves open; alone it
+            // needs its whole name.
+            label: heading ? s.linkButton : s.linkTitle,
+            semanticLabel: s.linkTitle,
+            symbol: Symbol.link,
+            onPressed: onLink,
+          );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (heading) ...[title, SizedBox(height: desktop ? 18 : 17)],
+        if (heading && link == null) ...[
+          title,
+          SizedBox(height: desktop ? 18 : 17),
+        ] else if (heading) ...[
+          // The button is as high as a finger needs, and higher than the
+          // heading: less air under both. Where the two do not fit one
+          // line it stands under the heading.
+          LayoutBuilder(
+            builder: (context, box) => SizedBox(
+              width: math.min(box.maxWidth, _widest),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [title, link!],
+              ),
+            ),
+          ),
+          SizedBox(height: desktop ? 10 : 8),
+        ] else if (link != null) ...[
+          Center(child: link),
+          const SizedBox(height: 4),
+        ],
         cards,
       ],
     );

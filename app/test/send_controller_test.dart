@@ -3512,6 +3512,27 @@ void main() {
         expect(copy.existsSync(), isFalse);
       });
 
+      test('a list of chosen files can go somewhere else: its review is '
+          'over, nothing is sent, and the copies stay for who has them '
+          'now', () async {
+        final send = await ready();
+        final copy = File('${tmp.path}/copy-of-photo.jpg')
+          ..writeAsBytesSync([1, 2, 3]);
+        await send.prepare([
+          PickedFile(copy, temporary: true),
+          named('a.pdf'),
+        ]);
+        final taken = send.takeDraft();
+        expect(taken.first.file.path, copy.path);
+        expect(taken.first.temporary, isTrue);
+        expect(taken, hasLength(2));
+        expect(send.shown, isNull);
+        expect(send.held, isNull);
+        expect(copy.existsSync(), isTrue);
+        expect(peer.asked, isEmpty);
+        expect(send.takeDraft(), isEmpty);
+      });
+
       test('leaving the screen keeps a list of chosen files', () async {
         final send = await ready();
         await send.prepare([named('a.pdf')]);
@@ -5642,6 +5663,27 @@ void main() {
       send.closeShown();
       expect(send.held!.files, hasLength(1));
       expect(copy.file.existsSync(), isTrue);
+    });
+
+    test('shared files can go somewhere else than to a device, from '
+        'their review or from Home; their copies stay', () async {
+      final send = await set();
+      final copy = named('a.jpg', copy: true);
+      shell().nextShared = Shared.files([copy]);
+      await send.takeShared();
+      expect(send.shown!.phase, SendPhase.choosing);
+      expect(send.takeDraft().single.file.path, copy.file.path);
+      expect(send.shown, isNull);
+      expect(send.held, isNull);
+
+      shell().nextShared = Shared.files([copy]);
+      await send.takeShared();
+      send.closeShown();
+      expect(send.held!.files, hasLength(1));
+      expect(send.takeHeld().single.file.path, copy.file.path);
+      expect(send.held, isNull);
+      expect(copy.file.existsSync(), isTrue);
+      expect(send.takeHeld(), isEmpty);
     });
 
     test('a shared file that was taken out of the review is not held '

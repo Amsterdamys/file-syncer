@@ -11,6 +11,7 @@ import 'design.dart';
 import 'file_drops.dart';
 import 'help_page.dart';
 import 'joiner.dart';
+import 'link_page.dart';
 import 'popups.dart';
 import 'send_controller.dart';
 import 'sync_arrival.dart';
@@ -172,6 +173,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
     if (visible != was) app.events.screen(on: visible);
     if (visible || !was) return;
     send.leftScreen();
+    app.links?.leftScreen();
     app.putAwayResults();
     _news?.dismiss();
   }
@@ -318,6 +320,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
                                 onSendText: canSend
                                     ? () => _sendText(context)
                                     : null,
+                                onShareLink: app.links == null
+                                    ? null
+                                    : () => shareByLink(app),
                                 onAddDevice: () => showAddDevice(context, app),
                               ),
                       ),

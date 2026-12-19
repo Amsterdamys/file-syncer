@@ -854,6 +854,28 @@ void main() {
         await shell.setBackground(true, en);
       });
 
+      test('files shared by link keep it running, with words of their own '
+          'in the permanent notification', () async {
+        await shell.keepSharing(true, ru);
+        expect(calls.single.method, 'sharing');
+        expect(calls.single.arguments, {'on': true, 'text': ru.linkNotice});
+        await shell.keepSharing(false, en);
+        expect((calls.last.arguments as Map)['on'], isFalse);
+      });
+
+      test('a text goes to the phone\'s own share sheet', () async {
+        expect(shell.sharesText, isTrue);
+        await shell.shareText('http://192.168.1.20:8766/#key');
+        expect(calls.single.method, 'shareText');
+        expect(calls.single.arguments, {
+          'text': 'http://192.168.1.20:8766/#key',
+        });
+        messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+          throw PlatformException(code: 'no');
+        });
+        await shell.shareText('x');
+      });
+
       test('notifications are asked about only when it receives in the '
           'background', () async {
         expect(await shell.allowNotifications(), isTrue);

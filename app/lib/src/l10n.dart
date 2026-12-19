@@ -1569,6 +1569,67 @@ abstract class Strings {
   String get clearHistoryText;
   String get clearHistoryFailed;
 
+  // Sharing files by link with somebody who has no File Syncer.
+
+  /// The page, and the row that opens it from the review.
+  String get linkTitle;
+
+  /// The button beside **What to send**, where there is little room.
+  String get linkButton;
+  String get linkLead;
+  String get linkFor;
+  String get linkOpening;
+
+  /// Over the link and its code: what to do with them.
+  String get linkHandOver;
+  String get linkCode;
+
+  /// "Works until 13:05".
+  String linkUntil(DateTime until);
+  String get linkSend;
+  String get linkCopyBoth;
+  String get linkCopyLink;
+  String get linkCopied;
+
+  /// What is given to a messenger: the link, the code, and what to do.
+  String linkMessage(String address, String code, DateTime until);
+
+  // How it stands.
+  String get linkNobody;
+  String get linkOpened;
+  String linkGoing(String percent);
+  String linkGivenCount(int given, int total);
+  String linkTriesLeft(int tries);
+  String get linkFileGoing;
+  String get linkFileGiven;
+  String get linkFileBroken;
+  String get linkFileGone;
+
+  // What to mind.
+  String get linkSameWifi;
+  String get linkKeepOpen;
+  String get linkMoved;
+  String get linkOffline;
+
+  // Its end.
+  String get linkStop;
+  String get linkClosed;
+  String get linkHourOver;
+  String get linkHourOverGoing;
+  String get linkTooMany;
+  String get linkNew;
+  String get linkFailed;
+  String get linkNoNetwork;
+  String get linkNothingLeft;
+
+  /// One link at a time: what is asked before an open one is closed.
+  String get linkReplaceTitle;
+  String get linkReplaceText;
+  String get linkReplace;
+
+  /// The phone's permanent notification while a link is open.
+  String get linkNotice;
+
   /// What the page says that a shared link opens in somebody's browser, by
   /// the names its script has for the words (`assets/link/page.html`).
   /// What stands in braces is filled in there.
@@ -3714,6 +3775,99 @@ class _En extends Strings {
   @override
   String get clearHistoryFailed =>
       'The history couldn’t be cleared. The records are still there.';
+
+  @override
+  String get linkTitle => 'Share by link';
+  @override
+  String get linkButton => 'By link';
+  @override
+  String get linkLead =>
+      'For somebody without File Syncer. They open the link in a browser on the same Wi-Fi, type the code and download the files.';
+  @override
+  String get linkFor => 'For somebody without File Syncer';
+  @override
+  String get linkOpening => 'Making the link…';
+  @override
+  String get linkHandOver =>
+      'Send the link and the code to the other person. They need only a browser on the same Wi-Fi.';
+  @override
+  String get linkCode => 'Code';
+  @override
+  String linkUntil(DateTime until) => 'Works until ${timeOfDay(until)}';
+  @override
+  String get linkSend => 'Send link and code';
+  @override
+  String get linkCopyBoth => 'Copy link and code';
+  @override
+  String get linkCopyLink => 'Copy the link alone';
+  @override
+  String get linkCopied => 'Copied. Paste it into a message.';
+  @override
+  String linkMessage(String address, String code, DateTime until) =>
+      'Open this link on the same Wi-Fi before ${timeOfDay(until)}:\n$address\nCode: $code';
+  @override
+  String get linkNobody => 'Nobody has opened it yet';
+  @override
+  String get linkOpened => 'Opened, nothing downloaded yet';
+  @override
+  String linkGoing(String percent) => 'Downloading · $percent';
+  @override
+  String linkGivenCount(int given, int total) =>
+      given == total ? 'Downloaded' : '$given of $total downloaded';
+  @override
+  String linkTriesLeft(int tries) => tries == 1
+      ? 'A wrong code was typed. 1 try left.'
+      : 'A wrong code was typed. $tries tries left.';
+  @override
+  String get linkFileGoing => 'Downloading';
+  @override
+  String get linkFileGiven => 'Downloaded';
+  @override
+  String get linkFileBroken => 'Broke off, can be downloaded again';
+  @override
+  String get linkFileGone => 'Changed or deleted, not shared any more';
+  @override
+  String get linkSameWifi =>
+      'If it doesn’t open: a guest Wi-Fi often keeps devices apart.';
+  @override
+  String get linkKeepOpen =>
+      'Keep File Syncer on the screen: the link works only while it is there.';
+  @override
+  String get linkMoved =>
+      'This device has a new address, and the link changed with it. Send the new one.';
+  @override
+  String get linkOffline =>
+      'This device has no Wi-Fi or cable now. The link does not open until it is back.';
+  @override
+  String get linkStop => 'Stop sharing';
+  @override
+  String get linkClosed => 'The link is closed';
+  @override
+  String get linkHourOver => 'The hour is over. Nobody can open it any more.';
+  @override
+  String get linkHourOverGoing =>
+      'The hour is over. What is being downloaded now can still finish.';
+  @override
+  String get linkTooMany =>
+      'A wrong code was typed five times. It may have been somebody else on this Wi-Fi. Make a new link and send it again.';
+  @override
+  String get linkNew => 'New link';
+  @override
+  String get linkFailed => 'The link couldn’t be made';
+  @override
+  String get linkNoNetwork =>
+      'Connect this device to Wi-Fi or a cable first. The other person has to be on the same network.';
+  @override
+  String get linkNothingLeft => 'These files are not there any more.';
+  @override
+  String get linkReplaceTitle => 'Close the open link?';
+  @override
+  String get linkReplaceText =>
+      'One link works at a time. Its files can’t be downloaded any more, and a new link is made for these.';
+  @override
+  String get linkReplace => 'Make a new link';
+  @override
+  String get linkNotice => 'Files are shared by link';
 
   @override
   Map<String, String> get linkPage => const {
@@ -5947,6 +6101,98 @@ class _Ru extends Strings {
       'Историю не удалось очистить. Записи остались на месте.';
 
   @override
+  String get linkTitle => 'Поделиться по ссылке';
+  @override
+  String get linkButton => 'По ссылке';
+  @override
+  String get linkLead =>
+      'Для тех, у кого нет File Syncer. Человек открывает ссылку в браузере в той же сети Wi-Fi, вводит код и скачивает файлы.';
+  @override
+  String get linkFor => 'Для тех, у кого нет File Syncer';
+  @override
+  String get linkOpening => 'Создаём ссылку…';
+  @override
+  String get linkHandOver =>
+      'Отправьте человеку ссылку и код. Ему нужен только браузер в той же сети Wi-Fi.';
+  @override
+  String get linkCode => 'Код';
+  @override
+  String linkUntil(DateTime until) => 'Работает до ${timeOfDay(until)}';
+  @override
+  String get linkSend => 'Отправить ссылку и код';
+  @override
+  String get linkCopyBoth => 'Копировать ссылку и код';
+  @override
+  String get linkCopyLink => 'Копировать только ссылку';
+  @override
+  String get linkCopied => 'Скопировано. Вставьте в сообщение.';
+  @override
+  String linkMessage(String address, String code, DateTime until) =>
+      'Откройте эту ссылку в той же сети Wi-Fi до ${timeOfDay(until)}:\n$address\nКод: $code';
+  @override
+  String get linkNobody => 'Её ещё никто не открыл';
+  @override
+  String get linkOpened => 'Открыта, но ничего не скачано';
+  @override
+  String linkGoing(String percent) => 'Скачивается · $percent';
+  @override
+  String linkGivenCount(int given, int total) =>
+      given == total ? 'Скачано' : 'Скачано $given из $total';
+  @override
+  String linkTriesLeft(int tries) =>
+      'Введён неверный код. Осталось попыток: $tries.';
+  @override
+  String get linkFileGoing => 'Скачивается';
+  @override
+  String get linkFileGiven => 'Скачан';
+  @override
+  String get linkFileBroken => 'Прервалось, можно скачать ещё раз';
+  @override
+  String get linkFileGone => 'Изменён или удалён, больше не раздаётся';
+  @override
+  String get linkSameWifi =>
+      'Если не открывается: гостевая сеть Wi-Fi часто не пускает устройства друг к другу.';
+  @override
+  String get linkKeepOpen =>
+      'Не закрывайте File Syncer: ссылка работает, только пока приложение на экране.';
+  @override
+  String get linkMoved =>
+      'У этого устройства новый адрес, и ссылка изменилась. Отправьте новую.';
+  @override
+  String get linkOffline =>
+      'Это устройство сейчас без Wi-Fi и кабеля. Ссылка не откроется, пока сеть не вернётся.';
+  @override
+  String get linkStop => 'Закрыть ссылку';
+  @override
+  String get linkClosed => 'Ссылка закрыта';
+  @override
+  String get linkHourOver => 'Час прошёл. Открыть её больше нельзя.';
+  @override
+  String get linkHourOverGoing =>
+      'Час прошёл. То, что скачивается сейчас, ещё может дойти до конца.';
+  @override
+  String get linkTooMany =>
+      'Пять раз введён неверный код. Возможно, это кто-то другой в этой сети. Создайте новую ссылку и отправьте её ещё раз.';
+  @override
+  String get linkNew => 'Новая ссылка';
+  @override
+  String get linkFailed => 'Не удалось создать ссылку';
+  @override
+  String get linkNoNetwork =>
+      'Сначала подключите это устройство к Wi-Fi или кабелю. Другой человек должен быть в той же сети.';
+  @override
+  String get linkNothingLeft => 'Этих файлов уже нет.';
+  @override
+  String get linkReplaceTitle => 'Закрыть открытую ссылку?';
+  @override
+  String get linkReplaceText =>
+      'Одновременно работает одна ссылка. Её файлы больше нельзя будет скачать, а для этих появится новая.';
+  @override
+  String get linkReplace => 'Создать новую';
+  @override
+  String get linkNotice => 'Файлы открыты по ссылке';
+
+  @override
   Map<String, String> get linkPage => const {
     'title': 'С вами делятся файлом',
     'hint': 'Введите код, который пришёл вместе со ссылкой.',
@@ -8170,6 +8416,98 @@ class _Sr extends Strings {
   @override
   String get clearHistoryFailed =>
       'Istorija nije mogla da se obriše. Zapisi su i dalje tu.';
+
+  @override
+  String get linkTitle => 'Podeli linkom';
+  @override
+  String get linkButton => 'Linkom';
+  @override
+  String get linkLead =>
+      'Za nekoga ko nema File Syncer. Ta osoba otvara link u pregledaču na istoj Wi-Fi mreži, unosi kod i preuzima fajlove.';
+  @override
+  String get linkFor => 'Za nekoga ko nema File Syncer';
+  @override
+  String get linkOpening => 'Pravi se link…';
+  @override
+  String get linkHandOver =>
+      'Pošaljite drugoj osobi link i kod. Potreban joj je samo pregledač na istoj Wi-Fi mreži.';
+  @override
+  String get linkCode => 'Kod';
+  @override
+  String linkUntil(DateTime until) => 'Radi do ${timeOfDay(until)}';
+  @override
+  String get linkSend => 'Pošalji link i kod';
+  @override
+  String get linkCopyBoth => 'Kopiraj link i kod';
+  @override
+  String get linkCopyLink => 'Kopiraj samo link';
+  @override
+  String get linkCopied => 'Kopirano. Nalepite u poruku.';
+  @override
+  String linkMessage(String address, String code, DateTime until) =>
+      'Otvorite ovaj link na istoj Wi-Fi mreži do ${timeOfDay(until)}:\n$address\nKod: $code';
+  @override
+  String get linkNobody => 'Još ga niko nije otvorio';
+  @override
+  String get linkOpened => 'Otvoren, još ništa nije preuzeto';
+  @override
+  String linkGoing(String percent) => 'Preuzima se · $percent';
+  @override
+  String linkGivenCount(int given, int total) =>
+      given == total ? 'Preuzeto' : 'Preuzeto $given od $total';
+  @override
+  String linkTriesLeft(int tries) =>
+      'Unet je pogrešan kod. Preostalo pokušaja: $tries.';
+  @override
+  String get linkFileGoing => 'Preuzima se';
+  @override
+  String get linkFileGiven => 'Preuzet';
+  @override
+  String get linkFileBroken => 'Prekinuto, može ponovo da se preuzme';
+  @override
+  String get linkFileGone => 'Izmenjen ili obrisan, više se ne deli';
+  @override
+  String get linkSameWifi =>
+      'Ako se ne otvara: Wi-Fi mreža za goste često razdvaja uređaje.';
+  @override
+  String get linkKeepOpen =>
+      'Ostavite File Syncer na ekranu: link radi samo dok je aplikacija otvorena.';
+  @override
+  String get linkMoved =>
+      'Ovaj uređaj ima novu adresu, pa se i link promenio. Pošaljite novi.';
+  @override
+  String get linkOffline =>
+      'Ovaj uređaj sada nema Wi-Fi ni kabl. Link se ne otvara dok se mreža ne vrati.';
+  @override
+  String get linkStop => 'Zatvori link';
+  @override
+  String get linkClosed => 'Link je zatvoren';
+  @override
+  String get linkHourOver => 'Sat je istekao. Niko više ne može da ga otvori.';
+  @override
+  String get linkHourOverGoing =>
+      'Sat je istekao. Ono što se sada preuzima još može da se završi.';
+  @override
+  String get linkTooMany =>
+      'Pogrešan kod je unet pet puta. Možda je to bio neko drugi na ovoj mreži. Napravite novi link i pošaljite ga ponovo.';
+  @override
+  String get linkNew => 'Novi link';
+  @override
+  String get linkFailed => 'Link nije mogao da se napravi';
+  @override
+  String get linkNoNetwork =>
+      'Prvo povežite ovaj uređaj na Wi-Fi ili kabl. Druga osoba mora da bude na istoj mreži.';
+  @override
+  String get linkNothingLeft => 'Ovih fajlova više nema.';
+  @override
+  String get linkReplaceTitle => 'Zatvoriti otvoreni link?';
+  @override
+  String get linkReplaceText =>
+      'Istovremeno radi jedan link. Njegovi fajlovi više neće moći da se preuzmu, a za ove se pravi novi.';
+  @override
+  String get linkReplace => 'Napravi novi link';
+  @override
+  String get linkNotice => 'Fajlovi se dele linkom';
 
   @override
   Map<String, String> get linkPage => const {

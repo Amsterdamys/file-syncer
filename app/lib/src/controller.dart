@@ -12,6 +12,7 @@ import 'events.dart';
 import 'journal.dart';
 import 'known_devices.dart';
 import 'l10n.dart';
+import 'link_share.dart';
 import 'login_item.dart';
 import 'peer_client.dart' show CircleAccess;
 import 'settings.dart';
@@ -331,6 +332,10 @@ class AppController extends ChangeNotifier {
   /// it what reached its end. Set before [start]; without it nothing is
   /// recorded, and everything else is as ever.
   Activity? activity;
+
+  /// Files shared by link with somebody who has no File Syncer; `null`
+  /// where there is no such thing (in most tests).
+  LinkShare? links;
 
   /// The log that is kept in files and copied from **Settings → App →
   /// Logs**; `null` where there is none (in tests).
@@ -1864,6 +1869,7 @@ class AppController extends ChangeNotifier {
     _arrivalGoing?.cancel();
     _receiptGoing?.cancel();
     _endAdding();
+    links?.dispose();
     events.appClosing();
     await announcer.stop();
     await _events?.cancel();

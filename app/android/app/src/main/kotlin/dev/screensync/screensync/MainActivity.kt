@@ -2,6 +2,7 @@ package dev.screensync.screensync
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -125,6 +126,28 @@ class MainActivity : FlutterActivity() {
                 )
             }
             else -> return null
+        }
+    }
+
+    /**
+     * Android's own sheet with the apps a [text] can be given to. This
+     * app takes shares itself (ShareActivity): it is left out of the list.
+     */
+    fun shareText(text: String) {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, text)
+        val sheet = Intent.createChooser(send, null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            sheet.putExtra(
+                Intent.EXTRA_EXCLUDE_COMPONENTS,
+                arrayOf(ComponentName(this, ShareActivity::class.java)),
+            )
+        }
+        try {
+            startActivity(sheet)
+        } catch (e: ActivityNotFoundException) {
+            // A phone without such a sheet: the text can be copied.
         }
     }
 

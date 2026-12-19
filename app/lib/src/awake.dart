@@ -5,9 +5,10 @@ typedef Hold = Future<void Function()> Function();
 
 /// Keeps the computer from falling asleep on its own while files travel,
 /// in either direction: a film takes longer than the computer waits before
-/// it sleeps, and a sleeping computer breaks the transfer.
+/// it sleeps, and a sleeping computer breaks the transfer. And while files
+/// are shared by link: a sleeping computer answers nobody.
 ///
-/// Held from the first transfer that starts to the last one that ends.
+/// Held from the first of these that starts to the last one that ends.
 class Awake {
   Awake(this._hold, {this.log});
 
@@ -16,6 +17,7 @@ class Awake {
 
   bool _sending = false;
   bool _receiving = false;
+  bool _sharing = false;
   bool _wanted = false;
   bool _beginning = false;
   void Function()? _release;
@@ -32,8 +34,14 @@ class Awake {
     _apply();
   }
 
+  /// Files of this computer are shared by link, or not any more.
+  void sharing(bool on) {
+    _sharing = on;
+    _apply();
+  }
+
   void _apply() {
-    final wanted = _sending || _receiving;
+    final wanted = _sending || _receiving || _sharing;
     if (wanted == _wanted) return;
     _wanted = wanted;
     if (!wanted) {

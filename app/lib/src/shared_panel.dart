@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'peer_client.dart';
+import 'prefs_parts.dart';
 import 'send_controller.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
@@ -21,8 +22,13 @@ class SharedPanel extends StatelessWidget {
     required this.held,
     required this.onCancel,
     this.onReview,
+    this.onLink,
     this.hint,
   });
+
+  /// Shares the files by link instead of sending them to a device; for
+  /// files, where there is such a thing.
+  final VoidCallback? onLink;
 
   final Strings s;
   final Held held;
@@ -144,6 +150,18 @@ class SharedPanel extends StatelessWidget {
               ),
             ],
           ),
+          if (onLink case final onLink?)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Center(
+                child: PrefsLink(
+                  key: const ValueKey('shared-link'),
+                  label: s.linkTitle,
+                  symbol: Symbol.link,
+                  onPressed: onLink,
+                ),
+              ),
+            ),
         ],
       ),
     );

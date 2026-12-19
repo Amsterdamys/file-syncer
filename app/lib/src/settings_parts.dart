@@ -74,11 +74,14 @@ class SettingsGroup extends StatelessWidget {
 /// figures of one width, and read out as one; under them, after a clock,
 /// [expires]: how long they still work.
 class CodeTicket extends StatelessWidget {
-  const CodeTicket(this.code, {super.key, this.expires});
+  const CodeTicket(this.code, {super.key, this.expires, this.label});
 
   /// Six digits, unspaced.
   final String code;
   final String? expires;
+
+  /// What the digits are, over them, where the page does not say it.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +98,14 @@ class CodeTicket extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (label case final label?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 14, height: 1.3, color: p.muted),
+              ),
+            ),
           Semantics(
             container: true,
             label: spaced,
