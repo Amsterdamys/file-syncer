@@ -215,5 +215,28 @@
       "Pregled pre slanja: „Promeni uređaje“ vam daje da izaberete druge odmah tu, i za fajlove iz drugih aplikacija",
       "Slika poslata sa telefona vidi se kao takva na stranici svog slanja"
     ]
+  },
+  "2.6.0": {
+    "en": [
+      "By link: share files with anybody on the same Wi-Fi; they open a link in a browser and need no app",
+      "Recent files: the newest files of any kind, as a list or as squares; photos and videos open in full size",
+      "Videos show a small picture of their own wherever files are listed",
+      "A device that is there no longer shows as offline right after the app starts",
+      "The app no longer stops answering your other devices after it has run for a long time"
+    ],
+    "ru": [
+      "По ссылке: файлы для любого в той же сети Wi-Fi; ссылка открывается в браузере, приложение не нужно",
+      "Недавние файлы: самые новые файлы любого вида списком или плиткой; фото и видео открываются целиком",
+      "У видео в списках файлов теперь есть своя маленькая картинка",
+      "Устройство, которое на месте, больше не показывается «Не в сети» сразу после запуска приложения",
+      "Приложение больше не перестаёт отвечать другим вашим устройствам после долгой работы"
+    ],
+    "sr": [
+      "Linkom: fajlovi za bilo koga na istoj Wi-Fi mreži; link se otvara u pregledaču, aplikacija nije potrebna",
+      "Nedavni fajlovi: najnoviji fajlovi svih vrsta kao lista ili kvadrati; slike i video u punoj veličini",
+      "Video u listama fajlova sada ima svoju malu sliku",
+      "Uređaj koji je tu više se ne prikazuje kao van mreže odmah posle pokretanja aplikacije",
+      "Aplikacija više ne prestaje da odgovara vašim drugim uređajima posle dugog rada"
+    ]
   }
 }
