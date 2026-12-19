@@ -84,12 +84,16 @@ const _packages = [
 /// The backups of its messages that WhatsApp writes every night.
 final _backup = RegExp(r'\.crypt\d+$', caseSensitive: false);
 
-/// What an Android app keeps for itself.
-final _ofApps = RegExp(r'/Android/(data|obb)/', caseSensitive: false);
+/// What an Android app keeps for itself, and the logs a Xiaomi phone writes
+/// beside the user's files, some every day.
+final _ofApps = RegExp(
+  r'/(Android/(data|obb)|MIUI/(debug_log|BugReportCache))/',
+  caseSensitive: false,
+);
 
 /// Whether the file at [path] is one that nobody sends: hidden, half-written
-/// or temporary, in a hidden folder, in one of a program's parts, or a
-/// backup an app writes for itself.
+/// or temporary, in a hidden folder, in one of a program's parts, a log of
+/// the phone, or a backup an app writes for itself.
 bool recentLeavesOut(String path) {
   final whole = path.replaceAll(r'\', '/');
   if (_backup.hasMatch(whole) || _ofApps.hasMatch(whole)) return true;

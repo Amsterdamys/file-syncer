@@ -4328,8 +4328,10 @@ All of what follows is the builder's call.
 - **The 300 newest, under their days, and nothing to filter or search:**
   "showing only recent files, and that's it".
 - **Left out is what nobody sends:** hidden, empty, half-written and
-  temporary files, WhatsApp's nightly backups, what lies inside a Mac's
-  programs and photo libraries, and folders of source code.
+  temporary files, WhatsApp's nightly backups, the logs a Xiaomi phone
+  writes into its own folder (one stood on top of the list there), what
+  lies inside a Mac's programs and photo libraries, and folders of source
+  code.
 - **Android's media store is asked, a computer looks itself.** The store
   knows every file of the shared storage at once, by both dates. Neither
   macOS nor Windows has such a list for other people's programs

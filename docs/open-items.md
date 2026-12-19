@@ -66,14 +66,18 @@ review). In the iPhone simulator Home has no such card, as meant.
 - On the build laptop (Windows 10), in a test program with the app's own
   pages: both views, every sample in full size, films to their end and from
   the start again. An iPhone's film and a broken one have their sign there.
+- On the Redmi (Android 13): the "i", both views, a picture, films lying
+  and upright, an iPhone's film among them, with their own small pictures
+  and played; a swipe from one to the next; **Open in another app** (the
+  phone asked which, and Back led to the same place).
 
 **Seen by nobody yet:**
 
 - Either of them in the real app on a Mac or a Windows computer, used by a
-  person; the new pages on a real phone.
-- The sound of a film in full size. **Open in another app** there on a
-  device (in the tests and in the two copies the right file was handed
-  over). The new pages in Russian and Serbian outside the tests.
+  person.
+- The sound of a film in full size. **Open in another app** on a computer
+  (in the two copies the right file was handed over, and nothing opened).
+  The new pages in Russian and Serbian outside the tests.
 - The page of a link on a real iPhone or iPad, in Safari itself on a
   Mac, in the messengers' own small browsers, and in other browsers of
   Android phones (Samsung's, Xiaomi's, Firefox); a file of several GB in
@@ -90,10 +94,9 @@ and the tick that had been there a second before was gone. The next try
 went through, and so did every other one (HONOR once, emulator twelve
 times, half of them in an app just started). No link was begun, and the
 app was neither left nor opened again meanwhile. The code has no path
-that gives this but a second touch on the file's row; perhaps the phone
-played the script's last touch again when `uiautomator dump` ended. To
-check: tick a file there, run the dump a few times, see whether the tick
-stays.
+that gives this but a second touch on the file's row. Reading the screen
+with `uiautomator dump` does not do it: twelve times on that phone, and
+the tick stayed (the same evening).
 
 **Also in it: a device that is there and slow is no longer shown offline**
 (`docs/decisions.md`, 2026-12-19). Seen on the Android emulator: ten
