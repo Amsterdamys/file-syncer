@@ -21,8 +21,11 @@ to happen in daily use.
 **Seen of sharing by link:** on an Android emulator (API 35, release
 build), a copy of the Mac app, and the iPhone simulator; the page in
 Chrome, and in the simulator's Safari. After the review of 2026-12-19
-(half a key in the link) only the page in Chrome, with the app's own
-server started from a terminal.
+(half a key in the link) the page alone, with the app's own server
+started from a terminal: in Chrome, in Firefox 162 and in WebKit 27.2,
+which is Safari's engine, also in an iPhone's size (a wrong code, the
+downloads byte for byte, a connection that breaks and one that falls
+silent, a picture, the three languages, the dark).
 
 **Seen of Recent files:** the same emulator (the list, with what had just
 arrived on top, an old photo among it; the ticks kept over a look at
@@ -33,7 +36,7 @@ review).
 **Seen by nobody yet:**
 
 - Either of them on a real phone, Mac or Windows computer.
-- The page of a link on a real iPhone or iPad, in Firefox, in Safari on a
+- The page of a link on a real iPhone or iPad, in Safari itself on a
   Mac, and in the messengers' own small browsers; a file of several GB in
   a phone's browser; the end of the hour on a device; **Sent by link** in
   Activity on a device.

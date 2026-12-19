@@ -2004,6 +2004,15 @@ node tool/check_link_page.mjs --link 'http://…#…' --code '418 205' [folder o
   sharing** with **Receive when closed** off.
 - **A link works on one computer with several browsers,** also with an
   iPhone in the simulator (`xcrun simctl openurl <id> <link>`).
+- **Firefox and Safari's engine:** Playwright brings both
+  (`npm i playwright`, `npx playwright install firefox webkit`, with
+  `PLAYWRIGHT_BROWSERS_PATH` in a folder of its own: about 600 MB), and a
+  script of 150 lines does there what `check_link_page.mjs` does in
+  Chrome. Start the browser with `HOME` and `CFFIXED_USER_HOME` set to an
+  empty folder that has `Library/Application Support`, or Firefox ends
+  with "Could not find profile folder". Playwright's `screenshot` adds a
+  stylesheet, which WebKit reports as refused by the page's policy: that
+  one is not the page's.
 
 ### Check two devices against each other from the terminal
 
