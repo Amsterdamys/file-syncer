@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-19. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Sharing by link and Recent files: built, not published, seen on no real device (2026-12-19)
+## Sharing by link and Recent files: built, not published (2026-12-19)
 
 `docs/decisions.md`, "Sharing by link" and "Recent files". On the branch
 `tutorial` after 2.5.0. All three suites pass and
@@ -17,6 +17,14 @@ is "not found" for all others until its app is started again
 (`docs/decisions.md`, "a connection that breaks off right after its
 handshake gives its place back"). Shown by experiment on a Mac, not seen
 to happen in daily use.
+
+**Seen of both on a real phone** (Redmi Note 11 Pro+, Android 13, MIUI,
+2026-12-19): the list with its 300 files within a second and a half,
+nothing in it that nobody sends; a new file on top after a look at another
+app, with the ticks kept; the review; a link for four files (40 MB), opened
+in Chrome on a Mac over the home Wi-Fi: 2 seconds, every file byte for
+byte. The same with the phone's screen off for a minute, and while another
+app was in front.
 
 **Seen of sharing by link:** on an Android emulator (API 35, release
 build), a copy of the Mac app, and the iPhone simulator; the page in
@@ -35,7 +43,8 @@ review).
 
 **Seen by nobody yet:**
 
-- Either of them on a real phone, Mac or Windows computer.
+- Either of them on a HONOR, a real Mac or a Windows computer; on the
+  Redmi, a link while the app is swiped away from the recent apps.
 - The page of a link on a real iPhone or iPad, in Safari itself on a
   Mac, and in the messengers' own small browsers; a file of several GB in
   a phone's browser; the end of the hour on a device; **Sent by link** in
@@ -44,10 +53,9 @@ review).
   Downloads, and what the page says after a "Don't Allow" (by the tests it
   names the folder under the list). A copy with another home folder is
   not asked.
-- Which folders Windows names (`SHGetKnownFolderPath`), and when a file
-  came there. The code for it has only been compiled on the Mac.
-- How Recent files looks with a real phone's clutter: what other folders
-  programs fill with files nobody sends.
+- Recent files in a window on Windows. (The parts that only Windows has
+  were run on the build laptop, Windows 10: it names all six folders, and
+  a file from 2020 that was just put there counts as new.)
 
 **Also in it: a device that is there and slow is no longer shown offline**
 (`docs/decisions.md`, 2026-12-19). Seen on the Android emulator: ten
@@ -4105,8 +4113,15 @@ All of these are read from the code, to be seen on the laptop in Task 11:
   port again within one run, and with `SO_EXCLUSIVEADDRUSE` and a
   connection in `TIME_WAIT` Windows may refuse it for a moment; the
   retry every 5 s recovers.
-- **The TLS sockets' forced close** (`SO_LINGER` values) and the linger
-  on IOCP sockets are not seen (above).
+- **The TLS sockets' forced close has no effect on Windows** (seen on
+  2026-12-19 on the build laptop, Windows 10, by `tls_socket_test.dart`):
+  the other side sees a plain end, where a Mac resets the connection. So
+  what Windows could not send to somebody who does not read stays with the
+  system for as long as it likes. Nothing else depends on it: in the same
+  tests the places and the limit for endless headers are right there, and
+  300 visitors that reset their connection right after the handshake cost
+  no place. (Those tests that count files in `/dev/fd`, or make a reset
+  themselves, fail there: they are judged on the Mac.)
 
 ### Large files
 

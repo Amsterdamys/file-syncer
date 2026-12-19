@@ -86,8 +86,9 @@ bool tlsEnded(Socket socket) => (socket as _TlsSocket)._plain.closedByTls;
 ///
 /// `struct linger` is two `int`s on macOS, iOS, Linux and Android, and two
 /// `u_short`s on Windows; every one of them is little-endian, so the first
-/// byte set to 1 is "on" and the rest, 0, is the time. The Windows values
-/// are not yet seen working (`docs/open-items.md`).
+/// byte set to 1 is "on" and the rest, 0, is the time. On Windows the
+/// option is taken and has no effect: the connection ends plainly
+/// (`docs/open-items.md`).
 RawSocketOption? get resetOnClose {
   if (Platform.isLinux || Platform.isAndroid) {
     return RawSocketOption(

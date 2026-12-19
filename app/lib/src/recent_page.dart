@@ -321,6 +321,8 @@ class _RecentPageState extends State<RecentPage> with WidgetsBindingObserver {
   Widget _row(Strings s, int place, RecentFile file) => FileRow(
     place: place,
     name: file.name,
+    // To look through many: a phone names its screenshots at length.
+    nameLines: 2,
     detail: [
       s.size(file.bytes),
       s.timeOfDay(file.at),

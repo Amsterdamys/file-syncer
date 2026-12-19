@@ -332,6 +332,98 @@ void main() {
     expect(find.text('Report.pdf'), findsOneWidget);
   });
 
+  group('a long name, as phones give their screenshots,', () {
+    const long =
+        'Screenshot_2026-11-20-16-56-22-379_dev.aicodestudio.medslabs-edit.jpg';
+
+    /// The heading of the day is row 0.
+    String shown(WidgetTester tester) =>
+        tester.widget<Text>(key('file-name-1')).data!;
+
+    /// How many lines the name on row [place] takes.
+    int lines(WidgetTester tester, int place) {
+      final name = key('file-name-$place');
+      final style = tester.widget<Text>(name).style!;
+      final scale = MediaQuery.textScalerOf(tester.element(name));
+      return (tester.getSize(name).height /
+              (scale.scale(style.fontSize!) * style.height!))
+          .round();
+    }
+
+    setUp(
+      () => app.fakeShell.recent = RecentFound([
+        file('/s/Pictures/Screenshots/$long', at: photo.at),
+        report,
+      ]),
+    );
+
+    for (final textScale in [1.0, 1.3]) {
+      testWidgets('takes two lines and loses its middle, so that more files '
+          'are in view; what is said aloud is all of it, text '
+          '×$textScale', (tester) async {
+        await open(tester, wordFont: true, textScale: textScale);
+        expect(shown(tester), startsWith('Screenshot_2026-11'));
+        expect(shown(tester), endsWith('s-edit.jpg'));
+        expect(shown(tester), contains('…'));
+        expect(lines(tester, 1), 2);
+        expect(shown(tester).length, greaterThan(30), reason: 'both are full');
+        expect(tester.widget<FileRow>(key('file-name-1').row).name, long);
+        expect(
+          tester.widget<FileRow>(key('file-name-1').row).checkLabel,
+          contains(long),
+        );
+        // One that fits is as it was.
+        expect(tester.widget<Text>(key('file-name-2')).data, 'Report.pdf');
+        expect(lines(tester, 2), 1);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('is whole where there is room', (tester) async {
+      await open(
+        tester,
+        size: const Size(1000, 700),
+        desktop: true,
+        wordFont: true,
+      );
+      expect(shown(tester), long);
+      expect(lines(tester, 1), lessThanOrEqualTo(2));
+    });
+
+    testWidgets('and goes on to the caller as it is', (tester) async {
+      await open(tester, wordFont: true);
+      await tester.tap(key('pick-1'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('recent-next'));
+      await tester.pumpAndSettle();
+      expect(chosen!.single.file.path, endsWith('/$long'));
+    });
+  });
+
+  testWidgets('a short name is never made longer by what stands for its '
+      'middle, however little room it has', (tester) async {
+    for (final name in ['Report.pdf', 'Отчёт 26.pdf', 'Обзор 2026.pdf']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 40,
+              child: ShortName(
+                name,
+                lines: 1,
+                textKey: const ValueKey('name'),
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+          ),
+        ),
+      );
+      final shown = tester.widget<Text>(key('name')).data!;
+      expect(shown.length, lessThanOrEqualTo(name.length), reason: shown);
+      expect(shown, isNot(startsWith('…')));
+    }
+  });
+
   testWidgets('three hundred files are built as they come into view', (
     tester,
   ) async {
@@ -384,4 +476,9 @@ void main() {
       });
     }
   }
+}
+
+extension on Finder {
+  /// The row this stands in.
+  Finder get row => find.ancestor(of: this, matching: find.byType(FileRow));
 }

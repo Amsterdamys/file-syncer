@@ -4306,6 +4306,11 @@ All of what follows is the builder's call.
 - **A Mac asks for Desktop, Documents and Downloads, once each,** at the
   first use. A folder that was refused is named under the list; the rest
   is there.
+- **A long name takes two lines and loses its middle**
+  ("Screenshot_2026-11-20-…labs-edit.jpg"). A real phone's list is half
+  screenshots, and whole their names took three lines each, so that five
+  files were in view instead of eight. The picture beside it and the end of
+  the name say which it is. The review still shows every name whole.
 - **The page looks again when the app comes back** and keeps the ticks:
   whoever leaves it for a moment has often just made what they want to
   send.

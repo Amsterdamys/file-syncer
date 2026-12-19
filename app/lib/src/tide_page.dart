@@ -923,6 +923,85 @@ String? folderHead(List<FileView> files) {
   return tops.length == 1 ? tops.single : null;
 }
 
+/// A file's [name] on at most [lines] lines (as many as it needs, without
+/// them). One that is too long loses its middle, because its end says as
+/// much as its beginning: "Screenshot_2026-11-20-…labs-edit.jpg". What is
+/// said aloud is the whole name.
+class ShortName extends StatelessWidget {
+  const ShortName(
+    this.name, {
+    super.key,
+    required this.lines,
+    required this.style,
+    this.textKey,
+  });
+
+  final String name;
+  final int? lines;
+  final TextStyle style;
+
+  /// The key of the words themselves.
+  final Key? textKey;
+
+  /// How many letters of the end stay.
+  static const _end = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = this.lines;
+    if (lines == null) return Text(name, key: textKey, style: style);
+    return LayoutBuilder(
+      builder: (context, room) => Text(
+        _shown(context, lines, room.maxWidth),
+        key: textKey,
+        style: style,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+        semanticsLabel: name,
+      ),
+    );
+  }
+
+  String _shown(BuildContext context, int lines, double width) {
+    var style = DefaultTextStyle.of(context).style.merge(this.style);
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    final painter = TextPainter(
+      maxLines: lines,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    );
+    bool fits(String words) {
+      painter
+        ..text = TextSpan(text: words, style: style)
+        ..layout(maxWidth: width);
+      return !painter.didExceedMaxLines;
+    }
+
+    try {
+      if (fits(name)) return name;
+      // Letters as they are seen, so that none is cut in two.
+      final letters = name.characters;
+      // Little to take out: the line itself ends it where the room does.
+      if (letters.length <= _end * 2) return name;
+      final end = letters.takeLast(_end);
+      String cut(int kept) => '${letters.take(kept)}…$end';
+      // The most of the beginning that fits.
+      var least = 1;
+      var most = letters.length - _end - 1;
+      while (least < most) {
+        final middle = (least + most + 1) ~/ 2;
+        fits(cut(middle)) ? least = middle : most = middle - 1;
+      }
+      return cut(least);
+    } finally {
+      painter.dispose();
+    }
+  }
+}
+
 /// One file's row of a list of files (`.fileLine`): its picture, its
 /// name and, under it, the folder it lies in ([folder], on a line of its
 /// own, where it has one) and what else is said of it ([detail]: its
@@ -948,7 +1027,13 @@ class FileRow extends StatelessWidget {
     this.checked,
     this.onCheck,
     this.checkLabel,
+    this.nameLines,
   });
+
+  /// The most lines the name may take, where files are looked through and
+  /// not checked one by one: a longer one loses its middle ([ShortName]).
+  /// Without it every name is whole.
+  final int? nameLines;
 
   /// Under the name, with a green check: "Already on MacBook Pro".
   final String? good;
@@ -1019,9 +1104,10 @@ class FileRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  ShortName(
                     name,
-                    key: ValueKey('file-name-$place'),
+                    lines: nameLines,
+                    textKey: ValueKey('file-name-$place'),
                     style: TextStyle(
                       fontSize: 16,
                       height: 1.28,
