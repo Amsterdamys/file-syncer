@@ -755,8 +755,16 @@ void main() {
           'Trip/Day 2/Town.jpg',
           'Trip/Guide.pdf',
         ]);
-        expect(mac.plans.single!.skipped, 5);
-        expect(mac.plans.single!.copies, 0);
+        // On a busy computer it may come just between the check and the
+        // request: that one is taken back, and the next one counts ("a
+        // device that wakes up between the check and the request").
+        expect(mac.plans.length, lessThanOrEqualTo(2));
+        if (mac.plans.length == 2) {
+          expect(mac.plans.first, isNull);
+          expect(mac.doneCalls, contains('r1'));
+        }
+        expect(mac.plans.last!.skipped, 5);
+        expect(mac.plans.last!.copies, 0);
         final device = view.devices.single;
         expect((device.sentCount, device.skippedCount), (3, 5));
         expect(view.ok, isTrue);

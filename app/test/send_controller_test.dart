@@ -1725,9 +1725,11 @@ void main() {
       final send = await build();
       await send.search();
       peer.hold = Completer<void>();
-      var told = 0;
+      // How far it was each time the screen was told: of other things too,
+      // which changes nothing here.
+      final told = <int?>{};
       peer.during = (say) {
-        send.addListener(() => told++);
+        send.addListener(() => told.add(send.progress?.done));
         for (var i = 1; i <= 1000; i++) {
           say(i * 1000);
         }
@@ -1738,7 +1740,7 @@ void main() {
       await pumpEventQueue();
       // The thousand came in the same instant as the file's start, which
       // was told; then a quarter of a second passed.
-      expect(told, 1);
+      expect(told, {2 * mb});
       // What it shows is the latest all the same.
       expect(send.progress!.done, 2 * mb);
       peer.hold!.complete();
@@ -3518,10 +3520,7 @@ void main() {
         final send = await ready();
         final copy = File('${tmp.path}/copy-of-photo.jpg')
           ..writeAsBytesSync([1, 2, 3]);
-        await send.prepare([
-          PickedFile(copy, temporary: true),
-          named('a.pdf'),
-        ]);
+        await send.prepare([PickedFile(copy, temporary: true), named('a.pdf')]);
         final taken = send.takeDraft();
         expect(taken.first.file.path, copy.path);
         expect(taken.first.temporary, isTrue);
