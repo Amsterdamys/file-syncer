@@ -1604,6 +1604,12 @@ table in the database and nothing in the settings. What was decided:
   off the screen; `wake()` opens it again, at the same port when that is
   free.
 
+What the page does with a file: it unlocks the pieces as they come, at
+most four files at a time, puts them together in the browser and hands
+the whole to it to save: by itself once for each touch of the page, else
+at a press of **Save** (`touched` in `page.html`). A break goes on at the
+piece it had come to.
+
 Two tools look at it from outside: `app/tool/link_page.dart` shares files
 from a terminal with the app's own page and server, and
 `tool/check_link_page.mjs` uses the page in a real Chrome as a person

@@ -24,7 +24,9 @@ nothing in it that nobody sends; a new file on top after a look at another
 app, with the ticks kept; the review; a link for four files (40 MB), opened
 in Chrome on a Mac over the home Wi-Fi: 2 seconds, every file byte for
 byte. The same with the phone's screen off for a minute, and while another
-app was in front.
+app was in front. Left alone, the link ended by itself when its hour was
+over: refused from then on, its wake lock let go, the notification "Ready
+to receive" again.
 
 **Seen of sharing by link:** on an Android emulator (API 35, release
 build), a copy of the Mac app, and the iPhone simulator; the page in
@@ -33,22 +35,25 @@ Chrome, and in the simulator's Safari. After the review of 2026-12-19
 started from a terminal: in Chrome, in Firefox 162 and in WebKit 27.2,
 which is Safari's engine, also in an iPhone's size (a wrong code, the
 downloads byte for byte, a connection that breaks and one that falls
-silent, a picture, the three languages, the dark).
+silent, a picture, the three languages, the dark). And in Chrome 124 on the
+Android emulator with real taps: a wrong code, eight files pressed at
+once, and the browser left in the middle of a download and opened again
+(it went on, all of it whole).
 
 **Seen of Recent files:** the same emulator (the list, with what had just
 arrived on top, an old photo among it; the ticks kept over a look at
 another app; the review, also for a link; two files sent on from it) and
 a copy of the Mac app with a home folder of its own (the list and the
-review).
+review). In the iPhone simulator Home has no such card, as meant.
 
 **Seen by nobody yet:**
 
 - Either of them on a HONOR, a real Mac or a Windows computer; on the
   Redmi, a link while the app is swiped away from the recent apps.
 - The page of a link on a real iPhone or iPad, in Safari itself on a
-  Mac, and in the messengers' own small browsers; a file of several GB in
-  a phone's browser; the end of the hour on a device; **Sent by link** in
-  Activity on a device.
+  Mac, in the messengers' own small browsers, and in other browsers of
+  Android phones (Samsung's, Xiaomi's, Firefox); a file of several GB in
+  a phone's browser; **Sent by link** in Activity on a device.
 - What a Mac asks before the app may look into Desktop, Documents and
   Downloads, and what the page says after a "Don't Allow" (by the tests it
   names the folder under the list). A copy with another home folder is

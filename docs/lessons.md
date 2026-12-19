@@ -2004,6 +2004,21 @@ node tool/check_link_page.mjs --link 'http://…#…' --code '418 205' [folder o
   sharing** with **Receive when closed** off.
 - **A link works on one computer with several browsers,** also with an
   iPhone in the simulator (`xcrun simctl openurl <id> <link>`).
+- **The Chrome without a window saves without asking;** a person's asks,
+  and then behaves otherwise (`docs/decisions.md`, "A file that has come
+  is saved by itself only when …"). So look at the page in a phone's
+  Chrome too, after a change of how it saves. On the emulator, without
+  its welcome page and the terms that it wants agreed to: `echo '_
+  --disable-fre --no-default-browser-check --no-first-run' >
+  /data/local/tmp/chrome-command-line` and `am set-debug-app --persistent
+  com.android.chrome`; `pm clear com.android.chrome` makes it forget its
+  answers (it remembers **Allow** for an address, and a second try then
+  shows nothing). `adb forward tcp:9333
+  localabstract:chrome_devtools_remote` opens the page to the same
+  debugging as on the Mac, to read what it says; press with `adb shell
+  input tap`, because a click from a script counts as no touch. A link
+  from the Mac is reached at `10.0.2.2` (`link_page.dart --host`). Compare
+  the files with `adb pull`: what the page says is no proof.
 - **Firefox and Safari's engine:** Playwright brings both
   (`npm i playwright`, `npx playwright install firefox webkit`, with
   `PLAYWRIGHT_BROWSERS_PATH` in a folder of its own: about 600 MB), and a

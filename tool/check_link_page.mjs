@@ -169,14 +169,23 @@ class Tab {
     await this.run('document.querySelector("form button").click()');
   }
 
+  /** A click of the mouse on the button of the file [name], as a person makes it. */
+  async press(name) {
+    const at = await this.run(`(() => {
+      const button = [...document.querySelectorAll('.file')].find((f) => f.querySelector('b').textContent === ${JSON.stringify(name)}).querySelector('button');
+      button.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) await this.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+  }
+
   async picture(name) {
     if (!pictures) return;
     const { data } = await this.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
     writeFileSync(join(pictures, `${name}.png`), Buffer.from(data, 'base64'));
   }
 }
-
-const press = (name) => `[...document.querySelectorAll('.file')].find((f) => f.querySelector('b').textContent === ${JSON.stringify(name)}).querySelector('button').click()`;
 
 const profile = join(work, 'profile');
 const saved = join(work, 'saved');
@@ -209,7 +218,7 @@ async function device(link, code, originals) {
     const own = name.split('/').pop();
     const at = join(saved, own);
     const began = Date.now();
-    await tab.run(press(name));
+    await tab.press(name);
     await until(`${name} on the disk`, () => existsSync(at), 600);
     const took = (Date.now() - began) / 1000;
     const bytes = readFileSync(at);
@@ -253,7 +262,7 @@ async function main() {
   await tab.picture('3-files');
 
   for (const name of readdirSync(files)) {
-    await tab.run(press(name));
+    await tab.press(name);
     const there = join(saved, name.replace(/[<>"|?*:]/g, '_'));
     // A name that a disk cannot hold is changed by the browser.
     const at = await until(`${name} on the disk`, () => {
@@ -271,7 +280,7 @@ async function main() {
   await tab.go(folder.link);
   await tab.give(folder.code);
   await tab.sees('Trip/day 1/b.bin');
-  await tab.run(press('Trip/day 1/b.bin'));
+  await tab.press('Trip/day 1/b.bin');
   await until('it', () => existsSync(join(saved, 'b.bin')), 20);
   must('a file of a folder is saved under its own name', sha(readFileSync(join(saved, 'b.bin'))) === sha(readFileSync(join(trip, 'day 1', 'b.bin'))));
 
@@ -286,7 +295,7 @@ async function main() {
   await speed(4e6);
   rmSync(join(saved, 'Film.mp4'));
   const before = tab.asked.length;
-  await tab.run(press('Film.mp4'));
+  await tab.press('Film.mp4');
   await far(20);
   await tab.picture('5-downloading');
   wire.cut();
@@ -312,7 +321,7 @@ async function main() {
   await tab.give(full.code);
   await tab.sees('From MacBook Pro');
   await speed(6e6);
-  for (const name of crowd) await tab.run(press(name));
+  for (const name of crowd) await tab.press(name);
   const lines = () => tab.run('[...document.querySelectorAll(".say")].filter((say) => !say.hidden).map((say) => say.textContent)');
   const waiting = async () => (await lines()).filter((line) => line.startsWith('Waiting for the others')).length;
   await until('the line', async () => (await waiting()) === crowd.length - 4, 5);
@@ -320,12 +329,20 @@ async function main() {
   await tab.picture('5-crowd');
   let broke = 0;
   await until('all of them', async () => {
-    broke += (await lines()).filter((line) => line.includes('connection broke')).length;
-    return crowd.every((name) => existsSync(join(saved, name)));
+    const all = await lines();
+    broke += all.filter((line) => line.includes('connection broke')).length;
+    return all.filter((line) => /^(Downloaded|Almost done)/.test(line)).length === crowd.length;
   }, 40);
-  for (const name of crowd) must(`${name} byte for byte`, await until(name, () => sha(readFileSync(join(saved, name))) === sha(readFileSync(join(work, name)))));
   must('none of them looked broken', broke === 0);
   await speed(-1);
+  // This Chrome saves without a question. A person's asks from the second
+  // file on that comes without a click, and on Android it then loses some.
+  const there = () => crowd.filter((name) => existsSync(join(saved, name)));
+  must('after the last click one is saved, the others wait for a click each', await until('it', () => there().length) === 1 && (await lines()).filter((line) => line.startsWith('Almost done')).length === crowd.length - 1);
+  await tab.picture('5-ready');
+  for (const name of crowd) if (!existsSync(join(saved, name))) await tab.press(name);
+  for (const name of crowd) must(`${name} byte for byte`, await until(name, () => existsSync(join(saved, name)) && sha(readFileSync(join(saved, name))) === sha(readFileSync(join(work, name)))));
+  must('and all of them say so', (await lines()).every((line) => line.startsWith('Downloaded')));
 
   console.log('Room in the browser');
   // Two minutes are two seconds here.
@@ -344,13 +361,13 @@ async function main() {
     const same = () => existsSync(at) && sha(readFileSync(at)) === sha(readFileSync(join(files, name)));
     const letGo = await tab.run('letGo');
     rmSync(at);
-    await tab.run(press(name));
+    await tab.press(name);
     await until(name, same, 20);
     await wait(2500);
     must(`${name} is ${again ? 'let go' : 'kept'} after it was saved`, await tab.run('letGo') - letGo === again);
     rmSync(at);
     const asked = requests();
-    await tab.run(press(name));
+    await tab.press(name);
     await until(`${name} again`, same, 20);
     must(`and can be saved again${again ? ', from the device' : ''}`, requests() - asked === again);
   }

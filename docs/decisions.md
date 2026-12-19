@@ -4273,6 +4273,19 @@ share the link and share the code in some messenger."
   others to finish…"). A browser opens six connections to one device and
   keeps the rest waiting without a word: with eight videos the last two
   said "The connection broke" before they had begun (the same review).
+- **A file that has come is saved by itself only when the page was touched
+  since the last one was;** else it says "Almost done. Press Save."
+  (2026-12-19). Eight files, all pressed at once, in Chrome on an Android
+  emulator: Chrome saved the first, asked "… wants to download multiple
+  files" about the others, and after **Allow** one or two of the eight
+  were nowhere, in four tries out of four, while our page said
+  "Downloaded". It is Chrome's own fault (of several saves that start in
+  the same instant it forgets one), but the person loses a file and
+  believes the page. One save for each touch is what a browser allows
+  without asking, so the question does not come at all; three tries out
+  of three brought all eight. The price is a second press for files that
+  arrive after the last touch. A ZIP of everything would need one press
+  only; on a phone it is one more thing to unpack. Not built.
 - **`@noble/ciphers` in the page, our own XChaCha20-Poly1305 in Dart.**
   A browser has no `crypto.subtle` on a page without HTTPS. The packages
   for Dart seal 13 to 24 MB a second, ours about 190, which is faster

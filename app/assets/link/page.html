@@ -298,6 +298,14 @@ footer p { margin: 5px 0 0; color: inherit; }
   // An error that no new try can mend.
   class Final extends Error {}
 
+  // For each touch or key a browser lets a page save one file. About the
+  // next it asks ("… wants to download multiple files"); and Chrome on
+  // Android loses some of those that wait for the answer, and tells nobody.
+  // So a file that has come is saved by itself only when somebody touched
+  // the page since the last one was. Else it waits for a press of its own.
+  let touched = false;
+  for (const type of ['touchstart', 'mousedown', 'keydown']) addEventListener(type, () => { touched = true; }, { capture: true, passive: true });
+
   // The files that come now, and those that wait until one of them is over.
   let abreast = 0;
   const line = [];
@@ -391,6 +399,7 @@ footer p { margin: 5px 0 0; color: inherit; }
         document.body.append(link);
         link.click();
         link.remove();
+        touched = false;
         tell(t.done, 'good');
         button.textContent = t.saveAgain;
         button.className = 'quiet';
@@ -437,8 +446,9 @@ footer p { margin: 5px 0 0; color: inherit; }
           bar.hidden = true;
           tell();
           if (picture) { picture.src = address; picture.hidden = false; }
-          if (wantsSaving) save();
-          button.textContent = wantsSaving ? t.saveAgain : t.download;
+          if (wantsSaving && touched) save();
+          else if (wantsSaving) { tell(t.ready); button.textContent = t.save; button.className = ''; }
+          else button.textContent = t.download;
         } catch (error) {
           const whyNot = error instanceof Final ? error.message : t.broke;
           tell(whyNot, 'bad');

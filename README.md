@@ -637,7 +637,9 @@ is not what the app is made for.
   code** puts both on the clipboard for any messenger. The other person
   opens the link in a browser on the same Wi-Fi, types the code and
   presses **Download** at each file; a picture is shown at once. A break
-  of the Wi-Fi does no harm, the download goes on where it was.
+  of the Wi-Fi does no harm, the download goes on where it was. After
+  several presses in a row the page asks for one more, **Save**, at some
+  of the files: a browser saves only one for each press.
   - The link works for **one hour**, and no longer than you want: **Stop
     sharing** ends it at once, and so does quitting the app. Five wrong
     codes close it too. Every link has a new code.
