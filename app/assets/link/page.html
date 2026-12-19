@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>File Syncer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%236843ce'/%3E%3Cpath d='M20 22l10 10-10 10M34 22l10 10-10 10' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --from: #cab7ff; --over: #f3efff; --to: #fff;
+  --surface: #fff; --soft: #f0f2f8; --ink: #2a224f; --muted: #54506b;
+  --line: #e8e4f4; --accent: #5b3bb3; --on-accent: #fff; --tint: #f3efff;
+  --good: #007a58; --danger: #be363d;
+  --note: #fff4ec; --note-ink: #91440b; --note-line: #efd7c8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --from: #3c2a62; --over: #201b33; --to: #151421;
+    --surface: #222131; --soft: #39334d; --ink: #f7f5ff; --muted: #bbb8cf;
+    --line: #413d55; --accent: #c2abff; --on-accent: #21163c; --tint: #382d55;
+    --good: #68e1b4; --danger: #ff989f;
+    --note: #402d25; --note-ink: #ffca87; --note-line: #73503b;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(36deg, var(--from), var(--over) 47%, var(--to) 79%);
+}
+main { max-width: 472px; margin: 0 auto; padding: 20px 16px 32px; }
+header { display: flex; align-items: center; gap: 11px; margin: 4px 4px 18px; font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+header svg { width: 36px; height: 36px; flex: none; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px 20px; box-shadow: 0 4px 18px rgba(42, 34, 79, .07); }
+h1 { margin: 0; font-size: 25px; line-height: 1.2; letter-spacing: -.6px; overflow-wrap: anywhere; text-wrap: balance; }
+h1:focus { outline: none; }
+p { margin: 8px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+label { display: block; margin: 20px 0 7px; font-size: 14px; font-weight: 600; color: var(--muted); }
+input {
+  width: 100%; height: 66px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 16px;
+  background: var(--tint); color: var(--accent); text-align: center;
+  font: 700 34px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 4px; font-variant-numeric: tabular-nums;
+}
+input:focus { outline: none; border-color: var(--accent); }
+button {
+  min-height: 48px; padding: 10px 18px; border: 0; border-radius: 14px; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); font: 600 16px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+button:disabled { background: var(--soft); color: var(--muted); cursor: default; }
+button.wide { width: 100%; margin-top: 14px; }
+button.quiet { background: var(--tint); color: var(--accent); }
+.bad { color: var(--danger); }
+.good { color: var(--good); }
+.note { margin: 14px 0 0; padding: 11px 13px; border: 1px solid var(--note-line); border-radius: 14px; background: var(--note); color: var(--note-ink); font-size: 14px; }
+.file { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.name { flex: 1 1 150px; min-width: 0; }
+.name b { display: block; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.name span { font-size: 14px; color: var(--muted); }
+.say { margin-top: 10px; font-size: 14px; }
+.bar { height: 7px; margin-top: 12px; border-radius: 7px; background: var(--soft); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 7px; background: var(--accent); transition: width .2s linear; }
+img { display: block; max-width: 100%; max-height: 62vh; margin: 0 auto 14px; border-radius: 14px; }
+img.one-of-many { max-height: 170px; margin-left: 0; }
+footer { margin: 16px 6px 0; font-size: 13.5px; color: var(--muted); }
+footer p { margin: 5px 0 0; color: inherit; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="12 12 232 232" aria-hidden="true">
+      <defs>
+        <linearGradient id="body" x1="0" y1="0" x2=".88" y2="1"><stop stop-color="#332c97"/><stop offset=".46" stop-color="#6843ce"/><stop offset=".79" stop-color="#a242be"/><stop offset="1" stop-color="#d34c99"/></linearGradient>
+        <mask id="under"><path fill="white" d="M0 0h256v256H0z"/><rect x="39" y="102" width="71" height="102" rx="17" fill="black"/></mask>
+      </defs>
+      <rect x="12" y="12" width="232" height="232" rx="53" fill="url(#body)"/>
+      <g mask="url(#under)" stroke="#fffaf9" stroke-width="8" stroke-linejoin="round" fill="none"><rect x="74" y="66" width="134" height="93" rx="11"/><path d="M142 160v17m-23 1h47" stroke-linecap="round"/></g>
+      <path d="m134 97 16 16-16 16m20-32 16 16-16 16" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path fill="#fffaf9" fill-rule="evenodd" d="M60 110h29a13 13 0 0 1 13 13v60a13 13 0 0 1-13 13H60a13 13 0 0 1-13-13v-60a13 13 0 0 1 13-13zm8 73a3 3 0 0 0 0 6h13a3 3 0 0 0 0-6z"/>
+    </svg>
+    File Syncer
+  </header>
+  <section class="card" id="card"><noscript><!--noscript--></noscript></section>
+  <footer id="foot"></footer>
+</main>
+<script type="application/json" id="words">/*words*/</script>
+<script>/*cipher*/</script>
+<script>
+(() => {
+  'use strict';
+  // What the page and the device that shares agree on: protocol/lib/link.dart
+  // says the same, and app/test/link_web_test.dart holds the two together.
+  const PIECE = 262144;
+  const TAG = 16;
+  const SALT = 16;
+  const NONCE = 24;
+  const ASK = 'file syncer link ask';
+  const ANSWER = 'file syncer link answer ';
+  const FILE = 'file syncer link file ';
+
+  // A picture up to this size is shown at once when it comes alone.
+  const SHOWN = 25e6;
+  // How long to wait before each new try after a break, in seconds, and for
+  // the next bytes of something that stands still.
+  const WAITS = [1, 2, 4, 8, 8, 8];
+  const STILL = 15;
+
+  const all = JSON.parse(document.getElementById('words').textContent);
+  const wanted = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']);
+  const tongue = wanted.map((one) => one.toLowerCase().split('-')[0]).find((one) => all[one]) || 'en';
+  const t = all[tongue];
+  // "Wi-Fi" stays on one line.
+  for (const name in t) t[name] = t[name].replace(/Wi-Fi/g, 'Wi\u2011Fi');
+  const locale = tongue === 'sr' ? 'sr-Latn' : wanted.find((one) => one.toLowerCase().startsWith(tongue)) || tongue;
+  document.documentElement.lang = locale;
+
+  const card = document.getElementById('card');
+  const foot = document.getElementById('foot');
+  const utf8 = new TextEncoder();
+  const text = new TextDecoder();
+
+  const fill = (sentence, values) => sentence.replace(/\{(\w+)\}/g, (_, name) => values[name]);
+
+  // Every text goes in as text: a file's name is never read as markup.
+  const el = (tag, set, ...inside) => {
+    const made = Object.assign(document.createElement(tag), set);
+    made.append(...inside.filter((one) => one != null));
+    return made;
+  };
+
+  const size = (bytes) => {
+    const write = (n, digits, unit) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }) + '\u00a0' + unit;
+    if (bytes < 1000) return write(bytes, 0, t.unitB);
+    if (bytes < 1e5) return write(Math.max(1, Math.round(bytes / 1000)), 0, t.unitKB);
+    return bytes < 999.95e6 ? write(bytes / 1e6, 1, t.unitMB) : write(bytes / 1e9, 1, t.unitGB);
+  };
+
+  const joined = (...parts) => {
+    const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+    let at = 0;
+    for (const part of parts) { out.set(part, at); at += part.length; }
+    return out;
+  };
+  const unbase64 = (written) => Uint8Array.from(atob(written.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const sealing = (key, nonce, purpose) => cipher.xchacha20poly1305(key, nonce, purpose);
+
+  // The key stands after the # and is never sent. A messenger may have left
+  // something after it.
+  const found = /^#([A-Za-z0-9_-]{43})/.exec(location.hash);
+  const key = found && unbase64(found[1]);
+  // Another link from the same device, opened in this tab, changes only
+  // what stands after the #.
+  addEventListener('hashchange', () => location.reload());
+
+  // [promise], or an error after so many seconds.
+  const within = (promise, seconds) => new Promise((good, bad) => {
+    const timer = setTimeout(() => bad(new Error('late')), seconds * 1000);
+    promise.then((value) => { clearTimeout(timer); good(value); }, (error) => { clearTimeout(timer); bad(error); });
+  });
+  // Waits, but no longer than until the network or the person is back.
+  const pause = (seconds) => new Promise((go) => {
+    const on = () => {
+      clearTimeout(timer);
+      removeEventListener('online', on);
+      document.removeEventListener('visibilitychange', seen);
+      go();
+    };
+    const seen = () => { if (!document.hidden) on(); };
+    const timer = setTimeout(on, seconds * 1000);
+    addEventListener('online', on);
+    document.addEventListener('visibilitychange', seen);
+  });
+
+  // Asks the device something: sealed with the link's key, so that nobody
+  // on the Wi-Fi reads it, and with a nonce that makes it good for once.
+  const ask = async (path, words, signal) => {
+    const nonce = crypto.getRandomValues(new Uint8Array(NONCE));
+    const body = joined(nonce, sealing(key, nonce, utf8.encode(ASK)).encrypt(utf8.encode(JSON.stringify(words))));
+    const response = await within(fetch(path, { method: 'POST', body, signal, cache: 'no-store', credentials: 'omit', redirect: 'error' }), STILL);
+    return { response, nonce };
+  };
+  const answerOf = async ({ response, nonce }) => {
+    const sealed = new Uint8Array(await within(response.arrayBuffer(), STILL));
+    const purpose = joined(utf8.encode(ANSWER), nonce);
+    return JSON.parse(text.decode(sealing(key, sealed.subarray(0, NONCE), purpose).decrypt(sealed.subarray(NONCE))));
+  };
+
+  const show = (...inside) => {
+    card.replaceChildren(...inside.filter((one) => one != null));
+    const title = card.querySelector('h1');
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+  };
+  const says = (...lines) => foot.replaceChildren(...lines.filter(Boolean).map((line) => el('p', { textContent: line })));
+  const end = (title, line, again) => {
+    says();
+    show(
+      el('h1', { textContent: title }),
+      el('p', { textContent: line }),
+      again && el('button', { className: 'wide', textContent: t.tryAgain, onclick: again }),
+    );
+  };
+
+  // A page inside a messenger often cannot save what it has unlocked.
+  const agent = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  const insideApp = /; wv\)/.test(agent) || (apple && !/Safari\//.test(agent));
+  const insideNote = () => insideApp ? el('p', { className: 'note', textContent: t.inside }) : null;
+
+  const codeView = (trouble) => {
+    const field = el('input', { id: 'code', type: 'text', inputMode: 'numeric', autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' });
+    const button = el('button', { className: 'wide', textContent: t.open, disabled: true });
+    const status = el('p', { className: 'bad', textContent: trouble || '' });
+    status.setAttribute('role', 'alert');
+    let busy = false;
+    const digits = () => field.value.replace(/\D/g, '');
+    const look = () => { button.disabled = busy || digits().length !== 6; };
+    // Somebody may paste the whole message, with the link in it.
+    field.addEventListener('paste', (event) => {
+      const pasted = event.clipboardData && event.clipboardData.getData('text');
+      const code = pasted && /(?:^|\D)(\d{3})\s?(\d{3})(?!\d)\s*$/.exec(pasted);
+      if (!code) return;
+      event.preventDefault();
+      field.value = code[1] + ' ' + code[2];
+      look();
+    });
+    field.addEventListener('input', () => {
+      const typed = digits().slice(0, 6);
+      const written = typed.length > 3 ? typed.slice(0, 3) + ' ' + typed.slice(3) : typed;
+      // Only at the end: in the middle the cursor would jump.
+      if (field.selectionStart === field.value.length || digits().length > 6) field.value = written;
+      look();
+    });
+    const form = el('form', {},
+      el('label', { htmlFor: 'code', textContent: t.code }), field, button, status);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+      busy = true;
+      look();
+      status.textContent = '';
+      try {
+        const asked = await ask('/open', { code: digits() });
+        if (asked.response.status === 410) return end(t.closedTitle, t.closedText);
+        if (asked.response.status !== 200) throw new Error('status ' + asked.response.status);
+        const answer = await answerOf(asked);
+        if (answer.ok) return filesView(answer);
+        if (answer.tries <= 0) return end(t.closedTitle, t.triesText);
+        status.textContent = fill(t.wrong, { n: answer.tries });
+        field.value = '';
+        field.focus();
+      } catch (error) {
+        end(t.awayTitle, t.awayText, () => codeView());
+      } finally {
+        busy = false;
+        look();
+      }
+    });
+    says(t.locked);
+    show(el('h1', { textContent: t.title }), el('p', { textContent: t.hint }), insideNote(), form);
+    field.focus();
+  };
+
+  const ending = (name) => { const at = name.lastIndexOf('.'); return at < 0 ? '' : name.slice(at + 1).toLowerCase(); };
+  const pictures = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp' };
+  if (apple) Object.assign(pictures, { heic: 'image/heic', heif: 'image/heif' });
+  // What Chrome saves from such a page without asking.
+  const unasked = /^(jpe?g|png|gif|webp|avif|bmp|mp4|m4v|mov|webm|mkv|avi|mp3|m4a|aac|ogg|wav|flac|txt)$/;
+
+  // An error that no new try can mend.
+  class Final extends Error {}
+
+  const filesView = (answer) => {
+    const pass = unbase64(answer.pass);
+
+    const card = (file, place) => {
+      const alone = answer.files.length === 1;
+      const pieces = Math.max(1, Math.ceil(file.bytes / PIECE));
+      const purpose = utf8.encode(FILE + place);
+      const kind = pictures[ending(file.name)];
+
+      // What has arrived: the next piece, the pieces since the last part,
+      // and the parts, which a browser may keep on its disk.
+      let next = 0, fresh = [], parts = [];
+      let address = null, running = false, wantsSaving = false;
+
+      const picture = kind ? el('img', { alt: file.name, hidden: true, className: alone ? '' : 'one-of-many' }) : null;
+      if (picture) picture.onerror = () => { picture.hidden = true; };
+      const button = el('button', { textContent: t.download });
+      const fillOf = el('i', {});
+      const bar = el('div', { className: 'bar', hidden: true }, fillOf);
+      const say = el('p', { className: 'say', hidden: true });
+      say.setAttribute('role', 'status');
+      const tell = (line, look) => {
+        say.textContent = line || '';
+        say.className = 'say ' + (look || '');
+        say.hidden = !line;
+      };
+      const arrived = () => Math.min(file.bytes, next * PIECE);
+      const progress = () => {
+        fillOf.style.width = (file.bytes ? 100 * arrived() / file.bytes : 100) + '%';
+        tell(fill(t.progress, { sent: size(arrived()), all: size(file.bytes) }));
+      };
+
+      // One connection: reads pieces until the last one, or until it breaks.
+      const read = async () => {
+        const stop = new AbortController();
+        try {
+          const { response } = await ask('/file', { pass: answer.pass, file: place, piece: next }, stop.signal);
+          if (response.status === 409) throw new Final(t.gone);
+          if (response.status === 410 || response.status === 403) throw new Final(t.closedTitle + '. ' + t.closedText);
+          if (response.status !== 200) throw new Error('status ' + response.status);
+          const reader = response.body.getReader();
+          const buffer = new Uint8Array(PIECE + TAG);
+          const nonce = new Uint8Array(NONCE);
+          const lengthOf = (n) => (n === pieces - 1 ? file.bytes - n * PIECE : PIECE) + TAG;
+          let have = 0, need = SALT, salted = false;
+          while (next < pieces) {
+            const { done, value } = await within(reader.read(), STILL);
+            if (done) throw new Error('short');
+            for (let at = 0; at < value.length && next < pieces;) {
+              const take = Math.min(need - have, value.length - at);
+              buffer.set(value.subarray(at, at + take), have);
+              have += take;
+              at += take;
+              if (have < need) break;
+              have = 0;
+              if (!salted) {
+                nonce.set(buffer.subarray(0, SALT));
+                salted = true;
+              } else {
+                new DataView(nonce.buffer).setUint32(SALT, next, true);
+                nonce[NONCE - 1] = next === pieces - 1 ? 1 : 0;
+                fresh.push(sealing(pass, nonce, purpose).decrypt(buffer.subarray(0, need)));
+                next++;
+                if (fresh.length === 32) { parts.push(new Blob(fresh)); fresh = []; }
+              }
+              if (next < pieces) need = lengthOf(next);
+            }
+            progress();
+          }
+        } finally {
+          stop.abort();
+        }
+      };
+
+      const got = async () => {
+        for (const wait of [1, 3, 9]) {
+          try { await ask('/got', { pass: answer.pass, file: place }); return; } catch (error) { await pause(wait); }
+        }
+      };
+
+      const save = () => {
+        const link = el('a', { href: address, download: file.name });
+        document.body.append(link);
+        link.click();
+        link.remove();
+        tell(t.done, 'good');
+        button.textContent = t.saveAgain;
+        button.className = 'quiet';
+      };
+
+      const start = async () => {
+        if (running) return;
+        running = true;
+        button.disabled = wantsSaving;
+        bar.hidden = false;
+        progress();
+        try {
+          for (let misses = 0; next < pieces;) {
+            const before = next;
+            try {
+              await read();
+            } catch (error) {
+              if (error instanceof Final) throw error;
+              if (next > before) misses = 0;
+              if (misses === WAITS.length) throw new Final(t.broke);
+              tell(t.retrying);
+              await pause(WAITS[misses++]);
+            }
+          }
+          const whole = new Blob([...parts, ...fresh], { type: kind || 'application/octet-stream' });
+          // A browser that has no room for it finds out here.
+          const last = await whole.slice(Math.max(0, whole.size - 1)).arrayBuffer().catch(() => null);
+          if (whole.size !== file.bytes || !last) throw new Final(t.tooBig);
+          parts = [whole];
+          fresh = [];
+          address = URL.createObjectURL(whole);
+          got();
+          bar.hidden = true;
+          tell();
+          if (picture) { picture.src = address; picture.hidden = false; }
+          if (wantsSaving) save();
+          button.textContent = wantsSaving ? t.saveAgain : t.download;
+        } catch (error) {
+          const whyNot = error instanceof Final ? error.message : t.broke;
+          tell(whyNot, 'bad');
+          bar.hidden = next === 0;
+          if (whyNot === t.broke) { button.textContent = t.goOn; wantsSaving = true; }
+          else button.hidden = true;
+        } finally {
+          running = false;
+          button.disabled = false;
+        }
+      };
+
+      button.onclick = () => {
+        if (address) return save();
+        wantsSaving = true;
+        button.disabled = true;
+        start();
+      };
+      if (alone && kind && file.bytes <= SHOWN) start();
+
+      return el('div', { className: 'file' },
+        picture,
+        el('div', { className: 'row' },
+          el('div', { className: 'name' },
+            el('b', { textContent: file.name }), el('span', { textContent: size(file.bytes) })),
+          button),
+        bar,
+        say);
+    };
+
+    const chrome = /Chrome\//.test(agent) && !insideApp;
+    const asks = chrome && answer.files.some((file) => !unasked.test(ending(file.name)));
+    const photos = apple && answer.files.some((file) => pictures[ending(file.name)]);
+    const until = new Date(Date.now() + answer.seconds * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    says(fill(t.until, { time: until }), t.locked);
+    show(
+      el('h1', { textContent: fill(t.from, { name: answer.from }) }),
+      insideNote(),
+      asks ? el('p', { className: 'note', textContent: t.keep }) : null,
+      ...answer.files.map(card),
+      photos ? el('p', { className: 'say', textContent: t.hold }) : null,
+    );
+  };
+
+  if (key) codeView(); else end(t.cutTitle, t.cutText);
+})();
+</script>
+</body>
+</html>

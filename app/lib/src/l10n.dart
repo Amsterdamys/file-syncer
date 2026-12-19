@@ -1568,6 +1568,11 @@ abstract class Strings {
   String get clearHistoryTitle;
   String get clearHistoryText;
   String get clearHistoryFailed;
+
+  /// What the page says that a shared link opens in somebody's browser, by
+  /// the names its script has for the words (`assets/link/page.html`).
+  /// What stands in braces is filled in there.
+  Map<String, String> get linkPage;
 }
 
 class _En extends Strings {
@@ -3709,6 +3714,43 @@ class _En extends Strings {
   @override
   String get clearHistoryFailed =>
       'The history couldn’t be cleared. The records are still there.';
+
+  @override
+  Map<String, String> get linkPage => const {
+    'title': 'Someone shares a file with you',
+    'hint': 'Enter the code that came with the link.',
+    'code': 'Code',
+    'open': 'Open',
+    'wrong': 'Wrong code. Tries left: {n}.',
+    'inside': 'This page is open inside another app. If the file does not get saved, open the link in Chrome or Safari.',
+    'from': 'From {name}',
+    'download': 'Download',
+    'saveAgain': 'Save again',
+    'progress': '{sent} of {all}',
+    'done': 'Downloaded. Look in the Downloads folder.',
+    'retrying': 'The connection broke. Trying again…',
+    'broke': 'The connection broke. You can continue from the same place.',
+    'goOn': 'Continue',
+    'gone': 'This file was changed or deleted on the other device. Ask for a new link.',
+    'tooBig': 'This file is too big for this browser.',
+    'keep': 'The browser may ask whether to keep the file, because this page comes from your Wi-Fi and not from the internet. Choose Keep.',
+    'hold': 'To add the picture to Photos, touch and hold it.',
+    'until': 'The link works until {time}.',
+    'locked': 'The file travels encrypted. Only this link opens it.',
+    'cutTitle': 'This link is not complete',
+    'cutText': 'Copy the whole link from the message and open it again.',
+    'closedTitle': 'This link is closed',
+    'closedText': 'Ask for a new one.',
+    'triesText': 'A wrong code was given five times. Ask for a new link.',
+    'awayTitle': 'The other device does not answer',
+    'awayText': 'Check that you are on the same Wi-Fi. A link works for one hour at most.',
+    'tryAgain': 'Try again',
+    'noscript': 'This page needs JavaScript.',
+    'unitB': 'B',
+    'unitKB': 'KB',
+    'unitMB': 'MB',
+    'unitGB': 'GB',
+  };
 }
 
 class _Ru extends Strings {
@@ -5903,6 +5945,44 @@ class _Ru extends Strings {
   @override
   String get clearHistoryFailed =>
       'Историю не удалось очистить. Записи остались на месте.';
+
+  @override
+  Map<String, String> get linkPage => const {
+    'title': 'С вами делятся файлом',
+    'hint': 'Введите код, который пришёл вместе со ссылкой.',
+    'code': 'Код',
+    'open': 'Открыть',
+    'wrong': 'Неверный код. Осталось попыток: {n}.',
+    'inside': 'Страница открыта внутри другого приложения. Если файл не сохранится, откройте ссылку в Chrome или Safari.',
+    'from': 'С устройства {name}',
+    'download': 'Скачать',
+    'saveAgain': 'Сохранить ещё раз',
+    'progress': '{sent} из {all}',
+    'done': 'Скачано. Файл лежит в папке «Загрузки».',
+    'retrying': 'Связь прервалась. Пробуем ещё раз…',
+    'broke': 'Связь прервалась. Можно продолжить с того же места.',
+    'goOn': 'Продолжить',
+    'gone': 'Этот файл изменили или удалили на другом устройстве. Попросите новую ссылку.',
+    'tooBig': 'Файл слишком большой для этого браузера.',
+    'keep': 'Браузер может спросить, сохранить ли файл: страница открыта из вашей сети Wi-Fi, а не из интернета. Выберите «Сохранить».',
+    'hold': 'Чтобы добавить снимок в «Фото», нажмите на него и удерживайте.',
+    'until': 'Ссылка работает до {time}.',
+    'locked': 'Файл передаётся зашифрованным. Открыть его можно только по этой ссылке.',
+    'cutTitle': 'Ссылка неполная',
+    'cutText': 'Скопируйте из сообщения всю ссылку и откройте её снова.',
+    'closedTitle': 'Ссылка закрыта',
+    'closedText': 'Попросите новую.',
+    'triesText': 'Пять раз введён неверный код. Попросите новую ссылку.',
+    'awayTitle': 'Другое устройство не отвечает',
+    'awayText':
+        'Проверьте, что вы в одной сети Wi-Fi. Ссылка работает не дольше часа.',
+    'tryAgain': 'Повторить',
+    'noscript': 'Этой странице нужен JavaScript.',
+    'unitB': 'Б',
+    'unitKB': 'КБ',
+    'unitMB': 'МБ',
+    'unitGB': 'ГБ',
+  };
 }
 
 class _Sr extends Strings {
@@ -8090,6 +8170,43 @@ class _Sr extends Strings {
   @override
   String get clearHistoryFailed =>
       'Istorija nije mogla da se obriše. Zapisi su i dalje tu.';
+
+  @override
+  Map<String, String> get linkPage => const {
+    'title': 'Neko deli fajl sa vama',
+    'hint': 'Unesite kod koji je stigao uz link.',
+    'code': 'Kod',
+    'open': 'Otvori',
+    'wrong': 'Pogrešan kod. Preostalo pokušaja: {n}.',
+    'inside': 'Stranica je otvorena unutar druge aplikacije. Ako se fajl ne sačuva, otvorite link u pregledaču Chrome ili Safari.',
+    'from': 'Sa uređaja {name}',
+    'download': 'Preuzmi',
+    'saveAgain': 'Sačuvaj ponovo',
+    'progress': '{sent} od {all}',
+    'done': 'Preuzeto. Fajl je u fascikli za preuzimanja.',
+    'retrying': 'Veza je prekinuta. Pokušavamo ponovo…',
+    'broke': 'Veza je prekinuta. Možete da nastavite sa istog mesta.',
+    'goOn': 'Nastavi',
+    'gone': 'Ovaj fajl je izmenjen ili obrisan na drugom uređaju. Zatražite novi link.',
+    'tooBig': 'Fajl je prevelik za ovaj pregledač.',
+    'keep': 'Pregledač može da pita da li da zadrži fajl, jer stranica dolazi sa vaše Wi-Fi mreže, a ne sa interneta. Izaberite „Zadrži“.',
+    'hold': 'Da dodate sliku u Photos, dodirnite je i zadržite.',
+    'until': 'Link radi do {time}.',
+    'locked': 'Fajl putuje šifrovan. Otvara ga samo ovaj link.',
+    'cutTitle': 'Link nije potpun',
+    'cutText': 'Kopirajte ceo link iz poruke i otvorite ga ponovo.',
+    'closedTitle': 'Link je zatvoren',
+    'closedText': 'Zatražite novi.',
+    'triesText': 'Pogrešan kod je unet pet puta. Zatražite novi link.',
+    'awayTitle': 'Drugi uređaj ne odgovara',
+    'awayText': 'Proverite da li ste na istoj Wi-Fi mreži. Link radi najviše jedan sat.',
+    'tryAgain': 'Pokušaj ponovo',
+    'noscript': 'Ovoj stranici je potreban JavaScript.',
+    'unitB': 'B',
+    'unitKB': 'KB',
+    'unitMB': 'MB',
+    'unitGB': 'GB',
+  };
 }
 
 /// [text] with its first letter capital, to stand at the start of a

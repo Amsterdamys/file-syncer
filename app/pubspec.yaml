@@ -38,6 +38,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/link/page.html
+    - assets/link/cipher.js
     - assets/tutorial/manifest.json
     - assets/tutorial/en/
     - assets/tutorial/ru/
