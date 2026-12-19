@@ -51,7 +51,7 @@ DeviceType _typeOf(AppController app, SendController send, String id) {
 }
 
 /// "Online", or "Offline · 12 min ago".
-String _presence(AppController app, SendController send, String id) {
+String presenceOf(AppController app, SendController send, String id) {
   final s = app.strings;
   final row = _rowOf(send, id);
   if (row?.online ?? false) return s.online;
@@ -578,7 +578,7 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
     final on = _chosen.containsKey(id);
     final sub = old
         ? s.syncNeedsUpdate
-        : _presence(widget.app, widget.send, id);
+        : presenceOf(widget.app, widget.send, id);
     return Semantics(
       container: true,
       checked: old ? null : on,
@@ -709,7 +709,7 @@ class _ReviewPageState extends State<_ReviewPage> {
                     return SyncDeviceLine(
                       type: _typeOf(app, send, target.id),
                       name: target.name,
-                      sub: _presence(app, send, target.id),
+                      sub: presenceOf(app, send, target.id),
                       away: !online,
                       end: online
                           ? null
@@ -1363,7 +1363,7 @@ class _IncludePage extends StatelessWidget {
                   sub: differ
                       ? '${s.files(counts[device.device]!.count)} · '
                             '${s.size(counts[device.device]!.bytes)}'
-                      : _presence(app, send, device.device),
+                      : presenceOf(app, send, device.device),
                   away: !device.reachable,
                 ),
             ],

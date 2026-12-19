@@ -2361,6 +2361,28 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
+  /// Other devices for the list that is reviewed, chosen on its page:
+  /// the same files (and the copies made of them for sending) in a list
+  /// for [devices], which is checked anew. The ticks on Home follow, so
+  /// that what is chosen is the same everywhere. Nothing with no device:
+  /// a list goes to one at least.
+  Future<void> changeDraftTargets(List<SavedDevice> devices) async {
+    final old = _draft;
+    if (old == null || devices.isEmpty || _disposed) return;
+    old.check?.cancel();
+    final draft = _draft =
+        _Draft([...devices], old.files, old.sizes, old.dates, old.source)
+          ..retryOf = old.retryOf
+          ..whole = old.whole;
+    _startCheck(draft);
+    if (_awaited(draft).isNotEmpty) _lookForAwaited();
+    // Whether they are there is asked now, as on a tick.
+    checkChosen();
+    _changed();
+    // Written down last: the page has its list at once.
+    await app.setTargets([...devices]);
+  }
+
   /// The devices of [draft] as the check needs to know them now: where
   /// the last search found each, and whether it said it can check.
   List<CheckTarget> _checkTargets(_Draft draft) => [

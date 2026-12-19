@@ -953,9 +953,10 @@ void main() {
       drops.dropped([file.path]);
       await tester.pump();
       expect(find.byKey(const ValueKey('drop-hint')), findsNothing);
-      expect([for (final picked in send.prepared) picked.file.path], [
-        file.path,
-      ]);
+      expect(
+        [for (final picked in send.prepared) picked.file.path],
+        [file.path],
+      );
       expect(send.preparedFrom, PickSource.files);
 
       // An empty folder: said, nothing listed.

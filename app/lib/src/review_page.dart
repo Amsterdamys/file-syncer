@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -8,6 +10,7 @@ import 'design.dart';
 import 'duplicate_check.dart';
 import 'l10n.dart';
 import 'parts.dart';
+import 'prefs_parts.dart';
 import 'review_sort.dart';
 import 'send_controller.dart';
 import 'sheets.dart';
@@ -105,7 +108,7 @@ String firstNames(Iterable<String> names) {
 }
 
 /// Which page of the review is shown.
-enum _Sub { review, fresh, matches, unverified, edit }
+enum _Sub { review, fresh, matches, unverified, edit, devices }
 
 /// "Review before sending": the chosen files before anything is sent,
 /// drawn from [SendController.shown], with what the check for
@@ -150,6 +153,9 @@ class _SendPageState extends State<SendPage> {
 
   /// In Edit selection: the places of the files that stay.
   var _picked = <int>{};
+
+  /// In Change devices: the ids of the devices the list is to go to.
+  var _chosen = <String>{};
 
   /// Send was pressed, and what it made has not shown yet.
   bool _sent = false;
@@ -210,6 +216,7 @@ class _SendPageState extends State<SendPage> {
       final page = switch (_sub) {
         _ when view.files.isEmpty => _empty(context, view),
         _Sub.edit => _edit(context, view),
+        _Sub.devices => _devices(context, view),
         _Sub.review => _review(context, view),
         // A list whose device is gone has nothing to show.
         _ when device == null && view.check != null => _review(context, view),
@@ -334,8 +341,13 @@ class _SendPageState extends State<SendPage> {
               : _symbolOf(check.devices.first.id),
           folder: folderHead(view.files) != null,
           basket: _basket(view),
-          change: view.source == PickSource.shared ? s.changeDevices : null,
-          onChange: send.closeShown,
+          // Whatever the files were chosen with: who gets them can
+          // still be changed here.
+          change: s.changeDevices,
+          onChange: () {
+            _chosen = {for (final device in send.draftTargets) device.id};
+            _open(_Sub.devices);
+          },
           edit: s.editFiles,
           onEdit: () {
             _picked = {for (final file in view.files) file.index};
@@ -687,6 +699,78 @@ class _SendPageState extends State<SendPage> {
   /// **Edit selection**: every file of the list with a checkbox. What a
   /// device verifiably has says so. Cancel leaves the review as it was;
   /// **Review** keeps what is selected and has it checked afresh.
+  /// **Change devices**: every device of the user, the ones that are
+  /// away too, each to be ticked. One at least: **Done** is off without.
+  /// It makes the list one for the ticked devices
+  /// ([SendController.changeDraftTargets]); the way back leaves it as it
+  /// was.
+  Widget _devices(BuildContext context, SendView view) {
+    final s = app.strings;
+    final rows = [
+      for (final row in send.recipients)
+        if (row.device.id != app.settings.id) row,
+    ];
+    final chosen = [
+      for (final row in rows)
+        if (_chosen.contains(row.device.id) && !row.outdated) row.device,
+    ];
+    return TidePage(
+      title: s.changeDevices,
+      onBack: _back,
+      body: [
+        PrefsCard(
+          children: [
+            for (final row in rows)
+              Semantics(
+                container: true,
+                checked: row.outdated ? null : _chosen.contains(row.device.id),
+                enabled: !row.outdated,
+                child: SyncDeviceLine(
+                  key: ValueKey('review-device-${row.device.id}'),
+                  type: row.type,
+                  name: row.device.name,
+                  sub: row.outdated
+                      ? s.syncNeedsUpdate
+                      : presenceOf(app, send, row.device.id),
+                  away: !row.online || row.outdated,
+                  end: row.outdated
+                      ? null
+                      : SyncTick(on: _chosen.contains(row.device.id)),
+                  semanticLabel: row.device.name,
+                  onTap: row.outdated
+                      ? null
+                      : () => setState(() {
+                          if (!_chosen.remove(row.device.id)) {
+                            _chosen.add(row.device.id);
+                          }
+                        }),
+                ),
+              ),
+          ],
+        ),
+        if (chosen.isEmpty)
+          PrefsNote(
+            s.syncChooseDevicesHint,
+            key: const ValueKey('review-devices-none'),
+          ),
+      ],
+      actions: [
+        TideAction(label: s.cancel, onPressed: _back),
+        TideAction(
+          key: const ValueKey('review-devices-done'),
+          label: s.syncDone(chosen.length),
+          primary: true,
+          onPressed: chosen.isEmpty
+              ? null
+              : () {
+                  unawaited(send.changeDraftTargets(chosen));
+                  _back();
+                },
+        ),
+      ],
+    );
+  }
+
   Widget _edit(BuildContext context, SendView view) {
     final s = app.strings;
     final p = Palette.of(context);

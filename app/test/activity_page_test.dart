@@ -421,7 +421,9 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('Enter on a header opens its page, where its files are', (tester) async {
+    testWidgets('Enter on a header opens its page, where its files are', (
+      tester,
+    ) async {
       seed(history);
       await pump(tester, phone: false, size: const Size(480, 1700));
       Focus.of(

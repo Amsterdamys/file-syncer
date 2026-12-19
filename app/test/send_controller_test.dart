@@ -5083,6 +5083,34 @@ void main() {
     DeviceView row(SendController send, String id) =>
         send.shown!.devices.firstWhere((device) => device.id == id);
 
+    test('the devices of a list that is reviewed can be changed there: the '
+        'list keeps its files (copies too), is checked for the new '
+        'devices, the ticks on Home follow, and Send sends to them; with '
+        'no device nothing changes', () async {
+      final send = await withTwo();
+      final rows = {for (final row in send.recipients) row.device.id: row};
+      await app.setTargets([rows['mac1']!.device]);
+      final copy = named('a.pdf', copy: true);
+      await send.prepare([copy]);
+      expect(send.shown!.targets, ['Mac']);
+      expect([for (final d in send.draftTargets) d.id], ['mac1']);
+      final before = send.shown!.draft;
+
+      final changing = send.changeDraftTargets([rows['pc2']!.device]);
+      expect(send.shown!.targets, ['PC']);
+      expect(send.shown!.phase, SendPhase.choosing);
+      expect(identical(send.shown!.draft, before), isFalse);
+      expect(send.shown!.files.single.name, 'a.pdf');
+      expect(copy.file.existsSync(), isTrue);
+      await changing;
+      expect([for (final d in app.settings.targets) d.id], ['pc2']);
+
+      await send.changeDraftTargets([]);
+      expect(send.shown!.targets, ['PC']);
+
+      await send.sendPrepared();
+      expect({for (final sent in peer.sentTo) sent.$1}, {'pc2'});
+    });
     test('nothing can be sent again while the send runs, and all of it '
         'once it has ended with something missing', () async {
       final send = await withTwo();

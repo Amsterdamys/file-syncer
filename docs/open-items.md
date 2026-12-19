@@ -58,6 +58,11 @@ and install this release.
   phone's media picker cannot be opened from the page of its send (it
   is a copy in the app's own folder): opening the original would need
   the picker's address to be kept.
+- **Change devices on the review** (`docs/decisions.md`, 2026-12-19):
+  seen in tests only when this was written. To look at on a phone:
+  share a photo into the app, press **Change devices**, tick another
+  device, **Done**, and see that the review is for it and the check
+  runs again; the same after **Files** in the app.
 - **Files dragged onto a computer's window** (`docs/decisions.md`,
   2026-12-19): the Dart part is seen in tests (the hint, the list, who
   takes drops when). The Swift and the C++ were compiled; a real drag

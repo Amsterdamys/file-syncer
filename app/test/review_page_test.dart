@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/settings.dart' show SavedDevice;
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/duplicate_check.dart';
 import 'package:screensync/src/l10n.dart';
@@ -938,8 +939,8 @@ void main() {
 
     for (final phone in [true, false]) {
       testWidgets('Change devices stands by who the files are for, on '
-          '${phone ? 'a phone' : 'a computer'}, and leaves the review as '
-          'the way back does', (tester) async {
+          '${phone ? 'a phone' : 'a computer'}, and opens the devices '
+          'there', (tester) async {
         await pump(tester, phone: phone);
         await show(tester, shared);
         final change = find.byKey(const ValueKey('change-devices'));
@@ -950,18 +951,70 @@ void main() {
         final box = tester.getRect(change);
         expect(box.bottom, lessThanOrEqualTo(edit.top));
         expect(box.left, greaterThanOrEqualTo(chip.left));
+        // It opens the devices, inside the review.
         await tester.tap(change);
         await tester.pumpAndSettle();
-        expect(send.calls, contains('closeShown'));
+        expect(send.calls, isNot(contains('closeShown')));
+        expect(
+          find.byKey(const ValueKey('review-devices-done')),
+          findsOneWidget,
+        );
       });
     }
 
-    testWidgets('files chosen in the app have no Change devices', (
+    testWidgets('files chosen in the app have Change devices too', (
       tester,
     ) async {
       await pump(tester);
       await show(tester, mixed);
-      expect(find.byKey(const ValueKey('change-devices')), findsNothing);
+      expect(find.byKey(const ValueKey('change-devices')), findsOneWidget);
+    });
+
+    testWidgets('Change devices lists every device with a tick on those '
+        'the list is for; Done hands over the ticked ones and is off with '
+        'none; Cancel leaves the list as it was', (tester) async {
+      const mac = SavedDevice(id: 'dev-a', name: 'MacBook Pro');
+      const pixel = SavedDevice(id: 'dev-b', name: 'Pixel 8');
+      await pump(tester);
+      send
+        ..rows = const [
+          DeviceChoice(mac, found: true, chosen: true),
+          DeviceChoice(pixel, found: false, chosen: false),
+        ]
+        ..targetsOfDraft = const [mac];
+      await show(tester, shared);
+      Finder line(String id) => find.byKey(ValueKey('review-device-$id'));
+      await tester.tap(find.byKey(const ValueKey('change-devices')));
+      await tester.pumpAndSettle();
+      expect(line('dev-a'), findsOneWidget);
+      expect(line('dev-b'), findsOneWidget);
+      expect(find.text('Done · 1 selected'), findsOneWidget);
+
+      // None: nothing to go to.
+      await tester.tap(line('dev-a'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('review-devices-none')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('review-devices-done')));
+      await tester.pumpAndSettle();
+      expect(send.retargeted, isNull);
+
+      // The other one, though it is away.
+      await tester.tap(line('dev-b'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-devices-done')));
+      await tester.pumpAndSettle();
+      expect([for (final d in send.retargeted!) d.id], ['dev-b']);
+
+      // Cancel: as it was.
+      send.retargeted = null;
+      await tester.tap(find.byKey(const ValueKey('change-devices')));
+      await tester.pumpAndSettle();
+      await tester.tap(line('dev-b'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(send.retargeted, isNull);
+      expect(find.byKey(const ValueKey('change-devices')), findsOneWidget);
     });
 
     testWidgets('the three languages say it', (tester) async {

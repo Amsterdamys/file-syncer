@@ -4122,3 +4122,26 @@ we are on the main screen, only on the main screen."
   3.47.6), and 0.8 wants an older `dbus` than `wakelock_plus` does.
 - **A dropped path is not checked for being there**, as a chosen one
   is not: the send says that it is gone.
+
+## Change devices on the review itself (2026-12-19)
+
+The owner, about files shared into the phone's app from another app:
+"the devices where you send it are pre-selected, you cannot change
+them … when we are on this screen it should be possible to add or
+remove the devices, but at least one should be there, on this screen
+Review before sending probably that's the best option."
+
+- **Change devices** stands on every review now, whatever the files
+  were chosen with (it was there only for shared files, and it left the
+  review: the files then waited on Home until devices were ticked and
+  **Review** pressed again; the owner did not take that for a way to
+  change them).
+- **It opens the devices inside the review**: every device of the
+  user, the ones that are away too, with a tick on those the list is
+  for. **Done** is off with none ticked. It makes the same files a list
+  for the ticked devices, checked anew
+  (`SendController.changeDraftTargets`); copies made for sending are
+  kept. **Cancel** and the way back leave the list as it was.
+- **The ticks on Home follow**: what is chosen is the same everywhere.
+- The way back from a review of shared files still leaves them waiting
+  on Home, as before.

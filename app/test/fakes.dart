@@ -1334,6 +1334,15 @@ class FakeSend extends SendController {
   @override
   List<SavedDevice> get draftTargets => targetsOfDraft;
 
+  /// What **Change devices** of a review asked the list to go to.
+  List<SavedDevice>? retargeted;
+
+  @override
+  Future<void> changeDraftTargets(List<SavedDevice> devices) async {
+    calls.add('changeDraftTargets ${devices.map((d) => d.id).join(' ')}');
+    retargeted = devices;
+  }
+
   /// The rows home shows, as a test sets them.
   List<DeviceChoice> rows = const [];
 
