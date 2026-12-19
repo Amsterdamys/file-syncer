@@ -662,6 +662,9 @@ class Receiver {
       handshakeTimeout: handshakeTimeout,
       maxConnections: maxConnections,
       closeLinger: closeLinger,
+      // Whoever is on the network can connect: no more is read of them
+      // than the headers of a request can have.
+      headLimit: kHeadLimit,
       onTurnedAway: tally.turnedAway,
     );
     // A connection that asks nothing is closed after between one and two
@@ -701,15 +704,18 @@ class Receiver {
     );
     server.listen(
       (request) {
-        receiver._handle(request).catchError((Object e) async {
-          // Last resort: no request may take the receiver down.
-          log('500 $e: ${request.method} ${request.uri.path}');
-          try {
-            await receiver._reply(request, 500, 'error');
-          } catch (_) {
-            // The reply was already started or the phone is gone.
-          }
-        });
+        listener.answering(
+          request,
+          () => receiver._handle(request).catchError((Object e) async {
+            // Last resort: no request may take the receiver down.
+            log('500 $e: ${request.method} ${request.uri.path}');
+            try {
+              await receiver._reply(request, 500, 'error');
+            } catch (_) {
+              // The reply was already started or the phone is gone.
+            }
+          }),
+        );
       },
       onError: (Object e) {
         // A failed or stalled TLS handshake (a 1.x device in plain HTTP,

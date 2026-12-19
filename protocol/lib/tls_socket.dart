@@ -135,6 +135,13 @@ const kMaxConnections = 64;
 /// it still has to send, before its socket is closed anyway.
 const kCloseLinger = Duration(seconds: 5);
 
+/// The most a device reads of a connection before its first request and
+/// between two: their headers. The longest there are name a folder of a
+/// few thousand letters, each written as several. Dart's HTTP server takes
+/// a megabyte, and what it keeps of many short headers is fifty times as
+/// much: one stranger could fill a phone's memory.
+const kHeadLimit = 64 * 1024;
+
 /// Why a [TlsListener] closed a connection without handing it over.
 enum TurnedAway {
   /// It came while all the places were taken.
@@ -154,6 +161,9 @@ enum TurnedAway {
 /// finished, for [HttpServer.listenOn]. Nothing about a connection it
 /// closes is told, so that no line can quote a stranger's.
 ///
+/// With a [headLimit] it reads no more of a connection but for the body of
+/// a request that is being answered ([answering]).
+///
 /// An [HttpServer] does not close the socket it listens on: close this as
 /// well.
 class TlsListener extends Stream<Socket> implements ServerSocket {
@@ -163,6 +173,7 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
     this.handshakeTimeout,
     this.maxConnections,
     this.closeLinger,
+    this.headLimit,
     this._turnedAway,
   ) {
     _accepted.onCancel = _stop;
@@ -188,6 +199,7 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
     Duration handshakeTimeout = kHandshakeTimeout,
     int maxConnections = kMaxConnections,
     Duration closeLinger = kCloseLinger,
+    int? headLimit,
     void Function(TurnedAway why)? onTurnedAway,
   }) async => TlsListener._(
     await RawServerSocket.bind(address, port),
@@ -195,6 +207,7 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
     handshakeTimeout,
     maxConnections,
     closeLinger,
+    headLimit,
     onTurnedAway,
   );
 
@@ -203,6 +216,10 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
   final Duration handshakeTimeout;
   final int maxConnections;
   final Duration closeLinger;
+
+  /// The most that is read of a connection before its first request and
+  /// between two ([kHeadLimit]); `null` for no limit.
+  final int? headLimit;
   final void Function(TurnedAway why)? _turnedAway;
   final _accepted = StreamController<Socket>();
 
@@ -211,8 +228,32 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
   int _open = 0;
   bool _closed = false;
 
+  /// The connections that were handed over, by where they come from.
+  final _handed = <(String, int), _TlsSocket>{};
+
   /// How many connections are open now, handshakes included.
   int get connections => _open;
+
+  /// Answers [request], which came over one of these connections, with
+  /// [answer]. What comes over it until then is the request's body, which
+  /// may be as long as it likes. With a [headLimit], the [HttpServer] on
+  /// this listener hands each of its requests to this: a longer body is
+  /// cut otherwise.
+  Future<T> answering<T>(
+    HttpRequest request,
+    Future<T> Function() answer,
+  ) async {
+    final from = request.connectionInfo;
+    final connection = from == null
+        ? null
+        : _handed[(from.remoteAddress.address, from.remotePort)];
+    connection?._heard = null;
+    try {
+      return await answer();
+    } finally {
+      connection?._heard = 0;
+    }
+  }
 
   void _take(RawSocket raw) {
     if (_closed || _open >= maxConnections) {
@@ -253,7 +294,19 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
           return;
         }
         deadline.cancel();
-        _accepted.add(_TlsSocket(secure, plain, ended, closeLinger));
+        (String, int)? from;
+        try {
+          from = (secure.remoteAddress.address, secure.remotePort);
+        } on Object {
+          // Gone already. Whoever takes it finds out.
+        }
+        late final _TlsSocket socket;
+        socket = _TlsSocket(secure, plain, () {
+          if (identical(_handed[from], socket)) _handed.remove(from);
+          ended();
+        }, closeLinger).._headLimit = headLimit;
+        if (from != null) _handed[from] = socket;
+        _accepted.add(socket);
       },
       // Not TLS, another circle's client, a peer that left: nothing to
       // tell, and the connection is closed.
@@ -546,6 +599,11 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
   /// send; at its end the plain socket is closed.
   Timer? _closing;
 
+  /// The most that may come over it between two requests, and how much
+  /// came since the last one was answered; `null` while one is.
+  int? _headLimit;
+  int? _heard = 0;
+
   /// The connection is over: its socket is closed.
   bool _over = false;
   final _controller = StreamController<Uint8List>(sync: true);
@@ -647,9 +705,23 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
 
   RawSecureSocket get _open => _raw ?? (throw const SocketException.closed());
 
+  /// Whether [option] was set. A connection that is over already takes
+  /// none: the other side reset it. Dart's HTTP server and its client set
+  /// one on every connection before they listen to it, and where that
+  /// throws they let go of the connection without closing it: its place
+  /// among [TlsListener.maxConnections] was then taken for good, and after
+  /// [kMaxConnections] of them nobody got in any more. So it does not
+  /// throw: the connection is ended here, and they hear of its end as of
+  /// any other.
   @override
-  bool setOption(SocketOption option, bool enabled) =>
-      _open.setOption(option, enabled);
+  bool setOption(SocketOption option, bool enabled) {
+    try {
+      return _open.setOption(option, enabled);
+    } on Object {
+      destroy();
+      return false;
+    }
+  }
 
   @override
   Uint8List getRawOption(RawSocketOption option) => _open.getRawOption(option);
@@ -720,7 +792,12 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
         final raw = _raw;
         if (raw == null) break;
         final buffer = raw.read();
-        if (buffer != null) _controller.add(buffer);
+        if (buffer == null) break;
+        if ((_headLimit, _heard) case (final most?, final heard?)) {
+          _heard = heard + buffer.length;
+          if (heard + buffer.length > most) return destroy();
+        }
+        _controller.add(buffer);
       case RawSocketEvent.write:
         _consumer.write();
       case RawSocketEvent.readClosed:

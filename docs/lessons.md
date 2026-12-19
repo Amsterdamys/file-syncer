@@ -994,6 +994,23 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   when it is done (`resetBeforeTaken` in `receiver/test/helpers.dart`).
   A client never meets this: dart:io has read its local port while
   connecting, and its address is the one it dialled.
+- **Dart's `HttpServer` loses a connection that was reset before it
+  listens to it.** The first thing it does with a socket is
+  `setOption(SocketOption.tcpNoDelay, true)`. On a Mac that throws for a
+  connection the other side has reset ("Invalid argument", errno 22, or
+  "Socket has been closed"), the error ends in the zone, and nobody
+  closes the socket: its descriptor, and its place in a listener that
+  counts, are gone until Dart's garbage collector finds it, or for good.
+  `HttpClient` does the same to a connection it has just made. So a
+  socket handed to either must not throw there: ours end themselves and
+  answer `false` (`_TlsSocket` in `protocol/lib/tls_socket.dart`,
+  `_Visitor` in `receiver/lib/src/link_server.dart`). In a test, connect
+  and reset before anything listens to the listener (it keeps what it
+  accepted): then it happens every time, not once in thirty.
+- **`HttpServer` takes a megabyte of headers and has no setting for it.**
+  Many short ones, each with another name, take ten to fifty times their
+  size in memory. The only place to stop them is the socket under it:
+  count what comes between two requests (the two places above).
 - **A TLS socket written to after the other side reset it throws a
   `StateError`, not a `SocketException`.** A reset that reaches Dart's
   TLS socket between two writes ends it (`_close()` in

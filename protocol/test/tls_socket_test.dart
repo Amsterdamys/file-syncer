@@ -286,6 +286,188 @@ void main() {
     await eventually(() => listener.connections == 0);
   });
 
+  test('connections that are reset between their handshake and the HTTP '
+      'server that takes them free their places, and the server answers the '
+      'next one', () async {
+    final bound = await TlsListener.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+      identity.serverContext(),
+    );
+    addTearDown(bound.close);
+    final before = openTlsSockets;
+    // Nothing takes them yet: they wait, as they do for a moment always.
+    final strangers = <RawSocket>[];
+    for (var i = 0; i < 3; i++) {
+      final tcp = await RawSocket.connect(
+        InternetAddress.loopbackIPv4,
+        bound.port,
+      );
+      strangers.add(tcp);
+      final tls = await RawSecureSocket.secure(
+        tcp,
+        context: clientContext(),
+        onBadCertificate: (_) => true,
+      );
+      tls.listen((_) {}, onError: (Object _) {});
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(bound.connections, 3);
+    for (final tcp in strangers) {
+      tcp.setRawOption(resetOnClose!);
+      await tcp.close();
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    final server = HttpServer.listenOn(bound);
+    server.listen((request) => request.response.close());
+    await eventually(() => bound.connections == 0);
+    await eventually(() => openTlsSockets == before);
+
+    final client = HttpClient()..badCertificateCallback = (_, _, _) => true;
+    addTearDown(() => client.close(force: true));
+    final asked = await client.getUrl(
+      Uri.parse('https://127.0.0.1:${bound.port}/'),
+    );
+    final answer = await asked.close();
+    expect(answer.statusCode, HttpStatus.ok);
+    await answer.drain<void>();
+  });
+
+  group('what comes before a request and between two', () {
+    late TlsListener bound;
+    late HttpServer server;
+    final bodies = <int>[];
+
+    setUp(() async {
+      bodies.clear();
+      bound = await TlsListener.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+        identity.serverContext(),
+        headLimit: kHeadLimit,
+      );
+      server = HttpServer.listenOn(bound);
+      server.listen(
+        (request) => bound.answering(request, () async {
+          final bytes = await request.fold(
+            0,
+            (all, chunk) => all + chunk.length,
+          );
+          bodies.add(bytes);
+          await request.response.close();
+        }),
+      );
+    });
+    tearDown(() async {
+      await server.close(force: true);
+      await bound.close();
+    });
+
+    Future<SecureSocket> visit() => SecureSocket.connect(
+      InternetAddress.loopbackIPv4,
+      bound.port,
+      context: clientContext(),
+      onBadCertificate: (_) => true,
+    );
+
+    /// Sends headers until [socket] is cut; how many bytes that took, or
+    /// `null` when all [most] went.
+    Future<int?> endless(SecureSocket socket, {int most = 1000000}) async {
+      final cut = Completer<void>();
+      socket.listen(
+        (_) {},
+        onError: (Object _) => cut.isCompleted ? null : cut.complete(),
+        onDone: () => cut.isCompleted ? null : cut.complete(),
+      );
+      socket.done.ignore();
+      var sent = 0;
+      while (!cut.isCompleted && sent < most) {
+        final lines = [
+          for (var i = 0; i < 200; i++) '${(sent + i).toRadixString(36)}:\r\n',
+        ].join();
+        socket.write(lines);
+        sent += lines.length;
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      return cut.isCompleted ? sent : null;
+    }
+
+    test('headers without an end are cut, and the place is free '
+        'again', () async {
+      final stranger = await visit();
+      stranger.write('GET / HTTP/1.1\r\nHost: x\r\n');
+      expect(await endless(stranger), isNotNull);
+      stranger.destroy();
+      await eventually(() => bound.connections == 0);
+      expect(bodies, isEmpty);
+    });
+
+    test('also after a request that was answered', () async {
+      final stranger = await visit();
+      stranger.write('GET / HTTP/1.1\r\nHost: x\r\n\r\n');
+      await eventually(() => bodies.length == 1);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      stranger.write('GET / HTTP/1.1\r\nHost: x\r\n');
+      expect(await endless(stranger), isNotNull);
+      stranger.destroy();
+      await eventually(() => bound.connections == 0);
+      expect(bodies, hasLength(1));
+    });
+
+    test('a body may be as long as it likes, again and again over one '
+        'connection, and with long headers of its own', () async {
+      final client = HttpClient()..badCertificateCallback = (_, _, _) => true;
+      addTearDown(() => client.close(force: true));
+      final body = pattern(3 * 1024 * 1024);
+      for (var i = 0; i < 5; i++) {
+        final request = await client.openUrl(
+          'PUT',
+          Uri.parse('https://127.0.0.1:${bound.port}/a'),
+        );
+        request.headers.set('x-folder', 'a' * 20000);
+        request.contentLength = body.length;
+        request.add(body);
+        final answer = await request.close();
+        expect(answer.statusCode, 200);
+        await answer.drain<void>();
+      }
+      expect(bodies, List.filled(5, body.length));
+      expect(bound.connections, 1, reason: 'one connection for all of them');
+    });
+  });
+
+  test('a connection this device opened that was reset takes no option, '
+      'says so, and is over', () async {
+    final resetting = await RawServerSocket.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(resetting.close);
+    resetting.listen((plain) async {
+      final tls = await RawSecureSocket.secureServer(
+        plain,
+        identity.serverContext(),
+      );
+      tls.listen((_) {}, onError: (Object _) {});
+      plain
+        ..setRawOption(resetOnClose!)
+        ..close();
+    });
+    final connecting = await startTlsConnect(
+      '127.0.0.1',
+      resetting.port,
+      context: clientContext(),
+      onBadCertificate: (_) => true,
+    );
+    final client = await connecting.socket;
+    addTearDown(client.destroy);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    // What Dart's HTTP client does with every connection it opens.
+    expect(client.setOption(SocketOption.tcpNoDelay, true), isFalse);
+    await eventually(() => tlsEnded(client));
+  });
+
   test(
     'written to after the other side reset it, a connection fails as a '
     'closed socket does: with a SocketException, never a StateError',

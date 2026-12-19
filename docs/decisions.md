@@ -947,6 +947,24 @@ token and a code that were not secrets, is in git history):
   it. Not reset: a handshake that fails, which Dart's TLS closes itself
   before this code hears of it, and a connection the app gives up after
   it was handed over, which is no longer a handshake.
+- **Builder's call (2026-12-19, after an independent review): a
+  connection that breaks off right after its handshake gives its place
+  back, and headers have 64 KB.** Both were holes since 2.0, found by the
+  review of sharing by link, which has them in its own server too.
+  The first: Dart's HTTP server sets an option on every connection before
+  it listens to it, and where the other side has reset it by then, that
+  throws, and the server lets go of the connection without closing it.
+  Each such connection kept one of the 64 places for good: after 113 of
+  them nobody got in any more until the app was started again. No
+  attacker is needed for it, only time: a device that gives up a question
+  at that moment does just that. Now such a connection ends and is
+  counted off (3,000 in a row take no place). The second: that server
+  takes a megabyte of headers, and keeps of many short ones many times as
+  much: 55 MB from one stranger took 580 MB more memory. Between two
+  requests a connection is now cut after 64 KB (`kHeadLimit`), five times
+  what the longest folder names need; the body of a request that is being
+  answered is not counted. At the worst, 64 such visitors at once now
+  take about 130 MB for a few seconds, and each of them is cut.
 - **Builder's call (2026-12-11, with the second reading's fixes): a file
   of the user's own device that is refused is read to its end first.**
   When the bearer is right and the file is refused (more bytes or files

@@ -259,6 +259,54 @@ void main() {
     });
   });
 
+  test('devices that finish the handshake and reset at that moment, more of '
+      'them than there are places, take none of them', () async {
+    // What a device does that gives up its question just then; Dart's HTTP
+    // server fails at such a connection, and would keep its place.
+    for (var round = 0; round < 8; round++) {
+      await Future.wait([
+        for (var i = 0; i < 50; i++)
+          () async {
+            try {
+              (await RawPeer.connect(receiver.port)).reset();
+            } on Object {
+              // Gone before its own side was done.
+            }
+          }(),
+      ]);
+    }
+    await eventually(
+      () => receiver.connections == 0,
+      timeout: const Duration(seconds: 8),
+    );
+    final (status, _) = await wire.send('GET', '/who', const [], token: null);
+    expect(status, 200);
+  });
+
+  test('a stranger who sends headers without an end is cut long before '
+      'they fill the memory; the next one gets an answer', () async {
+    final stranger = await RawPeer.connect(receiver.port);
+    stranger.send(utf8.encode('GET /who HTTP/1.1\r\nhost: x\r\n'));
+    await eventually(() => receiver.connections == 1);
+    var sent = 0;
+    while (receiver.connections == 1 && sent < 600000) {
+      final lines = [
+        for (var i = 0; i < 200; i++) '${(sent + i).toRadixString(36)}:\r\n',
+      ].join();
+      try {
+        stranger.send(utf8.encode(lines));
+      } on Object {
+        // The connection takes no more for now, or is gone.
+      }
+      sent += lines.length;
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+    expect(receiver.connections, 0);
+    expect(sent, lessThan(600000));
+    final (status, _) = await wire.send('GET', '/who', const [], token: null);
+    expect(status, 200);
+  });
+
   test('past the cap a connection is closed as it comes; once the ones that '
       'held the places are gone, a device of the circle is served', () async {
     await receiver.close();
