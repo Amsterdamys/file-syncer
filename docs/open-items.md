@@ -4,19 +4,29 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-19. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Sharing by link and Recent files: built, not published (2026-12-19)
+## Sharing by link and Recent files: published in 2.6.0 (2026-12-19)
 
-`docs/decisions.md`, "Sharing by link" and "Recent files". On the branch
-`tutorial` after 2.5.0. All three suites pass and
-`node tool/check_link_page.mjs` goes through.
+`docs/decisions.md`, "Sharing by link" and "Recent files".
 
-**A reason to publish soon:** every published version from 2.0 to 2.5.0
-can go deaf. A connection that breaks off right after its handshake keeps
-one of the 64 places for good; after about a hundred of them the device
-is "not found" for all others until its app is started again
-(`docs/decisions.md`, "a connection that breaks off right after its
-handshake gives its place back"). Shown by experiment on a Mac, not seen
-to happen in daily use.
+**Published as 2.6.0 (build 19) on 2026-12-19**, after the owner had the
+test version (2.5.9) on the HONOR, the Mac and the laptop and said to
+publish it as written. Checked of the published files: the six downloads
+of `releases/latest` are the built ones; the APK's version, and its
+certificate against the published 2.5.0; in the emulator the APK received
+two files, listed them on top of Recent files and shared one by link; the
+Mac image (verifies, both kinds of Mac, seal); the installer over the test
+version on the laptop (2.6.0+19, listening, three devices online). And for
+the first time since 1.5.0 somebody watched an installed app do it: the
+published 2.5.0 in the emulator found 2.6.0 with **Check for updates**,
+fetched it, asked for **Allow from this source** and installed it at the
+second press.
+
+**Fixed with it:** every published version from 2.0 to 2.5.0 can go deaf.
+A connection that breaks off right after its handshake keeps one of the 64
+places for good; after about a hundred of them the device is "not found"
+for all others until its app is started again (`docs/decisions.md`, "a
+connection that breaks off right after its handshake gives its place
+back"). Shown by experiment on a Mac, not seen to happen in daily use.
 
 **Seen of both on a real phone** (Redmi Note 11 Pro+, Android 13, MIUI,
 2026-12-19): the list with its 300 files within a second and a half,

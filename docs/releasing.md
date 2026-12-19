@@ -156,7 +156,9 @@ The owner keeps a copy of the three key files somewhere safe.
    - **Android:** `apksigner verify --print-certs` names the same
      certificate as for the file of the version before, and `aapt2 dump
      badging` the new version with a higher `versionCode`
-     (`docs/lessons.md` says what the two tools need). Then install the
+     (`docs/lessons.md` says what the two tools need). Without Java
+     `apksigner` names nothing, and nothing equals nothing: see that each
+     digest has its 64 signs (2026-12-19). Then install the
      file in the emulator, type the sample code, and send and receive
      once (`docs/lessons.md`, "Try the phone app without the real
      phone"; for 1.2.0 against a device that announces nothing, which

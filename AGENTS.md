@@ -89,9 +89,9 @@ reaches strangers with the next release: `docs/releasing.md`.
   [the handoff](designs/README.md) for screen references and native checks.
   `designs/redesign/` is the earlier Android and Mac study.
   `designs/screenshots/` holds pictures of the apps as they are (taken
-  2026-12-14 from the branch `tutorial`: what was built after 2.1.2 and
-  is not published yet): `mobile/` the phone, `desktop/` the Mac, with
-  a page that says what each shows and how it was taken.
+  2026-12-14, what became 2.2.0; Home looks different since 2.6.0, with
+  **Recent files** and **By link**): `mobile/` the phone, `desktop/` the
+  Mac, with a page that says what each shows and how it was taken.
 - [`designs/video/`](designs/video/README.md) holds the editable tutorial,
   Full HD masters and offline player. [`app/assets/tutorial/`](app/assets/tutorial/manifest.json)
   holds the smaller playback copies. When changing a demonstrated flow, flag
