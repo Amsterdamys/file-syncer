@@ -217,13 +217,14 @@ class SendArt extends StatelessWidget {
   );
 }
 
-/// What the four cards of Home send, in the order they stand in.
-enum ActionKind { files, text, media, folders }
+/// What the cards of Home send, in the order they stand in.
+enum ActionKind { recent, files, text, media, folders }
 
 /// The colours of one card's picture ("V03 Porcelain, soft colours",
 /// `styles.json` and `styles-dark.json`, `artwork.actions`): its lines,
 /// its front shape, the shape behind. Media has four more: its sun and
-/// the sun's rim, the round badge and the play mark on it.
+/// the sun's rim, the round badge and the play mark on it; recent files,
+/// made after the design in the same hand, have the badge.
 @immutable
 class ActionPaints {
   const ActionPaints({
@@ -249,6 +250,13 @@ class ActionPaints {
       (brightness == Brightness.dark ? _dark : _light)[kind]!;
 
   static const Map<ActionKind, ActionPaints> _light = {
+    // Mint pages with a white clock.
+    ActionKind.recent: ActionPaints(
+      ink: Color(0xFF2E7671),
+      face: Color(0xFFDDF5EF),
+      back: Color(0xFF95D4C6),
+      badge: Color(0xFFFFFFFF),
+    ),
     // Blue pages.
     ActionKind.files: ActionPaints(
       ink: Color(0xFF40699E),
@@ -280,6 +288,12 @@ class ActionPaints {
   };
 
   static const Map<ActionKind, ActionPaints> _dark = {
+    ActionKind.recent: ActionPaints(
+      ink: Color(0xFFAEEBDD),
+      face: Color(0xFF2F5C5E),
+      back: Color(0xFF4F8F86),
+      badge: Color(0xFF274650),
+    ),
     ActionKind.files: ActionPaints(
       ink: Color(0xFFB0D6FF),
       face: Color(0xFF424E74),
@@ -325,8 +339,20 @@ class _ActionShape {
 Path _disc(double cx, double cy, double r) =>
     Path()..addOval(Rect.fromCircle(center: Offset(cx, cy), radius: r));
 
-/// The design's own drawings (`assets/action-*.svg`), shape for shape.
+/// The design's own drawings (`assets/action-*.svg`), shape for shape;
+/// the one of recent files is drawn after them: the pages of Files, with
+/// a clock where Media has its play mark.
 final Map<ActionKind, List<_ActionShape>> _actionShapes = {
+  ActionKind.recent: [
+    _ActionShape(_rounded(7, 14, 32, 40, 5), _Part.back),
+    _ActionShape(
+      svgPath('M20 7h17l12 12v22q0 6-6 6H20q-5 0-5-5V12q0-5 5-5Z'),
+      _Part.face,
+    ),
+    _ActionShape(svgPath('M36 8v8a4 4 0 0 0 4 4h8M23 27h10')),
+    _ActionShape(_disc(46, 45, 12.5), _Part.badge),
+    _ActionShape(svgPath('M46 38v7.2l5 3')),
+  ],
   ActionKind.files: [
     _ActionShape(_rounded(11, 15, 33, 41, 5), _Part.back),
     _ActionShape(

@@ -69,6 +69,7 @@ class HelpPage extends StatelessWidget {
       final desktop = !Device.phoneOf(context);
       void leave() => Navigator.of(context).maybePop();
       final cards = s.names([
+        if (shell.listsRecent) s.recentTitle,
         s.sendFiles,
         s.sendTextButton,
         if (shell.sendsMedia) s.sendMedia,
@@ -77,7 +78,14 @@ class HelpPage extends StatelessWidget {
       final steps = [
         (s.helpConnectTitle, s.helpConnectText),
         (s.helpChooseTitle, s.helpChooseText),
-        (s.helpPickTitle, s.helpPickText(cards, media: shell.sendsMedia)),
+        (
+          s.helpPickTitle,
+          s.helpPickText(
+            cards,
+            media: shell.sendsMedia,
+            recent: shell.listsRecent,
+          ),
+        ),
         (s.helpReviewTitle, s.helpReviewText(desktop: desktop)),
       ];
       return TidePage(

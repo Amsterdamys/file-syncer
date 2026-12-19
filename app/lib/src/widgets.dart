@@ -10,6 +10,7 @@ import 'design.dart';
 import 'file_drops.dart';
 import 'l10n.dart';
 import 'prefs_parts.dart';
+import 'recent_page.dart';
 import 'send_controller.dart';
 import 'settings.dart';
 import 'sheets.dart';
@@ -390,6 +391,22 @@ Future<void> chooseMediaToSend(AppController app, SendController send) async {
   send.checkChosen();
   final picked = await app.shell.chooseMediaToSend(app.strings);
   if (picked.isNotEmpty) await send.prepare(picked, from: PickSource.media);
+}
+
+/// The same for recent files, from the app's own page of them
+/// ([RecentPage]).
+Future<void> chooseRecentToSend(
+  BuildContext context,
+  AppController app,
+  SendController send,
+) async {
+  send.checkChosen();
+  await RecentPage.choose(
+    context,
+    app,
+    action: recentReviewAction,
+    goOn: (picked) => send.prepare(picked, from: PickSource.recent),
+  );
 }
 
 /// The same for a folder: its files are listed with where they lie. A

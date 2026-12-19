@@ -241,6 +241,7 @@ class _SendPageState extends State<SendPage> {
     PickSource.files || PickSource.shared => chooseFilesToSend(app, send),
     PickSource.folder => chooseFolderToSend(app, send),
     PickSource.media => chooseMediaToSend(app, send),
+    PickSource.recent => chooseRecentToSend(context, app, send),
   };
 
   /// A list every file was taken out of: it says so and offers to choose

@@ -77,6 +77,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `home_panels.dart` | What home shows about transfers, above the devices: `homePanelsOf` picks the panels (`HomePanelView`), `HomePanels` draws up to two of them with **View all N transfers** for the rest, `HomePanel` is one, and `ProblemStrip` is the amber line of a problem above them all. |
 | `sync_store.dart`, `sync_scan.dart`, `sync_manager.dart`, `sync_incoming.dart`, `sync_wiring.dart` | The engine of auto-sync folders ("Auto-sync folders" below): the tables in the database (`SyncStore`), one look into a folder (`scanSyncFolder`), the rules of this device at work (`SyncManager`), what this device receives by itself with its questions (`SyncIncoming`), and `AutoSync.attach`, which makes both, ties them to the controller, the client and the list of devices, and gives the receiving side its way to tell of a saved batch. |
 | `link_share.dart` (`LinkShare`, `SharedLink`), `link_page.dart`, `link_door.dart`, `link_web.dart` | Sharing files by link with somebody who has only a browser ("Sharing by link" below): the one link there is, from its files to its end; its page in the app; the server behind it, which runs in an isolate of its own; and the page that the other person's browser gets, put together from `app/assets/link/`. |
+| `recent_files.dart`, `recent_page.dart`, `recent_system.dart` | **Recent files** ("Recent files" below): what counts as recent and the look into a computer's folders (`lookForRecent`, `recentOfRows`), the page with its ticks (`RecentPage.choose`), and what is asked of macOS and Windows by FFI: when a file came (`cameHere`) and which folders are the user's (`macRecentFolders`, `windowsRecentFolders`). |
 | `activity_store.dart`, `activity.dart`, `activity_recording.dart` | Activity, the history of what was sent and received ("Activity" below): its tables in the database and their reads (`ActivityStore`), what the app and the pages talk to (`Activity`: `record`, the pages of operations, the days, the filters, `clear`), and how what arrives gets into it (`ArrivalRecorder` for requests by hand, `syncArrivalRecord` and `syncBatchRecord` for auto-sync, `attachActivity` for the start-up). |
 | `activity_page.dart`, `activity_parts.dart`, `activity_detail.dart`, `activity_privacy.dart` | Activity's pages: the list with its search, filters and the pane of a wide window (`ActivityScreen`, `ActivityFilterPage`), what they are made of, one record read in full (`ActivityRecord`, `ActivityTransfer`, `ActivityRecordPage`), and Settings → App → Privacy → Activity history (`ActivityPrivacyPage`). |
 | `sync_arrival.dart` | What is done after a batch of an auto-sync folder was saved: `ShellArrivalSink` (one notification, one look into the folder, or one line in the app, by `ArrivalWay`), and `SyncNews`, the last batch the app itself tells of. |
@@ -1604,6 +1605,31 @@ from a terminal with the app's own page and server, and
 `tool/check_link_page.mjs` uses the page in a real Chrome as a person
 would, also with the link of a real device (`docs/lessons.md`, "Check a
 shared link").
+
+## Recent files
+
+The card **Recent files** on Home (`SendActions`, only where
+`Shell.listsRecent` says so) opens `RecentPage`, which asks
+`Shell.recentFiles` for the 300 newest files and hands what was ticked to
+`SendController.prepare`, as every chooser does. **Share by link** on a
+phone opens the same page for a link.
+
+- **On Android** `recentFiles` on the channel `screensync/phone` asks the
+  system's media store twice, by the date a file was added and by the
+  date it was changed (`Files.recent` in Kotlin), and `recentOfRows`
+  makes one list of it. The app's access to all files is enough for it.
+  A file that was put there past the system (`adb push`) is missing until
+  Android looks over its storage.
+- **On a computer** `lookForRecent` walks the user's folders in an
+  isolate: Downloads, Desktop, Documents, Pictures, Movies, Music and the
+  folder for received files. It stops after 12 seconds or 300,000
+  entries with what it has by then. When a file came to the disk is
+  asked of macOS with `getattrlist` (`ATTR_CMN_ADDEDTIME`, what Finder
+  shows as Date Added), and on Windows it is the time of creation; where
+  the folders are is asked of Windows with `SHGetKnownFolderPath`.
+- **From the page to the review** the list stays on the screen until the
+  review has come in over it, and is then taken away from under it
+  (`RecentPage.goOn`): nothing of Home shows in between.
 
 ## Files dragged onto the window
 

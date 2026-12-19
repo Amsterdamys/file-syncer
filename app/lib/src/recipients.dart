@@ -1205,76 +1205,122 @@ class _RecipientListState extends State<RecipientList>
     final searching = _manual || (rows.isEmpty && send.searching);
     final panels = widget.panels;
 
+    final title = sending ? s.nextSend : s.sendTo;
+    final titleStyle = TextStyle(
+      fontSize: desktop
+          ? (compact ? 24.0 : 30.0)
+          : (panels > 1 ? 26.0 : (window * 0.085).clamp(28.0, 34.0)),
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.9,
+      height: 1.12,
+      color: p.ink,
+    );
+    final countStyle = TextStyle(
+      fontSize: 13,
+      height: 1.25,
+      fontWeight: FontWeight.w600,
+      color: p.accent,
+    );
+    const allSize = 15.0;
     final heading = Semantics(
       header: true,
-      child: Text(
-        sending ? s.nextSend : s.sendTo,
-        textScaler: headingScaler(context),
-        style: TextStyle(
-          fontSize: desktop
-              ? (compact ? 24.0 : 30.0)
-              : (panels > 1 ? 26.0 : (window * 0.085).clamp(28.0, 34.0)),
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.9,
-          height: 1.12,
-          color: p.ink,
-        ),
-      ),
+      child: Text(title, textScaler: headingScaler(context), style: titleStyle),
     );
-    final twoColumns = desktop && !compact;
-    Widget header = Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      runAlignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 10,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 10,
-          runSpacing: 4,
-          children: [
-            heading,
-            if (ticked > 0)
-              Semantics(
-                liveRegion: true,
-                child: Container(
-                  key: const ValueKey('selected-count'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.tint,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Text(
-                    s.selectedCount(ticked),
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.25,
-                      fontWeight: FontWeight.w600,
-                      color: p.accent,
-                    ),
-                  ),
-                ),
+    final count = ticked == 0
+        ? null
+        : Semantics(
+            liveRegion: true,
+            child: Container(
+              key: const ValueKey('selected-count'),
+              padding: const EdgeInsets.symmetric(
+                horizontal: _countPad,
+                vertical: 5,
               ),
-          ],
-        ),
-        if (n > 1)
-          HomeLink(
+              decoration: BoxDecoration(
+                color: p.tint,
+                borderRadius: BorderRadius.circular(26),
+              ),
+              child: Text(s.selectedCount(ticked), style: countStyle),
+            ),
+          );
+    final allLink = n < 2
+        ? null
+        : HomeLink(
             key: const ValueKey('select-all'),
             label: all ? s.clearAll : s.selectAll,
             color: p.accent,
-            fontSize: 15,
+            fontSize: allSize,
             compact: compact,
             onPressed: all
                 ? send.clearAll
                 : (eligible > ticked ? send.selectAll : null),
-          ),
+          );
+    final twoColumns = desktop && !compact;
+    // Whether all of it has room in one line is settled by the most it
+    // can ever say, ticked or not: a first tick would otherwise push the
+    // tiles down under the finger that set it.
+    final allStyle = HomeLink.styleOf(context, allSize, FontWeight.w600);
+    final countMost = widestDigits(context, s.selectedCount(n), countStyle);
+    final oneLine =
+        textWidths(
+              context,
+              title,
+              titleStyle,
+              scaler: headingScaler(context),
+            ).line +
+            _headingGap +
+            textWidths(context, countMost, countStyle).line +
+            2 * _countPad +
+            (n < 2
+                ? 0
+                : _headingGap +
+                      math.max(
+                        textWidths(context, s.selectAll, allStyle).line,
+                        textWidths(context, s.clearAll, allStyle).line,
+                      ) +
+                      2 * HomeLink.padX) +
+            1 <=
+        width;
+    Widget header = Row(
+      children: [
+        heading,
+        if (count != null) ...[const SizedBox(width: _headingGap), count],
+        const Spacer(),
+        ?allLink,
       ],
     );
+    if (!oneLine) header = heading;
     if (twoColumns) {
-      header = ConstrainedBox(constraints: _columnHeading, child: header);
+      header = ConstrainedBox(
+        constraints: _columnHeading,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: header,
+        ),
+      );
+    }
+    if (!oneLine && (count != null || allLink != null)) {
+      // The count and the button share a line under the heading.
+      header = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: compact ? 32 : 40),
+            child: Wrap(
+              alignment: count == null
+                  ? WrapAlignment.end
+                  : WrapAlignment.spaceBetween,
+              runAlignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: _headingGap,
+              children: [?count, ?allLink],
+            ),
+          ),
+        ],
+      );
     }
     final find = HomeLink(
       key: const ValueKey('search-again'),
@@ -1915,6 +1961,21 @@ class HomeLink extends StatelessWidget {
   final Widget? trailing;
   final String? semanticLabel;
 
+  /// The room at its sides.
+  static const double padX = 4;
+
+  /// How its words are drawn, to measure them.
+  static TextStyle styleOf(
+    BuildContext context,
+    double fontSize,
+    FontWeight weight,
+  ) => (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
+    fontSize: fontSize,
+    height: 1.25,
+    fontWeight: weight,
+    letterSpacing: -0.1,
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
@@ -1932,7 +1993,7 @@ class HomeLink extends StatelessWidget {
           ),
           minimumSize: WidgetStatePropertyAll(Size(0, compact ? 32 : 40)),
           padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            EdgeInsets.symmetric(horizontal: padX, vertical: 4),
           ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,
@@ -1947,15 +2008,7 @@ class HomeLink extends StatelessWidget {
                 ? BorderSide(color: p.accent, width: 2)
                 : BorderSide.none,
           ),
-          textStyle: WidgetStatePropertyAll(
-            (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
-                .copyWith(
-                  fontSize: fontSize,
-                  height: 1.25,
-                  fontWeight: weight,
-                  letterSpacing: -0.1,
-                ),
-          ),
+          textStyle: WidgetStatePropertyAll(styleOf(context, fontSize, weight)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -2792,6 +2845,11 @@ class TileReorder {
 const BoxConstraints _columnHeading = BoxConstraints(minHeight: 44);
 const double _columnGap = 10;
 
+/// The room between the heading of the devices, the count of the ticked
+/// ones and the button that ticks them all; and the sides of the count.
+const double _headingGap = 10;
+const double _countPad = 10;
+
 /// **What to send**: a card for each thing this device can send, in the
 /// order of the design "V03 Soft Colors": Files, Text, Media, Folders.
 /// Files and Text are everywhere; [folder] and [media] say whether the
@@ -2803,6 +2861,13 @@ const double _columnGap = 10;
 /// their words fit), three in a row; where a word would not fit there
 /// are fewer in a row, down to one. Under Home's panels ([panels] of
 /// them) a phone's cards are lower.
+///
+/// **Recent files** ([recent], where the app can see for itself what
+/// came last) is a wide, low card over them: what is sent most is
+/// something recent, and the others keep their places. The four are a
+/// little lower then, so that the devices keep their room. In a
+/// computer's small window it is the first of the row, by its short
+/// name.
 class SendActions extends StatelessWidget {
   const SendActions({
     super.key,
@@ -2811,10 +2876,12 @@ class SendActions extends StatelessWidget {
     this.onFolder,
     this.onMedia,
     this.onText,
+    this.onRecent,
     this.onLink,
     this.text = true,
     this.folder = false,
     this.media = false,
+    this.recent = false,
     this.desktop = false,
     this.heading = true,
     this.panels = 0,
@@ -2834,11 +2901,14 @@ class SendActions extends StatelessWidget {
   final VoidCallback? onFolder;
   final VoidCallback? onMedia;
   final VoidCallback? onText;
+  final VoidCallback? onRecent;
 
-  /// Whether there is a card **Text**, one **Folder**, and one **Media**.
+  /// Whether there is a card **Text**, one **Folder**, one **Media**, and
+  /// one **Recent files**.
   final bool text;
   final bool folder;
   final bool media;
+  final bool recent;
   final bool desktop;
 
   /// Whether **What to send** stands above the cards; a computer's small
@@ -2880,8 +2950,9 @@ class SendActions extends StatelessWidget {
     final style = _labelStyle(context, desktop);
     final gap = _gap(context, desktop);
     final compact = desktop && _windowWidth(context) < kDeskWide;
+    final pad = compact ? _cardPadSmall : _cardPadX;
     bool fits(int cols) {
-      final room = (width - (cols - 1) * gap) / cols - 2 * _cardPadX;
+      final room = (width - (cols - 1) * gap) / cols - 2 * pad;
       return labels.every((label) => wordsFit(context, label, style, room));
     }
 
@@ -2913,7 +2984,11 @@ class SendActions extends StatelessWidget {
         ),
       ),
     );
+    // In the one row of a small window it is a card like the others.
+    final wide = recent && !compact;
     final kinds = [
+      if (recent && compact)
+        ('action-recent', ActionKind.recent, s.recentShort, onRecent),
       ('action-file', ActionKind.files, s.sendFiles, onFile),
       if (text) ('action-text', ActionKind.text, s.sendTextButton, onText),
       if (media) ('action-media', ActionKind.media, s.sendMedia, onMedia),
@@ -2957,12 +3032,26 @@ class SendActions extends StatelessWidget {
           // A phone with two or three cards: as high as wide, to a point.
           height = math.min(side, 112);
           art = (height * 0.48).clamp(24.0, 54.0).toDouble();
+        } else if (wide) {
+          // A phone's two rows under the card of recent files: as high
+          // as the design has them under two panels, so that the five
+          // take little more room than the four did.
+          height = panels > 1 ? 78 : (panels == 1 ? 83 : 88);
+          art = panels > 1 ? 34 : (panels == 1 ? 38 : 42);
+          artGap = 4;
         } else {
           // A phone's two rows: lower under Home's panels.
           height = panels > 1 ? 88 : (panels == 1 ? 103 : (narrow ? 96 : 112));
           art = panels > 1 ? 42 : (panels == 1 ? 47 : (narrow ? 46 : 54));
           if (panels > 0) artGap = 4;
         }
+        final radius = compact || cols == 1 || panels > 1
+            ? Tide.actionRadiusCompact
+            : (broad ? Tide.actionRadiusBroad : Tide.actionRadius);
+        // A finger needs 48.
+        final double low = desktop
+            ? (broad ? 72 : 62)
+            : (panels > 1 ? 48 : (panels == 1 ? 52 : 54));
         Widget card((String, ActionKind, String, VoidCallback?) kind) =>
             _ActionCard(
               key: ValueKey(kind.$1),
@@ -2972,15 +3061,31 @@ class SendActions extends StatelessWidget {
               height: height,
               art: art,
               gap: artGap,
-              radius: compact || cols == 1 || panels > 1
-                  ? Tide.actionRadiusCompact
-                  : (broad ? Tide.actionRadiusBroad : Tide.actionRadius),
+              pad: compact ? _cardPadSmall : _cardPadX,
+              radius: radius,
               style: _labelStyle(context, desktop),
+              // The short name of a small window is said whole.
+              said: kind.$2 == ActionKind.recent ? s.recentTitle : null,
             );
         final grid = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (wide) ...[
+              _ActionCard(
+                key: const ValueKey('action-recent'),
+                picture: ActionKind.recent,
+                label: s.recentTitle,
+                onTap: onRecent,
+                height: low,
+                art: (low * 0.66).roundToDouble(),
+                gap: broad ? 14 : 11,
+                radius: math.min(radius, low / 2 - 6),
+                style: _labelStyle(context, desktop),
+                beside: true,
+              ),
+              SizedBox(height: gap),
+            ],
             for (var row = 0; row < rows; row++) ...[
               if (row > 0) SizedBox(height: gap),
               // The cards of a row are as high as its tallest; a row
@@ -3059,7 +3164,10 @@ class SendActions extends StatelessWidget {
   }
 }
 
+/// The room at the sides of a card; less in a computer's small window,
+/// where four stand in a row.
 const double _cardPadX = 10;
+const double _cardPadSmall = 6;
 
 /// The sign that files can be dragged here: a tray with an arrow into
 /// it and what to do, in a frame of dashes, as drop places look
@@ -3180,11 +3288,24 @@ class _ActionCard extends StatefulWidget {
     required this.gap,
     required this.radius,
     required this.style,
+    this.pad = _cardPadX,
+    this.beside = false,
+    this.said,
   });
 
   final ActionKind picture;
   final String label;
   final VoidCallback? onTap;
+
+  /// What a screen reader says where that is more than [label].
+  final String? said;
+
+  /// The picture stands before the words and not over them: a wide, low
+  /// card.
+  final bool beside;
+
+  /// The room at its sides.
+  final double pad;
 
   /// The least it is high.
   final double height;
@@ -3209,10 +3330,15 @@ class _ActionCardState extends State<_ActionCard> {
     final ring =
         _focused &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    final words = Text(
+      widget.label,
+      textAlign: TextAlign.center,
+      style: widget.style.copyWith(color: p.actionLabel),
+    );
     final card = Semantics(
       button: true,
       enabled: onTap != null,
-      label: widget.label,
+      label: widget.said ?? widget.label,
       child: CustomPaint(
         painter: SoftPainter(
           fill: p.action,
@@ -3234,25 +3360,32 @@ class _ActionCardState extends State<_ActionCard> {
             child: ExcludeSemantics(
               child: Container(
                 constraints: BoxConstraints(minHeight: widget.height),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: _cardPadX,
-                  vertical: 10,
+                padding: EdgeInsets.symmetric(
+                  horizontal: widget.pad,
+                  vertical: widget.beside ? 6 : 10,
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(child: ActionArt(widget.picture, size: widget.art)),
-                    SizedBox(height: widget.gap),
-                    // The words wrap with no limit; the card grows to
-                    // hold them.
-                    Text(
-                      widget.label,
-                      textAlign: TextAlign.center,
-                      style: widget.style.copyWith(color: p.actionLabel),
-                    ),
-                  ],
-                ),
+                // The words wrap with no limit; the card grows to hold
+                // them.
+                child: widget.beside
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ActionArt(widget.picture, size: widget.art),
+                          SizedBox(width: widget.gap),
+                          Flexible(child: words),
+                        ],
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: ActionArt(widget.picture, size: widget.art),
+                          ),
+                          SizedBox(height: widget.gap),
+                          words,
+                        ],
+                      ),
               ),
             ),
           ),

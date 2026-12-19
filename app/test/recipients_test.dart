@@ -211,6 +211,68 @@ void main() {
       expect(find.text('4 online · 2 offline'), findsOneWidget);
     });
 
+    for (final lang in Lang.values) {
+      testWidgets('where the count and Select all do not fit beside the '
+          'heading they share the line under it, and the first tick moves '
+          'nothing, in ${lang.code} ($where)', (tester) async {
+        final s = stringsOf(lang);
+        final heading = find.text(s.sendTo);
+        final count = find.byKey(const ValueKey('selected-count'));
+        final all = find.byKey(const ValueKey('select-all'));
+        for (final size
+            in desktop
+                ? const [Size(420, 540), Size(810, 620), Size(1190, 735)]
+                : const [Size(320, 640), Size(360, 740), Size(396, 840)]) {
+          for (final scale in [1.0, 1.3]) {
+            final why = '${size.width} wide, text x$scale';
+            send.rows = devices(3);
+            await pump(
+              tester,
+              list(desktop: desktop, strings: s),
+              desktop: desktop,
+              size: size,
+              textScale: scale,
+            );
+            final tile = tester.getRect(find.byKey(const ValueKey('d0')));
+            expect(count, findsNothing, reason: why);
+            send.rows = devices(3, chosen: 1);
+            send.set();
+            await tester.pump();
+            expect(
+              tester.getRect(find.byKey(const ValueKey('d0'))),
+              tile,
+              reason: '$why: the tiles stay',
+            );
+            final title = tester.getRect(heading);
+            final chip = tester.getRect(count);
+            final link = tester.getRect(all);
+            expect(
+              chip.center.dy,
+              closeTo(link.center.dy, 1),
+              reason: '$why: one line',
+            );
+            expect(link.left, greaterThan(chip.right), reason: why);
+            expect(
+              link.right,
+              closeTo(tester.getRect(find.byType(RecipientList)).right, 1),
+              reason: '$why: at the end',
+            );
+            final beside = chip.left > title.right;
+            if (beside) {
+              expect(chip.center.dy, closeTo(title.center.dy, 1), reason: why);
+            } else {
+              expect(chip.top, greaterThanOrEqualTo(title.bottom), reason: why);
+              expect(chip.left, title.left, reason: why);
+            }
+            // English is what the line was made for.
+            if (lang == Lang.en && scale == 1 && size.width >= 360) {
+              expect(beside, isTrue, reason: why);
+            }
+          }
+        }
+      });
+    }
+
     testWidgets('Select all becomes Clear all once every device that can be '
         'ticked is ($where)', (tester) async {
       send.rows = [...devices(3, chosen: 1), row('old', 'Old', outdated: true)];
@@ -2758,19 +2820,25 @@ void main() {
       VoidCallback? onFolder,
       VoidCallback? onMedia,
       VoidCallback? onText,
+      VoidCallback? onRecent,
       bool folder = true,
       bool media = true,
+      bool recent = false,
       Strings strings = en,
       bool desktop = false,
       bool heading = true,
+      int panels = 0,
     }) => SendActions(
       s: strings,
       folder: folder,
       media: media,
+      recent: recent,
+      panels: panels,
       onFile: onFile,
       onFolder: onFolder,
       onMedia: onMedia,
       onText: onText,
+      onRecent: onRecent,
       desktop: desktop,
       heading: heading,
     );
@@ -3165,6 +3233,247 @@ void main() {
           ),
           Size(art, art),
         );
+      }
+    });
+
+    group('Recent files', () {
+      testWidgets('a wide, low card over the four, which keep their places: '
+          'its picture before its name, the same surface, and its '
+          'action', (tester) async {
+        final handle = tester.ensureSemantics();
+        var taps = 0;
+        await pump(
+          tester,
+          cards(
+            recent: true,
+            onRecent: () => taps++,
+            onFile: () {},
+            onFolder: () {},
+            onMedia: () {},
+            onText: () {},
+          ),
+        );
+        final recent = tester.getRect(card('action-recent'));
+        final boxes = [for (final key in keys) tester.getRect(card(key))];
+        expect(recent.left, boxes[0].left);
+        expect(recent.right, boxes[1].right);
+        expect(recent.height, 54);
+        expect(boxes[0].height, 88);
+        expect(recent.bottom, lessThan(boxes[0].top));
+        expect(boxes[1].top, boxes[0].top);
+        expect(boxes[2].top, greaterThan(boxes[0].bottom));
+        expect(boxes[3].left, boxes[1].left);
+        expect(art(tester, 'action-recent'), ActionKind.recent);
+        final words = find.descendant(
+          of: card('action-recent'),
+          matching: find.text('Recent files'),
+        );
+        expect(
+          tester
+              .getRect(
+                find.descendant(
+                  of: card('action-recent'),
+                  matching: find.byType(ActionArt),
+                ),
+              )
+              .right,
+          lessThan(tester.getRect(words).left),
+        );
+        expect(
+          surface(tester, 'action-recent').fill,
+          surface(tester, 'action-file').fill,
+        );
+        expect(
+          tester.getSemantics(card('action-recent')),
+          matchesSemantics(
+            label: 'Recent files',
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            hasFocusAction: true,
+            isFocusable: true,
+          ),
+        );
+        await tester.tap(card('action-recent'));
+        expect(taps, 1);
+        handle.dispose();
+      });
+
+      testWidgets('is off with the others, and the first the keyboard '
+          'reaches', (tester) async {
+        await pump(tester, cards(recent: true));
+        expect(
+          find.descendant(
+            of: card('action-recent'),
+            matching: find.byType(Opacity),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(card('action-recent'), warnIfMissed: false);
+        final taps = <String>[];
+        await pump(
+          tester,
+          cards(
+            recent: true,
+            onRecent: () => taps.add('recent'),
+            onFile: () => taps.add('file'),
+          ),
+        );
+        for (var i = 0; i < 2; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        }
+        expect(taps, ['recent', 'file']);
+      });
+
+      testWidgets('with it a phone\'s four cards are lower, and lower again '
+          'under Home\'s panels, so that the devices keep their room', (
+        tester,
+      ) async {
+        var last = double.infinity;
+        for (final panels in [0, 1, 2]) {
+          await pump(
+            tester,
+            cards(recent: true, panels: panels, onFile: () {}),
+          );
+          await tester.pumpAndSettle();
+          final wide = tester.getSize(card('action-recent')).height;
+          final high = tester.getSize(card('action-file')).height;
+          expect(wide, greaterThanOrEqualTo(48), reason: '$panels panels');
+          final whole = wide + 2 * high;
+          expect(whole, lessThan(last), reason: '$panels panels');
+          last = whole;
+          fit.wordsWhole(tester, '$panels panels');
+        }
+        // Over those of a phone without it by no more than this.
+        expect(last, lessThanOrEqualTo(2 * 88 + 30));
+      });
+
+      for (final lang in Lang.values) {
+        testWidgets('in a computer\'s small window it is the first of one '
+            'row of four, by its short name, in ${lang.code}', (tester) async {
+          final s = stringsOf(lang);
+          await pump(
+            tester,
+            cards(
+              strings: s,
+              desktop: true,
+              heading: false,
+              media: false,
+              recent: true,
+              onRecent: () {},
+              onFile: () {},
+              onFolder: () {},
+              onText: () {},
+            ),
+            desktop: true,
+            size: const Size(420, 540),
+          );
+          final boxes = [
+            for (final key in [
+              'action-recent',
+              'action-file',
+              'action-text',
+              'action-folder',
+            ])
+              tester.getRect(card(key)),
+          ];
+          for (var i = 1; i < 4; i++) {
+            expect(boxes[i].top, boxes[0].top);
+            expect(boxes[i].left, greaterThan(boxes[i - 1].right));
+            expect(boxes[i].size, boxes[0].size);
+          }
+          expect(find.text(s.recentShort), findsOneWidget);
+          expect(find.text(s.recentTitle), findsNothing);
+          fit.whole(tester, find.text(s.recentShort), s.recentShort);
+          fit.wordsWhole(tester, lang.code);
+        });
+      }
+
+      testWidgets('its short name is said whole to a screen reader', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pump(
+          tester,
+          cards(
+            desktop: true,
+            heading: false,
+            media: false,
+            recent: true,
+            onRecent: () {},
+          ),
+          desktop: true,
+          size: const Size(420, 540),
+        );
+        expect(
+          tester.getSemantics(card('action-recent')).label,
+          'Recent files',
+        );
+        handle.dispose();
+      });
+
+      testWidgets('in a computer\'s wide window it lies over the three', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          cards(
+            desktop: true,
+            media: false,
+            recent: true,
+            onRecent: () {},
+            onFile: () {},
+            onFolder: () {},
+            onText: () {},
+          ),
+          desktop: true,
+        );
+        final recent = tester.getRect(card('action-recent'));
+        final file = tester.getRect(card('action-file'));
+        final folder = tester.getRect(card('action-folder'));
+        expect(recent.bottom, lessThan(file.top));
+        expect(recent.left, file.left);
+        expect(recent.right, closeTo(folder.right, 1));
+        expect(folder.top, file.top);
+        expect(find.text('Recent files'), findsOneWidget);
+      });
+
+      for (final lang in Lang.values) {
+        for (final desktop in [false, true]) {
+          testWidgets('at text ×2 in ${lang.code} '
+              '(${desktop ? 'computer' : 'phone'}) its words are whole and it '
+              'can be reached', (tester) async {
+            final s = stringsOf(lang);
+            final size = desktop ? const Size(420, 540) : const Size(320, 568);
+            await pump(
+              tester,
+              cards(
+                strings: s,
+                desktop: desktop,
+                media: !desktop,
+                recent: true,
+                onRecent: () {},
+                onFile: () {},
+                onFolder: () {},
+                onMedia: () {},
+                onText: () {},
+              ),
+              desktop: desktop,
+              size: size,
+              textScale: 2,
+            );
+            expect(tester.takeException(), isNull);
+            fit.wordsWhole(tester, '${lang.code} ×2');
+            final label = desktop ? s.recentShort : s.recentTitle;
+            fit.whole(tester, find.text(label), label);
+            for (final words in [label, s.sendFiles, s.sendFolder]) {
+              await fit.reachable(tester, find.text(words), size, words);
+            }
+          });
+        }
       }
     });
 

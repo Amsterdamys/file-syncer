@@ -38,7 +38,11 @@
 		<string>_screensync._tcp</string>
 	</array>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Saves the files you receive.</string>
+	<string>Saves the files you receive, and lists your recent files when you want to send some.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Lists your recent files when you want to send some.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Lists your recent files when you want to send some.</string>
 	<key>NSAppSleepDisabled</key>
 	<true/>
 	<key>NSMainNibFile</key>

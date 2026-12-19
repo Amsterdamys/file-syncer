@@ -4267,3 +4267,55 @@ share the link and share the code in some messenger."
   for Dart seal 13 to 24 MB a second, ours about 190, which is faster
   than the Wi-Fi; it is held to the published test vectors, to 200
   random cases of `pointycastle` and to what the page opens.
+
+## Recent files (2026-12-19)
+
+The owner: "usually when you need to transfer something, most likely
+it's recent files, and it could be anything: photos, documents, files,
+videos … let's also have another one which is recent files, and it would
+open maybe our own browser … showing only recent files, and that's it.
+So think where it's best to put and you can implement it straight away."
+The design: `docs/superpowers/specs/2026-12-19-recent-files-design.md`.
+All of what follows is the builder's call.
+
+- **A wide, low card over the others.** It is the way used most, so it is
+  the first; the four cards keep their places, and nobody's thumb has to
+  learn them anew. What it costs: the four are a little lower (88 instead
+  of 103 high on most phones), and no phone shows a row of devices less
+  than before. In a computer's small window, where the cards are one row,
+  it is the first of them and says **Recent**.
+- **A page of the app, with ticks, that goes on to the review.** The
+  files are not sent from the list: they go through **Review before
+  sending** as from every other way of choosing, so duplicates and
+  devices are seen there as always.
+- **Recent is when a file came or was last changed, whichever is later.**
+  A photo another device sent keeps the date it was taken, and is still
+  what one looks for. A date in the future (a camera with a wrong clock)
+  counts for nothing: such a file would be on top for years.
+- **The 300 newest, under their days, and nothing to filter or search:**
+  "showing only recent files, and that's it".
+- **Left out is what nobody sends:** hidden, empty, half-written and
+  temporary files, WhatsApp's nightly backups, what lies inside a Mac's
+  programs and photo libraries, and folders of source code.
+- **Android's media store is asked, a computer looks itself.** The store
+  knows every file of the shared storage at once, by both dates. Neither
+  macOS nor Windows has such a list for other people's programs
+  (Spotlight can be switched off, and leaves folders out); looking into
+  seven folders takes half a second for 50,000 files. It is done when the
+  page opens, in an isolate, and nothing is kept of it.
+- **A Mac asks for Desktop, Documents and Downloads, once each,** at the
+  first use. A folder that was refused is named under the list; the rest
+  is there.
+- **The page looks again when the app comes back** and keeps the ticks:
+  whoever leaves it for a moment has often just made what they want to
+  send.
+- **None on an iPhone or iPad:** iOS gives no app a list of files. The
+  card is not there, rather than one that says so.
+- **The heading over the devices no longer jumps at the first tick**
+  (found while the card was measured). In Russian and Serbian the count
+  and **Select all** moved to a line of their own only once a device was
+  ticked, and pushed the tiles down 30 to 40 px under the finger. Where
+  they stand is now decided by the widest words they can ever show.
+- **The list stays until the review lies over it.** As first built it
+  went, and then the review came: Home shone through for a moment
+  (seen in a film of the emulator's screen).

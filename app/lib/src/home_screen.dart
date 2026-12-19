@@ -128,6 +128,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _sendFiles() => chooseFilesToSend(widget.app, widget.send);
   Future<void> _sendFolder() => chooseFolderToSend(widget.app, widget.send);
   Future<void> _sendMedia() => chooseMediaToSend(widget.app, widget.send);
+  Future<void> _sendRecent() =>
+      chooseRecentToSend(context, widget.app, widget.send);
 
   /// Whether the box for texts is open.
   bool _composing = false;
@@ -323,12 +325,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       send,
       AutoSyncScope.maybeOf(context),
     );
+    final recent = widget.app.shell.listsRecent;
     // A screen too low for two rows of devices over the cards at their
     // full height (an iPhone SE, a split screen): the cards and the room
     // around them are as under a panel, so that a row of devices and all
-    // four cards are in view at once.
+    // the cards are in view at once. With the card of recent files there
+    // is one more to fit: as under two.
     final low = !sideways && height < _lowBelow;
-    final tight = panelCount == 0 && low ? 1 : panelCount;
+    final tight = low ? math.max(panelCount, recent ? 2 : 1) : panelCount;
     final panels = HomePanels(
       app: widget.app,
       send: send,
@@ -338,7 +342,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final list = RecipientList(
       send: send,
       s: s,
-      panels: panelCount,
+      // On a low screen the five cards need the room: the tiles are as
+      // low as under a panel.
+      panels: low && recent ? math.max(panelCount, 1) : panelCount,
       onAddDevice: () => showAddDevice(context, widget.app),
     );
     final shell = widget.app.shell;
@@ -347,11 +353,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       s: s,
       folder: shell.sendsFolders,
       media: shell.sendsMedia,
+      recent: recent,
       panels: tight,
       onFile: canSend ? _sendFiles : null,
       onFolder: canSend ? _sendFolder : null,
       onMedia: canSend ? _sendMedia : null,
       onText: canSend ? _sendText : null,
+      onRecent: canSend ? _sendRecent : null,
       onLink: links == null ? null : () => shareByLink(widget.app),
     );
     // What another app handed over stands in place of the cards until
@@ -373,10 +381,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           );
     final strip = widget.app.problem != null;
     final above = panelCount > 0 || strip;
-    // The design's `.home`: less air under panels.
-    final top = tight > 1 ? 10.0 : (tight == 1 ? 16.0 : 23.0);
-    final between = tight > 1 ? 10.0 : (tight == 1 ? 16.0 : 22.0);
-    final foot = tight > 1 ? 13.0 : (tight == 1 ? 14.0 : 22.0);
+    // The design's `.home`: less air under panels, and with the card of
+    // recent files, so that a second row of devices keeps its room on a
+    // phone of the usual size.
+    final (top, between, foot) = switch (tight) {
+      0 when !recent => (23.0, 22.0, 22.0),
+      0 => (16.0, 16.0, 16.0),
+      1 => (16.0, 16.0, 14.0),
+      _ => (10.0, 10.0, 13.0),
+    };
     final Widget content;
     if (sideways) {
       // The cards stand beside the devices, and the page scrolls.

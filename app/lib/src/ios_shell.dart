@@ -7,6 +7,7 @@ import 'design.dart';
 import 'in_app.dart';
 import 'l10n.dart';
 import 'phone_shell.dart';
+import 'recent_files.dart';
 import 'settings.dart';
 import 'sheets.dart';
 import 'shell.dart';
@@ -122,6 +123,14 @@ class IosShell implements Shell {
 
   @override
   bool get sendsMedia => true;
+
+  /// The system lets no app see which files there are.
+  @override
+  bool get listsRecent => false;
+
+  @override
+  Future<RecentFound> recentFiles(String received) async =>
+      const RecentFound([]);
 
   /// The Files app's picker.
   /// Nothing is dragged onto a phone's app.

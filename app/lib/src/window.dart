@@ -320,6 +320,10 @@ class _DesktopWindowState extends State<DesktopWindow> {
                                 onSendText: canSend
                                     ? () => _sendText(context)
                                     : null,
+                                onSendRecent: canSend
+                                    ? () =>
+                                          chooseRecentToSend(context, app, send)
+                                    : null,
                                 onShareLink: app.links == null
                                     ? null
                                     : () => shareByLink(app),

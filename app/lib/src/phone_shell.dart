@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'design.dart';
 import 'in_app.dart';
+import 'recent_files.dart';
 import 'l10n.dart';
 import 'settings.dart';
 import 'sheets.dart';
@@ -568,6 +569,20 @@ class PhoneShell implements Shell {
   /// has none, its chooser of documents showing only those.
   @override
   Future<List<PickedFile>> chooseMediaToSend(Strings s) => _pick('pickMedia');
+
+  @override
+  bool get listsRecent => true;
+
+  /// Out of the system's media store, which knows every file of the
+  /// shared storage; [received] is among them. More than are listed are
+  /// asked for, since some of them are left out.
+  @override
+  Future<RecentFound> recentFiles(String received) async => recentOfRows(
+    await phoneChannel.invokeListMethod<Object?>('recentFiles', {
+          'most': kRecentMost * 3,
+        }) ??
+        const [],
+  );
 
   /// What the chooser behind [method] gave, each as a file that can be
   /// read: by its own path, or as a copy.

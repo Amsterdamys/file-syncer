@@ -96,6 +96,7 @@ object Engine {
                 activity?.cancelCopy()
                 result.success(null)
             }
+            "recentFiles" -> Files.recent(app, call.argument<Int>("most") ?: 0, result)
             "openFile" -> Files.open(activity ?: app, call.argument<String>("path"), result)
             "revealFile" -> result.success(
                 Files.reveal(activity ?: app, call.argument<String>("path")),

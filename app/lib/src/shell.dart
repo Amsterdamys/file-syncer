@@ -10,6 +10,8 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'file_names.dart';
 import 'in_app.dart';
+import 'recent_files.dart';
+import 'recent_system.dart';
 import 'l10n.dart';
 import 'settings.dart';
 
@@ -225,6 +227,16 @@ abstract class Shell {
   /// Lets the user pick photos and videos to send, any number of them;
   /// empty when cancelled.
   Future<List<PickedFile>> chooseMediaToSend(Strings s);
+
+  /// Whether the app can see for itself which files came to this device
+  /// or were changed on it last ([recentFiles]): home then has the card
+  /// **Recent files**. An iPhone or iPad lets no app list files.
+  bool get listsRecent;
+
+  /// Those files, the newest first, whatever kind they are. [received] is
+  /// the folder for received files, which a computer looks into besides
+  /// the user's own. Throws when they cannot be listed at all.
+  Future<RecentFound> recentFiles(String received);
 
   /// Opens [folder] in Finder with [names] selected; with no names, just
   /// opens the folder.
@@ -482,6 +494,13 @@ class ChannelShell implements Shell {
   /// A Mac has no chooser of photos and videos by themselves.
   @override
   Future<List<PickedFile>> chooseMediaToSend(Strings s) async => const [];
+
+  @override
+  bool get listsRecent => true;
+
+  @override
+  Future<RecentFound> recentFiles(String received) =>
+      recentInFolders(macRecentFolders(home, received: received));
 
   @override
   Future<void> showInFinder(String folder, List<String> names) => _channel

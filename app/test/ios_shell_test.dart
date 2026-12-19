@@ -136,6 +136,12 @@ void main() {
       expect(shell.sendsFolders, isTrue);
     });
 
+    testWidgets('it has none for recent files: the system lets no app list '
+        'them', (tester) async {
+      expect(shell.listsRecent, isFalse);
+      expect((await shell.recentFiles('/in')).files, isEmpty);
+    });
+
     testWidgets('Folders: the system\'s folder picker, at once; what comes '
         'back is the copy of the folder made for sending, its files each '
         'with where it lies, as on the other systems', (tester) async {

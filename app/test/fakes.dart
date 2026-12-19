@@ -17,6 +17,7 @@ import 'package:screensync/src/duplicate_check.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/peer_client.dart';
+import 'package:screensync/src/recent_files.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
@@ -146,6 +147,22 @@ class FakeShell implements Shell {
   Future<List<PickedFile>> chooseMediaToSend(Strings s) async {
     calls.add('chooseMediaToSend');
     return nextMedia;
+  }
+
+  /// Whether this system lists recent files, and which: an error is
+  /// thrown.
+  @override
+  bool listsRecent = true;
+  Object recent = const RecentFound([]);
+
+  @override
+  Future<RecentFound> recentFiles(String received) async {
+    calls.add('recentFiles $received');
+    return switch (recent) {
+      final Completer<RecentFound> later => await later.future,
+      final RecentFound found => found,
+      final error => throw error,
+    };
   }
 
   /// What [chooseFolderToSend] answers.
@@ -638,8 +655,9 @@ class FakeApp extends AppController {
     String? apple,
     List<String> Function()? systemLanguages,
   }) : this._(
-         // Every system has the four cards.
-         FakeShell(),
+         // Every system has the four cards; an iPhone lists no recent
+         // files.
+         FakeShell()..listsRecent = apple == null,
          windows,
          apple,
          systemLanguages,
@@ -1149,7 +1167,11 @@ class FakeSend extends SendController {
     preparedFrom = from;
     preparedTo = to;
     preparedRetryOf = retryOf;
+    whenPrepared?.call();
   }
+
+  /// What a test makes of it: the real one shows the list for review.
+  void Function()? whenPrepared;
 
   @override
   void nothingInFolder() => calls.add('nothingInFolder');

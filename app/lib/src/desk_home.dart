@@ -186,7 +186,8 @@ class DeskBar extends StatelessWidget {
 /// A computer's home, as the design "V03 Soft Colors" has it: what runs
 /// or needs a look across the top, then the devices to send to with their
 /// ticks and the cards of what can be sent: **Files**, **Text** and
-/// **Folders**, three in a row. A computer has no **Media**: its dialog
+/// **Folders**, three in a row, and **Recent files** over them (first in
+/// the one row of a small window). A computer has no **Media**: its dialog
 /// of files shows photos and videos too. From [kDeskWide] of window width
 /// the cards stand beside the devices, a hairline between them; below
 /// that under them, without their heading, at the window's foot.
@@ -205,6 +206,7 @@ class DeskHome extends StatefulWidget {
     required this.onSendFiles,
     required this.onSendText,
     this.onSendFolder,
+    this.onSendRecent,
     this.onShareLink,
     this.onAddDevice,
   });
@@ -219,6 +221,7 @@ class DeskHome extends StatefulWidget {
   final VoidCallback? onSendFiles;
   final VoidCallback? onSendText;
   final VoidCallback? onSendFolder;
+  final VoidCallback? onSendRecent;
 
   /// Opens **Add another device**, from the card that stands for no devices.
   final VoidCallback? onAddDevice;
@@ -339,10 +342,12 @@ class _DeskHomeState extends State<DeskHome> {
               desktop: true,
               heading: wide,
               folder: app.shell.sendsFolders,
+              recent: app.shell.listsRecent,
               panels: panelCount,
               onFile: widget.onSendFiles,
               onFolder: widget.onSendFolder,
               onText: widget.onSendText,
+              onRecent: widget.onSendRecent,
               onLink: widget.onShareLink,
             ),
           );

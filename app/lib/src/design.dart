@@ -710,12 +710,14 @@ TextScaler wholeWordScaler(
 }
 
 /// How wide [text] is in [style] as a [Text] here draws it: its longest
-/// word, and all of it on one line.
+/// word, and all of it on one line. [scaler] is that of the [Text] where
+/// it has one of its own.
 ({double word, double line}) textWidths(
   BuildContext context,
   String text,
-  TextStyle style,
-) {
+  TextStyle style, {
+  TextScaler? scaler,
+}) {
   var drawn = DefaultTextStyle.of(context).style.merge(style);
   if (MediaQuery.boldTextOf(context)) {
     drawn = drawn.merge(const TextStyle(fontWeight: FontWeight.bold));
@@ -723,7 +725,7 @@ TextScaler wholeWordScaler(
   final painter = TextPainter(
     text: TextSpan(text: text, style: drawn),
     textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
+    textScaler: scaler ?? MediaQuery.textScalerOf(context),
     locale: Localizations.maybeLocaleOf(context),
   )..layout();
   final widths = (

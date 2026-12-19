@@ -265,14 +265,23 @@ void main() {
       expect(shell.opensFiles, isTrue);
       expect(shell.revealsFiles, isTrue);
       // Nothing answers yet: it did not open.
-      expect(await shell.openFile('/storage/emulated/0/Download/a.pdf'), isFalse);
+      expect(
+        await shell.openFile('/storage/emulated/0/Download/a.pdf'),
+        isFalse,
+      );
       messenger.setMockMethodCallHandler(phoneChannel, (call) async {
         calls.add(call);
         return call.method == 'openFile' || call.method == 'revealFile';
       });
       calls.clear();
-      expect(await shell.openFile('/storage/emulated/0/Download/a.pdf'), isTrue);
-      expect(await shell.revealFile('/storage/emulated/0/Download/a.pdf'), isTrue);
+      expect(
+        await shell.openFile('/storage/emulated/0/Download/a.pdf'),
+        isTrue,
+      );
+      expect(
+        await shell.revealFile('/storage/emulated/0/Download/a.pdf'),
+        isTrue,
+      );
       expect(calls.map((c) => c.method), ['openFile', 'revealFile']);
       expect(calls.first.arguments, {
         'path': '/storage/emulated/0/Download/a.pdf',
@@ -317,6 +326,38 @@ void main() {
         'videos', () {
       expect(shell.sendsFolders, isTrue);
       expect(shell.sendsMedia, isTrue);
+    });
+
+    test('recent files are those the phone\'s media store names, newest '
+        'first; more are asked for than are listed', () async {
+      final now = DateTime.now();
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        calls.add(call);
+        int ago(int minutes) =>
+            now.subtract(Duration(minutes: minutes)).millisecondsSinceEpoch;
+        return [
+          {
+            'path': '/storage/emulated/0/Download/a.pdf',
+            'bytes': 5,
+            'added': ago(9),
+            'modified': ago(90),
+          },
+          {
+            'path': '/storage/emulated/0/DCIM/Camera/b.jpg',
+            'bytes': 7,
+            'added': ago(3),
+            'modified': null,
+          },
+        ];
+      });
+      expect(shell.listsRecent, isTrue);
+      final found = await shell.recentFiles('/in');
+      expect(found.files.map((f) => (f.name, f.folder, f.bytes)), [
+        ('b.jpg', 'Camera', 7),
+        ('a.pdf', 'Download', 5),
+      ]);
+      expect(calls.single.method, 'recentFiles');
+      expect((calls.single.arguments as Map)['most'], greaterThan(300));
     });
 
     test('photos and videos come from the phone\'s photo picker, and are '

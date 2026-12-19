@@ -123,9 +123,11 @@ void main() {
     handle.dispose();
   });
 
-  group('the pictures of Home\'s four cards', () {
-    test('the cards stand in the design\'s order', () {
+  group('the pictures of Home\'s cards', () {
+    test('the cards stand in the design\'s order, after the one for recent '
+        'files', () {
       expect(ActionKind.values, [
+        ActionKind.recent,
         ActionKind.files,
         ActionKind.text,
         ActionKind.media,
@@ -198,6 +200,17 @@ void main() {
       expect(mediaDark.sunRim, const Color(0xFFFFDA88));
       expect(mediaDark.badge, const Color(0xFF354466));
       expect(mediaDark.play, const Color(0xFFC0DDFA));
+      // Mint pages with a clock.
+      final recent = of(ActionKind.recent, light);
+      expect(recent.ink, const Color(0xFF2E7671));
+      expect(recent.face, const Color(0xFFDDF5EF));
+      expect(recent.back, const Color(0xFF95D4C6));
+      expect(recent.badge, const Color(0xFFFFFFFF));
+      final recentDark = of(ActionKind.recent, dark);
+      expect(recentDark.ink, const Color(0xFFAEEBDD));
+      expect(recentDark.face, const Color(0xFF2F5C5E));
+      expect(recentDark.back, const Color(0xFF4F8F86));
+      expect(recentDark.badge, const Color(0xFF274650));
       // A butter-yellow folder.
       expect(of(ActionKind.folders, light).ink, const Color(0xFF95691F));
       expect(of(ActionKind.folders, light).face, const Color(0xFFFFE499));

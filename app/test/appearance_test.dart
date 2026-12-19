@@ -832,7 +832,7 @@ void main() {
                 'activity',
               );
               await fit.reachable(tester, gear, size, 'settings');
-              // A computer has three cards: no Media.
+              // A computer has four cards: no Media.
               expect(find.text(s.sendMedia), findsNothing);
               expect(
                 tester
@@ -843,7 +843,7 @@ void main() {
                       ),
                     )
                     .length,
-                3,
+                4,
               );
               for (final label in [
                 s.sendFiles,

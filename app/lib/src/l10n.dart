@@ -1153,8 +1153,12 @@ abstract class Strings {
   /// The third step of the guide.
   String get helpPickTitle;
 
-  /// Under it: the cards this device has ([cards], as [names] joins them), and what Media is where there is such a card.
-  String helpPickText(String cards, {required bool media});
+  /// Under it: the cards this device has ([cards], as [names] joins them), and what Recent files and Media are where there are such cards.
+  String helpPickText(
+    String cards, {
+    required bool media,
+    required bool recent,
+  });
 
   /// The fourth step of the guide.
   String get helpReviewTitle;
@@ -1571,6 +1575,25 @@ abstract class Strings {
   String get clearHistoryTitle;
   String get clearHistoryText;
   String get clearHistoryFailed;
+
+  // The page of recent files.
+
+  /// The page, and its card on Home; the short one for a small card.
+  String get recentTitle;
+  String get recentShort;
+
+  /// Over the list while nothing is ticked.
+  String get recentPick;
+
+  /// The button of the page where the files go into a link; to the user's
+  /// own devices it is [reviewCount].
+  String recentShare(int count);
+  String get recentNone;
+  String get recentNoneText;
+  String get recentFailed;
+
+  /// Under the list: the folders the system keeps closed.
+  String recentClosed(List<String> folders);
 
   // Sharing files by link with somebody who has no File Syncer.
 
@@ -2952,8 +2975,15 @@ class _En extends Strings {
   String get helpPickTitle => 'Pick what to send';
 
   @override
-  String helpPickText(String cards, {required bool media}) =>
-      'Choose $cards.${media ? ' $sendMedia opens photos and videos.' : ''}';
+  String helpPickText(
+    String cards, {
+    required bool media,
+    required bool recent,
+  }) => [
+    'Choose $cards.',
+    if (recent) '$recentTitle lists the newest files of any kind.',
+    if (media) '$sendMedia opens photos and videos.',
+  ].join(' ');
 
   @override
   String get helpReviewTitle => 'Review and send';
@@ -3781,6 +3811,26 @@ class _En extends Strings {
   @override
   String get clearHistoryFailed =>
       'The history couldn’t be cleared. The records are still there.';
+
+  @override
+  String get recentTitle => 'Recent files';
+  @override
+  String get recentShort => 'Recent';
+  @override
+  String get recentPick => 'Tick the files you want';
+  @override
+  String recentShare(int count) => 'Share ${files(count)}';
+  @override
+  String get recentNone => 'No recent files';
+  @override
+  String get recentNoneText =>
+      'Photos, documents and other files appear here when they come to this device or change.';
+  @override
+  String get recentFailed => 'The files can’t be shown right now.';
+  @override
+  String recentClosed(List<String> folders) => windows
+      ? 'File Syncer can’t look into ${folders.join(', ')}.'
+      : 'File Syncer can’t look into ${folders.join(', ')}. Allow it in System Settings › Privacy & Security › Files and Folders.';
 
   @override
   String get linkTitle => 'Share by link';
@@ -5270,8 +5320,15 @@ class _Ru extends Strings {
   String get helpPickTitle => 'Выберите, что отправить';
 
   @override
-  String helpPickText(String cards, {required bool media}) =>
-      'Выберите: $cards.${media ? ' «$sendMedia» открывает фото и видео.' : ''}';
+  String helpPickText(
+    String cards, {
+    required bool media,
+    required bool recent,
+  }) => [
+    'Выберите: $cards.',
+    if (recent) 'В «Недавних файлах» — самые новые файлы любого вида.',
+    if (media) '«$sendMedia» открывает фото и видео.',
+  ].join(' ');
 
   @override
   String get helpReviewTitle => 'Проверьте и отправьте';
@@ -6108,6 +6165,26 @@ class _Ru extends Strings {
   @override
   String get clearHistoryFailed =>
       'Историю не удалось очистить. Записи остались на месте.';
+
+  @override
+  String get recentTitle => 'Недавние файлы';
+  @override
+  String get recentShort => 'Недавние';
+  @override
+  String get recentPick => 'Отметьте нужные файлы';
+  @override
+  String recentShare(int count) => 'Поделиться: ${files(count)}';
+  @override
+  String get recentNone => 'Недавних файлов нет';
+  @override
+  String get recentNoneText =>
+      'Фото, документы и другие файлы появляются здесь, когда попадают на это устройство или меняются.';
+  @override
+  String get recentFailed => 'Сейчас не получается показать файлы.';
+  @override
+  String recentClosed(List<String> folders) => windows
+      ? 'У File Syncer нет доступа к папкам: ${folders.join(', ')}.'
+      : 'У File Syncer нет доступа к папкам: ${folders.join(', ')}. Разрешите его: Системные настройки › Конфиденциальность и безопасность › Файлы и папки.';
 
   @override
   String get linkTitle => 'Поделиться по ссылке';
@@ -7593,8 +7670,15 @@ class _Sr extends Strings {
   String get helpPickTitle => 'Izaberite šta šaljete';
 
   @override
-  String helpPickText(String cards, {required bool media}) =>
-      'Izaberite: $cards.${media ? ' „$sendMedia“ otvara fotografije i video-snimke.' : ''}';
+  String helpPickText(
+    String cards, {
+    required bool media,
+    required bool recent,
+  }) => [
+    'Izaberite: $cards.',
+    if (recent) '„$recentTitle“ prikazuju najnovije fajlove svih vrsta.',
+    if (media) '„$sendMedia“ otvara fotografije i video-snimke.',
+  ].join(' ');
 
   @override
   String get helpReviewTitle => 'Pregledajte i pošaljite';
@@ -8428,6 +8512,26 @@ class _Sr extends Strings {
   @override
   String get clearHistoryFailed =>
       'Istorija nije mogla da se obriše. Zapisi su i dalje tu.';
+
+  @override
+  String get recentTitle => 'Nedavni fajlovi';
+  @override
+  String get recentShort => 'Nedavni';
+  @override
+  String get recentPick => 'Označite fajlove koje želite';
+  @override
+  String recentShare(int count) => 'Podeli ${files(count)}';
+  @override
+  String get recentNone => 'Nema nedavnih fajlova';
+  @override
+  String get recentNoneText =>
+      'Fotografije, dokumenti i drugi fajlovi pojavljuju se ovde kada stignu na ovaj uređaj ili se promene.';
+  @override
+  String get recentFailed => 'Fajlovi trenutno ne mogu da se prikažu.';
+  @override
+  String recentClosed(List<String> folders) => windows
+      ? 'File Syncer nema pristup fasciklama: ${folders.join(', ')}.'
+      : 'File Syncer nema pristup fasciklama: ${folders.join(', ')}. Dozvolite ga: Sistemska podešavanja › Privatnost i bezbednost › Fajlovi i fascikle.';
 
   @override
   String get linkTitle => 'Podeli linkom';

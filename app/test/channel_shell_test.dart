@@ -231,6 +231,21 @@ void main() {
     ]);
   });
 
+  test('a Mac lists the recent files of the user\'s own folders and of the '
+      'one for received files', () async {
+    final home = Directory.systemTemp.createTempSync('channel_shell');
+    addTearDown(() => home.deleteSync(recursive: true));
+    for (final path in ['Downloads/a.pdf', 'In/b.txt', 'Private/c.txt']) {
+      File('${home.path}/$path')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('x');
+    }
+    final own = ChannelShell(home: home.path);
+    expect(own.listsRecent, isTrue);
+    final found = await own.recentFiles('${home.path}/In');
+    expect(found.files.map((f) => f.name).toSet(), {'a.pdf', 'b.txt'});
+  });
+
   test('a Mac has a card for a folder and none for photos and videos: '
       'its dialog of files shows them as well', () async {
     expect(shell.sendsFolders, isTrue);

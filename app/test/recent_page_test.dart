@@ -1,0 +1,387 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
+import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/recent_files.dart';
+import 'package:screensync/src/recent_page.dart';
+import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/tide_page.dart';
+import 'package:screensync/src/transfer_parts.dart';
+
+import 'fakes.dart';
+import 'fit.dart' as fit;
+
+/// The page **Recent files**: what it lists, what is ticked, and what the
+/// caller gets.
+void main() {
+  setUpAll(fit.loadWordFont);
+
+  late FakeApp app;
+
+  /// What the page was closed with, once it is.
+  List<PickedFile>? chosen;
+
+  final now = DateTime(2026, 12, 19, 12);
+
+  RecentFile file(String path, {int mb = 1, required DateTime at}) =>
+      RecentFile(path: path, bytes: mb * 1000000, at: at);
+
+  final photo = file(
+    '/s/DCIM/Camera/IMG_2031.jpg',
+    mb: 3,
+    at: DateTime(2026, 12, 19, 10, 24),
+  );
+  final report = file(
+    '/s/Download/Report.pdf',
+    mb: 2,
+    at: DateTime(2026, 12, 19, 9, 50),
+  );
+  final film = file(
+    '/s/DCIM/Camera/VID_0007.mp4',
+    mb: 48,
+    at: DateTime(2026, 12, 18, 21, 15),
+  );
+  final old = file('/s/Documents/Taxes.xlsx', at: DateTime(2025, 11, 2, 8));
+
+  setUp(() {
+    app = FakeApp();
+    app.fakeShell.recent = RecentFound([photo, report, film, old]);
+    chosen = null;
+  });
+  tearDown(() => app.dispose());
+
+  Future<void> open(
+    WidgetTester tester, {
+    Size size = const Size(390, 900),
+    bool desktop = false,
+    bool wordFont = false,
+    double textScale = 1,
+    String Function(Strings s, int count)? action,
+    bool settle = true,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final theme = appTheme(Brightness.light, desktop: desktop);
+    await tester.pumpWidget(
+      Device(
+        phone: !desktop,
+        child: MaterialApp(
+          theme: wordFont ? fit.inWordFont(theme) : theme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => chosen = await RecentPage.choose(
+                  context,
+                  app,
+                  action: action ?? recentReviewAction,
+                  now: () => now,
+                ),
+                child: const Text('home'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('home'));
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+  }
+
+  Finder key(String name) => find.byKey(ValueKey(name));
+  Finder row(String name) =>
+      find.ancestor(of: find.text(name), matching: find.byType(FileRow));
+
+  Future<void> tick(WidgetTester tester, String name) async {
+    await tester.tap(row(name));
+    await tester.pumpAndSettle();
+  }
+
+  bool ticked(WidgetTester tester, String name) =>
+      tester.widget<FileRow>(row(name)).checked!;
+
+  String next(WidgetTester tester) =>
+      tester.widget<TxButton>(key('recent-next')).label;
+  bool nextIsOn(WidgetTester tester) =>
+      tester.widget<TxButton>(key('recent-next')).onPressed != null;
+
+  testWidgets('lists the newest first under the day they came, each with its '
+      'size, the time and its folder', (tester) async {
+    await open(tester);
+    expect(app.fakeShell.calls, ['recentFiles ${app.settings.folder}']);
+    expect(find.text('Recent files'), findsOneWidget);
+    for (final (name, detail) in [
+      ('IMG_2031.jpg', '3.0 MB · 10:24 · Camera'),
+      ('Report.pdf', '2.0 MB · 09:50 · Download'),
+      ('VID_0007.mp4', '48.0 MB · 21:15 · Camera'),
+      ('Taxes.xlsx', '1.0 MB · 08:00 · Documents'),
+    ]) {
+      expect(
+        find.descendant(of: row(name), matching: find.text(detail)),
+        findsOneWidget,
+        reason: name,
+      );
+      expect(ticked(tester, name), isFalse);
+    }
+    final tops = [
+      for (final words in [
+        'Today',
+        'IMG_2031.jpg',
+        'Report.pdf',
+        'Yesterday',
+        'VID_0007.mp4',
+        '2 November 2025',
+        'Taxes.xlsx',
+      ])
+        tester.getTopLeft(find.text(words)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    // A picture shows itself.
+    expect(
+      tester.widget<FileRow>(row('IMG_2031.jpg')).source,
+      '/s/DCIM/Camera/IMG_2031.jpg',
+    );
+  });
+
+  testWidgets('with nothing ticked it says what to do, and does not go '
+      'on', (tester) async {
+    await open(tester);
+    expect(find.text('Tick the files you want'), findsOneWidget);
+    expect(next(tester), 'Review');
+    expect(nextIsOn(tester), isFalse);
+    expect(key('recent-clear'), findsNothing);
+  });
+
+  testWidgets('a tap on a row ticks it, another takes the tick away; the '
+      'ticked ones go on, in the order of the list', (tester) async {
+    await open(tester);
+    await tick(tester, 'VID_0007.mp4');
+    expect(find.text('1 selected · 48.0 MB'), findsOneWidget);
+    expect(next(tester), 'Review 1 file');
+    await tick(tester, 'IMG_2031.jpg');
+    await tick(tester, 'Report.pdf');
+    expect(find.text('3 selected · 53.0 MB'), findsOneWidget);
+    await tick(tester, 'Report.pdf');
+    expect(ticked(tester, 'Report.pdf'), isFalse);
+    expect(next(tester), 'Review 2 files');
+    expect(nextIsOn(tester), isTrue);
+    await tester.tap(key('recent-next'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecentPage), findsNothing);
+    expect(chosen!.map((f) => (f.file.path, f.temporary, f.folder)), [
+      ('/s/DCIM/Camera/IMG_2031.jpg', false, null),
+      ('/s/DCIM/Camera/VID_0007.mp4', false, null),
+    ]);
+  });
+
+  testWidgets('Clear selection takes every tick away, and nothing moves when '
+      'it comes and goes', (tester) async {
+    await open(tester, wordFont: true);
+    final before = tester.getRect(find.byType(FileList));
+    await tick(tester, 'Report.pdf');
+    await tick(tester, 'Taxes.xlsx');
+    expect(tester.getRect(find.byType(FileList)), before);
+    await tester.tap(key('recent-clear'));
+    await tester.pumpAndSettle();
+    expect(nextIsOn(tester), isFalse);
+    expect(ticked(tester, 'Report.pdf'), isFalse);
+    expect(tester.getRect(find.byType(FileList)), before);
+  });
+
+  for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+    ('Cancel', (t) => t.tap(find.text('Cancel'))),
+    ('the way back', (t) => t.tap(find.byTooltip('Back'))),
+    ('the system\'s way back', (t) => t.binding.handlePopRoute()),
+    ('Escape', (t) => t.sendKeyEvent(LogicalKeyboardKey.escape)),
+  ]) {
+    testWidgets('$how leaves without anything', (tester) async {
+      await open(tester, desktop: how == 'Escape', size: const Size(810, 620));
+      await tick(tester, 'Report.pdf');
+      await leave(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(RecentPage), findsNothing);
+      expect(chosen, isEmpty);
+    });
+  }
+
+  testWidgets('another caller has another word for going on', (tester) async {
+    await open(tester, action: recentShareAction);
+    expect(next(tester), 'Share by link');
+    await tick(tester, 'Report.pdf');
+    expect(next(tester), 'Share 1 file');
+  });
+
+  testWidgets('while it looks, and where it takes long, it says so; then the '
+      'files are there', (tester) async {
+    final later = Completer<RecentFound>();
+    app.fakeShell.recent = later;
+    await open(tester, settle: false);
+    expect(key('recent-looking'), findsOneWidget);
+    expect(find.text('No recent files'), findsNothing);
+    later.complete(RecentFound([report]));
+    await tester.pumpAndSettle();
+    expect(key('recent-looking'), findsNothing);
+    expect(find.text('Report.pdf'), findsOneWidget);
+  });
+
+  testWidgets('with nothing to list it says what will stand here', (
+    tester,
+  ) async {
+    app.fakeShell.recent = const RecentFound([]);
+    await open(tester);
+    expect(find.text('No recent files'), findsOneWidget);
+    expect(key('recent-next'), findsNothing);
+    expect(find.byType(FileList), findsNothing);
+  });
+
+  testWidgets('files that cannot be listed: it says so, and Retry looks '
+      'again', (tester) async {
+    app.fakeShell.recent = PlatformException(code: 'recent');
+    await open(tester);
+    expect(find.text('The files can’t be shown right now.'), findsOneWidget);
+    expect(find.text('No recent files'), findsNothing);
+    app.fakeShell.recent = RecentFound([report]);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report.pdf'), findsOneWidget);
+  });
+
+  testWidgets('folders the system keeps closed are named under the '
+      'list', (tester) async {
+    app.fakeShell.recent = RecentFound(
+      [report],
+      closed: const ['Desktop', 'Documents'],
+    );
+    await open(tester, desktop: true, size: const Size(810, 620));
+    expect(
+      find.text(
+        'File Syncer can’t look into Desktop, Documents. Allow it in System '
+        'Settings › Privacy & Security › Files and Folders.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Report.pdf'), findsOneWidget);
+  });
+
+  testWidgets('also when nothing else was found', (tester) async {
+    app.fakeShell.recent = const RecentFound([], closed: ['Desktop']);
+    await open(tester, desktop: true, size: const Size(810, 620));
+    expect(find.textContaining('can’t look into Desktop'), findsOneWidget);
+  });
+
+  testWidgets('back on the screen it looks again: what came meanwhile is on '
+      'top, the ticks stay, and what is gone takes its tick with it', (
+    tester,
+  ) async {
+    await open(tester);
+    await tick(tester, 'Report.pdf');
+    await tick(tester, 'VID_0007.mp4');
+    final shot = file(
+      '/s/Pictures/Screenshots/new.png',
+      at: DateTime(2026, 12, 19, 11, 59),
+    );
+    app.fakeShell.recent = RecentFound([shot, photo, report]);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('new.png'), findsOneWidget);
+    expect(ticked(tester, 'Report.pdf'), isTrue);
+    expect(ticked(tester, 'new.png'), isFalse);
+    expect(find.text('1 selected · 2.0 MB'), findsOneWidget);
+    // That it fails this time takes nothing away.
+    app.fakeShell.recent = PlatformException(code: 'recent');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('new.png'), findsOneWidget);
+  });
+
+  testWidgets('a Mac that asks the user about a folder takes the focus '
+      'away and gives it back: that starts no second look', (tester) async {
+    final later = Completer<RecentFound>();
+    app.fakeShell.recent = later;
+    await open(tester, settle: false);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(app.fakeShell.calls, hasLength(1));
+    later.complete(RecentFound([report]));
+    await tester.pumpAndSettle();
+    expect(find.text('Report.pdf'), findsOneWidget);
+  });
+
+  testWidgets('three hundred files are built as they come into view', (
+    tester,
+  ) async {
+    app.fakeShell.recent = RecentFound([
+      for (var i = 0; i < 300; i++)
+        file('/s/$i.txt', at: now.subtract(Duration(minutes: i))),
+    ]);
+    await open(tester);
+    expect(tester.widgetList(find.byType(FileRow)).length, lessThan(30));
+    await tester.drag(find.byType(FileList), const Offset(0, -4000));
+    await tester.pumpAndSettle();
+    expect(find.text('0.txt'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final lang in Lang.values) {
+    for (final (size, scale, desktop) in [
+      (const Size(320, 640), 1.0, false),
+      (const Size(360, 740), 2.0, false),
+      (const Size(420, 540), 1.0, true),
+    ]) {
+      testWidgets('in ${lang.code} at ${size.width.toInt()} wide, text '
+          '×$scale, every word is whole', (tester) async {
+        app.current = app.current.copyWith(language: lang.code);
+        app.fakeShell.recent = RecentFound([
+          photo,
+          report,
+          film,
+          old,
+        ], closed: desktop ? const ['Desktop', 'Documents'] : const []);
+        await open(
+          tester,
+          size: size,
+          textScale: scale,
+          desktop: desktop,
+          wordFont: true,
+        );
+        expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'nothing ticked');
+        await tester.tap(find.byType(FileRow).first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'one ticked');
+        await fit.reachable(
+          tester,
+          key('recent-next'),
+          size,
+          'the button that goes on',
+        );
+      });
+    }
+  }
+}

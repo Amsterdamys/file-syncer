@@ -287,7 +287,7 @@ class DeviceChoice {
 
 /// What the files of a list were chosen with: the review opens the same
 /// chooser again when its last file was left out.
-enum PickSource { files, folder, media, shared }
+enum PickSource { files, folder, media, recent, shared }
 
 /// What the popup of a send shows: the list of chosen files before they
 /// are sent, or what was sent from then on, to one device or to several.

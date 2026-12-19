@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/recent_files.dart';
+import 'package:screensync/src/recent_page.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfers_page.dart';
+import 'package:screensync/src/widgets.dart' show chooseRecentToSend;
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
@@ -54,6 +59,90 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Review before sending'), findsOneWidget);
         expect(find.byType(TransfersPage), findsNothing);
+      });
+
+      group('recent files that were chosen', () {
+        final gone = find.byType(RecentPage, skipOffstage: false);
+
+        Future<void> choose(WidgetTester tester) async {
+          app.fakeShell.recent = RecentFound([
+            RecentFile(path: '/x/a.jpg', bytes: 1000, at: DateTime.now()),
+          ]);
+          await pumpHost(tester, app, send, desktop: desktop);
+          unawaited(
+            chooseRecentToSend(tester.element(find.text('home')), app, send),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('a.jpg'));
+          await tester.pumpAndSettle();
+          expect(find.text('home'), findsNothing);
+          await tester.tap(find.text('Review 1 file'));
+        }
+
+        testWidgets('turn into the review with nothing of home in between, '
+            'and home is what lies under it', (tester) async {
+          send.whenPrepared = () => send.show(list());
+          await choose(tester);
+          for (var i = 0; i < 60; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(find.text('home'), findsNothing, reason: 'frame $i');
+          }
+          expect(find.text('Review before sending'), findsOneWidget);
+          expect(gone, findsNothing);
+          expect(send.calls, ['prepare 1']);
+          send.show(null);
+          await tester.pumpAndSettle();
+          expect(find.text('home'), findsOneWidget);
+        });
+
+        testWidgets('and came to nothing leave home', (tester) async {
+          await choose(tester);
+          await tester.pumpAndSettle();
+          expect(gone, findsNothing);
+          expect(find.text('home'), findsOneWidget);
+        });
+
+        testWidgets('are there again when the review goes before it has come '
+            'in, and can be chosen once more', (tester) async {
+          send.whenPrepared = () => send.show(list());
+          await choose(tester);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          send.show(null);
+          await tester.pumpAndSettle();
+          expect(find.text('Review 1 file').hitTestable(), findsOneWidget);
+          await tester.tap(find.text('Review 1 file'));
+          await tester.pumpAndSettle();
+          expect(find.text('Review before sending'), findsOneWidget);
+          expect(gone, findsNothing);
+        });
+
+        testWidgets('take the place of a list that is reviewed already, and '
+            'its page is there again', (tester) async {
+          await pumpHost(tester, app, send, desktop: desktop);
+          send.show(list());
+          await tester.pumpAndSettle();
+          app.fakeShell.recent = RecentFound([
+            RecentFile(path: '/x/a.jpg', bytes: 1000, at: DateTime.now()),
+          ]);
+          send.whenPrepared = () =>
+              send.show(list(const [FileView(name: 'a.jpg', bytes: 1000)]));
+          unawaited(
+            chooseRecentToSend(
+              tester.element(find.text('Review before sending')),
+              app,
+              send,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('a.jpg'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Review 1 file'));
+          await tester.pumpAndSettle();
+          expect(gone, findsNothing);
+          expect(find.text('Review before sending'), findsOneWidget);
+          expect(find.text('Beach.jpg'), findsNothing);
+        });
       });
 
       testWidgets('the page that follows a send is one and the same while '

@@ -1,8 +1,71 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-12. Remove an entry when it is done or checked; add one when you
+2026-12-19. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## Sharing by link and Recent files: built, not published, seen on no real device (2026-12-19)
+
+`docs/decisions.md`, "Sharing by link" and "Recent files". On the branch
+`tutorial` after 2.5.0. All three suites pass and
+`node tool/check_link_page.mjs` goes through.
+
+**A reason to publish soon:** every published version from 2.0 to 2.5.0
+can go deaf. A connection that breaks off right after its handshake keeps
+one of the 64 places for good; after about a hundred of them the device
+is "not found" for all others until its app is started again
+(`docs/decisions.md`, "a connection that breaks off right after its
+handshake gives its place back"). Shown by experiment on a Mac, not seen
+to happen in daily use.
+
+**Seen of sharing by link:** on an Android emulator (API 35, release
+build), a copy of the Mac app, and the iPhone simulator; the page in
+Chrome, and in the simulator's Safari. After the review of 2026-12-19
+(half a key in the link) only the page in Chrome, with the app's own
+server started from a terminal.
+
+**Seen of Recent files:** the same emulator (the list, the ticks kept
+over a look at another app, the review, also for a link) and a copy of
+the Mac app with a home folder of its own.
+
+**Seen by nobody yet:**
+
+- Either of them on a real phone, Mac or Windows computer.
+- The page of a link on a real iPhone or iPad, in Firefox, in Safari on a
+  Mac, and in the messengers' own small browsers; a file of several GB in
+  a phone's browser; the end of the hour on a device; **Sent by link** in
+  Activity on a device.
+- What a Mac asks before the app may look into Desktop, Documents and
+  Downloads, and what the page says after a "Don't Allow" (by the tests it
+  names the folder under the list). A copy with another home folder is
+  not asked.
+- Which folders Windows names (`SHGetKnownFolderPath`), and when a file
+  came there. The code for it has only been compiled on the Mac.
+- How Recent files looks with a real phone's clutter: what other folders
+  programs fill with files nobody sends.
+
+**Not built, on purpose or for later:**
+
+- A Windows computer is not kept awake while a link is open (a Mac and an
+  Android phone are).
+- An iPhone or iPad shares by link only while the app is on the screen,
+  and has no list of recent files: iOS allows neither.
+- The page of a link has one **Download** for each file, and none for all
+  of them.
+- The link opens in a browser only, also where File Syncer is installed.
+- Texts cannot be shared by link.
+- Recent files has no search, no kinds to choose from, and no folders.
+
+## Android 7 to 10: the app may not get past its first page (noticed 2026-12-19)
+
+The README says "Android 7 or newer". The first page asks for **Allow
+file access**, which is Android's permission for all files, and that
+exists since Android 11. On older ones the part that asks
+(`permission_handler`) answers "restricted", and Home never comes. Read in
+the code, not seen: the oldest phone the app was tried on has Android 13.
+Either ask for the older permission there (`WRITE_EXTERNAL_STORAGE`, with
+the old way of storage), and try it on an emulator with Android 10, or
+say Android 11 in the README.
 
 ## The Windows freeze and results that go: seen only in tests (2026-12-18)
 

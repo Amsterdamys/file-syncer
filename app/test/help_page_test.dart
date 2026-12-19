@@ -208,7 +208,13 @@ void main() {
       'without Media, and it is clicked', (tester) async {
     app.fakeShell.sendsMedia = false;
     await pump(tester, phone: false, size: const Size(810, 620));
-    expect(find.text('Choose Files, Text and Folders.'), findsOneWidget);
+    expect(
+      find.text(
+        'Choose Recent files, Files, Text and Folders. Recent files lists '
+        'the newest files of any kind.',
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('Media'), findsNothing);
     expect(
       find.text(
@@ -219,15 +225,15 @@ void main() {
     );
   });
 
-  testWidgets('an Android phone: all four cards, and it is tapped', (
+  testWidgets('an Android phone: all five cards, and it is tapped', (
     tester,
   ) async {
     app.fakeShell.sendsMedia = true;
     await pump(tester);
     expect(
       find.text(
-        'Choose Files, Text, Media and Folders. Media opens photos and '
-        'videos.',
+        'Choose Recent files, Files, Text, Media and Folders. Recent files '
+        'lists the newest files of any kind. Media opens photos and videos.',
       ),
       findsOneWidget,
     );
@@ -240,7 +246,9 @@ void main() {
     );
   });
 
-  testWidgets('an iPhone: all four cards too', (tester) async {
+  testWidgets('an iPhone: the four cards, without recent files', (
+    tester,
+  ) async {
     app = FakeApp(apple: 'iPhone');
     await pump(tester);
     expect(
@@ -371,10 +379,14 @@ void main() {
       expect(s.helpConnectText, contains(s.tabSetup));
       expect(s.helpChooseText, contains(s.sendTo));
       expect(s.helpReviewText(desktop: false), contains(s.hide));
-      expect(
-        s.helpPickText(s.names([s.sendFiles, s.sendMedia]), media: true),
-        contains(s.sendMedia),
-      );
+      final cards = s.names([s.recentTitle, s.sendFiles, s.sendMedia]);
+      final picks = s.helpPickText(cards, media: true, recent: true);
+      expect(picks, startsWith(s == ru ? 'Выберите: $cards.' : 'Izaberite'));
+      expect(picks, contains(s.sendMedia));
+      // Each of the two is explained, or neither.
+      expect('.'.allMatches(picks), hasLength(3));
+      final plain = s.helpPickText(cards, media: false, recent: false);
+      expect('.'.allMatches(plain), hasLength(1));
     }
     expect(ru.help, 'Справка');
     expect(sr.help, 'Pomoć');

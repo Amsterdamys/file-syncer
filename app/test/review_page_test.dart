@@ -7,6 +7,7 @@ import 'package:screensync/src/duplicate_check.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/popups.dart';
+import 'package:screensync/src/recent_page.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/sheets.dart';
@@ -924,6 +925,24 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('choose-more')));
       await tester.pumpAndSettle();
       expect(app.fakeShell.calls, contains('chooseFiles'));
+    });
+
+    testWidgets('with the same chooser: the app\'s own list of recent '
+        'files, where they came from it', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        const SendView(
+          draft: 'd',
+          targets: ['MacBook Pro'],
+          phase: SendPhase.choosing,
+          files: [],
+          source: PickSource.recent,
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('choose-more')));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecentPage), findsOneWidget);
     });
 
     testWidgets('the picture of the device stands by its name: a phone\'s '

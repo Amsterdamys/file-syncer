@@ -21,6 +21,8 @@ import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/link_share.dart';
+import 'package:screensync/src/recent_files.dart';
+import 'package:screensync/src/recent_page.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/send_controller.dart';
@@ -372,8 +374,9 @@ void main() {
               closeTo(tester.getCenter(find.text('Send to')).dy, 0.6),
               reason: why,
             );
+            // The first card is the one of recent files.
             final cards = tester.getRect(
-              find.byKey(const ValueKey('action-file')),
+              find.byKey(const ValueKey('action-recent')),
             );
             final under = n == 0
                 ? find.byKey(const ValueKey('no-devices'))
@@ -387,6 +390,37 @@ void main() {
         }
       }
     });
+
+    for (final lang in Lang.values) {
+      testWidgets('the two headings stand on one line in ${lang.code} too, '
+          'also where the count and Select all have to go under the one', (
+        tester,
+      ) async {
+        app.current = app.current.copyWith(language: lang.code, target: phone);
+        final s = stringsOf(lang);
+        send.rows = [
+          for (var i = 0; i < 3; i++)
+            DeviceChoice(
+              SavedDevice(id: 'd$i', name: 'Device $i'),
+              found: true,
+              chosen: i == 0,
+            ),
+        ];
+        for (final size in [
+          const Size(kDeskWide, 620),
+          usual,
+          const Size(1190, 735),
+        ]) {
+          await pump(tester, size: size, wordFont: true);
+          expect(tester.takeException(), isNull);
+          expect(
+            tester.getCenter(find.text(s.whatToSend)).dy,
+            closeTo(tester.getCenter(find.text(s.sendTo)).dy, 0.6),
+            reason: '$size',
+          );
+        }
+      });
+    }
 
     testWidgets('at 600 wide the cards are under the devices, without '
         'their heading and without the hairline', (tester) async {
@@ -569,6 +603,47 @@ void main() {
           for (final name in ['file', 'text', 'folder']) card(name),
         ], before);
         expect(homePage(tester).pixels, 0);
+      });
+    }
+
+    for (final (size, name) in [
+      (smallest, 'Recent'),
+      (usual, 'Recent files'),
+    ]) {
+      testWidgets('at ${size.width.toInt()} × ${size.height.toInt()} the '
+          'card of recent files says "$name" and opens the app\'s own page '
+          'of them; the ticked ones are listed for sending, and no file can '
+          'be dropped on that page', (tester) async {
+        final drops = app.fakeShell.drops = FileDrops((_) {});
+        app.current = app.current.copyWith(target: phone);
+        app.fakeShell.recent = RecentFound([
+          RecentFile(
+            path: '/Users/me/Desktop/a.png',
+            bytes: 1000,
+            at: DateTime.now(),
+          ),
+        ]);
+        send.rows = twelve(chosen: 1);
+        await pump(tester, size: size, wordFont: true);
+        await tester.pump();
+        expect(drops.taking, isTrue);
+        final card = find.byKey(const ValueKey('action-recent'));
+        expect(
+          find.descendant(of: card, matching: find.text(name)),
+          findsOneWidget,
+        );
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(RecentPage), findsOneWidget);
+        expect(send.chosenChecks, 1);
+        expect(drops.taking, isFalse);
+        await tester.tap(find.text('a.png'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Review 1 file'));
+        await tester.pumpAndSettle();
+        expect(find.byType(RecentPage), findsNothing);
+        expect(send.prepared.single.file.path, '/Users/me/Desktop/a.png');
+        expect(send.preparedFrom, PickSource.recent);
       });
     }
 

@@ -28,6 +28,7 @@ dependencies:
   video_player_win: ^3.3.2
   sqlite3: ^2.9.0
   sqlite3_flutter_libs: ^0.5.40
+  ffi: ^2.2.0
 
 dev_dependencies:
   flutter_test:

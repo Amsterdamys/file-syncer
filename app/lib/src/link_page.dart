@@ -11,6 +11,7 @@ import 'l10n.dart';
 import 'link_share.dart';
 import 'parts.dart';
 import 'prefs_parts.dart';
+import 'recent_page.dart';
 import 'recipients.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
@@ -163,6 +164,10 @@ class _LinkPageState extends State<LinkPage> {
           heading: false,
           text: false,
           media: shell.sendsMedia,
+          recent: shell.listsRecent,
+          onRecent: () => _pick(
+            (s) => RecentPage.choose(context, app, action: recentShareAction),
+          ),
           onFile: () => _pick(shell.chooseFiles),
           onMedia: () => _pick(shell.chooseMediaToSend),
         ),

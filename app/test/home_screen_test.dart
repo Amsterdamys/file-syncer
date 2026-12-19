@@ -21,6 +21,8 @@ import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/prefs_parts.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/arrival_page.dart';
+import 'package:screensync/src/recent_files.dart';
+import 'package:screensync/src/recent_page.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
@@ -420,7 +422,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets('with twelve devices two rows show and the rest scrolls '
-        'inside the grid; What to send and its four cards stand at the '
+        'inside the grid; What to send and its cards stand at the '
         'foot and never move (${brightness.name})', (tester) async {
       send.rows = [for (var i = 0; i < 12; i++) typedRow(i, chosen: i == 0)];
       const size = Size(396, 840);
@@ -428,7 +430,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final cards = tester.getRect(find.byType(SendActions));
       // At the foot, over the room the page keeps under it.
-      expect(cards.bottom, size.height - 22);
+      expect(cards.bottom, size.height - 16);
       expect(page(tester).maxScrollExtent, 0);
       expect(find.text('1–6 of 12'), findsOneWidget);
       expect(find.text('Device 5').hitTestable(), findsOneWidget);
@@ -449,6 +451,21 @@ void main() {
       }
     });
   }
+
+  testWidgets('without the card of recent files (an iPhone) the four cards '
+      'have the design\'s height and the room around them', (tester) async {
+    app.fakeShell.listsRecent = false;
+    send.rows = [for (var i = 0; i < 12; i++) typedRow(i, chosen: i == 0)];
+    Size file() => tester.getSize(find.byKey(const ValueKey('action-file')));
+    await pump(tester, size: const Size(396, 840), wordFont: true);
+    expect(tester.getRect(find.byType(SendActions)).bottom, 840 - 22);
+    expect(file().height, 112);
+    expect(find.text('1–6 of 12'), findsOneWidget);
+    await pump(tester, size: const Size(375, 667), wordFont: true);
+    expect(file().height, 103);
+    expect(find.text('1–3 of 12'), findsOneWidget);
+    expect(page(tester).maxScrollExtent, 0);
+  });
 
   testWidgets('a short list does not push the cards up: with two devices '
       'they stand where they stand with twelve', (tester) async {
@@ -538,11 +555,10 @@ void main() {
     });
   }
 
-  testWidgets('on a low phone (375 × 667, an iPhone SE) the grid gives '
-      'way to one row and the cards are a little lower: a row of devices '
-      'and all four cards are in view, and the page does not scroll', (
-    tester,
-  ) async {
+  testWidgets('on a low phone (375 × 667, with the top bar of an iPhone '
+      'SE) the grid gives way to one row and the cards are lower: a row of '
+      'devices and all the cards are in view, and the page does not '
+      'scroll', (tester) async {
     send.rows = [for (var i = 0; i < 12; i++) typedRow(i, chosen: i == 0)];
     const size = Size(375, 667);
     await pump(tester, size: size, wordFont: true);
@@ -557,10 +573,35 @@ void main() {
       lessThan(cards.top),
     );
     expect(
+      tester.getSize(find.byKey(const ValueKey('action-recent'))).height,
+      48,
+    );
+    expect(
       tester.getSize(find.byKey(const ValueKey('action-file'))).height,
-      103,
+      78,
     );
   });
+
+  for (final lang in Lang.values) {
+    testWidgets('on a small Android phone (360 × 740, with the system\'s '
+        'three buttons) in ${lang.code} three devices, the line about '
+        'swapping them and all five cards are in view', (tester) async {
+      app.current = app.current.copyWith(language: lang.code);
+      send.rows = [
+        row('d0', 'MacBook Pro', chosen: true),
+        row('d1', 'Windows laptop'),
+        row('d2', 'iPad'),
+      ];
+      tester.view.padding = const FakeViewPadding(top: 28, bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(top: 28, bottom: 48);
+      const size = Size(360, 740);
+      await pump(tester, size: size, wordFont: true);
+      expect(tester.takeException(), isNull);
+      expect(page(tester).maxScrollExtent, 0);
+      expect(find.byKey(const ValueKey('reorder-hint')), findsOneWidget);
+      fit.wordsWhole(tester, lang.code);
+    });
+  }
 
   testWidgets('where even one row of devices has no room over the cards '
       '(what a keyboard would leave), the page scrolls as a whole and '
@@ -932,11 +973,19 @@ void main() {
     expect(send.calls.where((call) => call.startsWith('sendFiles')), isEmpty);
   });
 
-  testWidgets('each of the four cards asks the ticked devices whether they '
+  testWidgets('each of the cards asks the ticked devices whether they '
       'are there, and opens its chooser or its page without waiting', (
     tester,
   ) async {
     await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('action-recent')));
+    await tester.pumpAndSettle();
+    expect(send.chosenChecks, 1);
+    expect(send.shellAtCheck.last, isEmpty);
+    expect(find.byType(RecentPage), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    send.chosenChecks = 0;
     for (final (n, (label, opens)) in [
       ('Files', 'chooseFiles'),
       ('Media', 'chooseMediaToSend'),
@@ -1028,6 +1077,82 @@ void main() {
     expect(send.calls, isEmpty);
   });
 
+  testWidgets('Recent files opens the app\'s own list of them, over Home; '
+      'the ticked ones are listed for sending, from where they are', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    app.fakeShell.recent = RecentFound([
+      for (final (i, name) in ['a.jpg', 'b.pdf', 'c.mp4'].indexed)
+        RecentFile(
+          path: '/sdcard/Download/$name',
+          bytes: 1000,
+          at: now.subtract(Duration(minutes: i)),
+        ),
+    ]);
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('action-recent')));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecentPage), findsOneWidget);
+    expect(app.fakeShell.calls, ['recentFiles ${app.settings.folder}']);
+    await tester.tap(find.text('a.jpg'));
+    await tester.tap(find.text('c.mp4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review 2 files'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecentPage), findsNothing);
+    expect(send.calls, contains('prepare 2'));
+    expect(send.preparedFrom, PickSource.recent);
+    expect(send.prepared.map((f) => (f.file.path, f.temporary)), [
+      ('/sdcard/Download/a.jpg', false),
+      ('/sdcard/Download/c.mp4', false),
+    ]);
+  });
+
+  testWidgets('Recent files, left again: nothing is listed', (tester) async {
+    app.fakeShell.recent = RecentFound([
+      RecentFile(path: '/sdcard/a.jpg', bytes: 1, at: DateTime.now()),
+    ]);
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('action-recent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('a.jpg'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(RecentPage), findsNothing);
+    expect(send.calls, isEmpty);
+  });
+
+  testWidgets('where the system lets no app list files (an iPhone) there is '
+      'no such card', (tester) async {
+    app.fakeShell.listsRecent = false;
+    await pump(tester);
+    expect(find.byKey(const ValueKey('action-recent')), findsNothing);
+    expect(find.text('Recent files'), findsNothing);
+  });
+
+  testWidgets('a large phone (412 × 915, with the system\'s three buttons) '
+      'still shows two rows of devices over the five cards', (tester) async {
+    send.rows = [for (var i = 0; i < 5; i++) typedRow(i, chosen: i == 0)];
+    tester.view.padding = const FakeViewPadding(top: 36, bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(top: 36, bottom: 48);
+    const size = Size(412, 915);
+    await pump(tester, size: size, wordFont: true);
+    expect(tester.takeException(), isNull);
+    expect(page(tester).maxScrollExtent, 0);
+    for (var i = 0; i < 5; i++) {
+      await fit.reachable(tester, find.byKey(ValueKey('d$i')), size, 'd$i');
+    }
+    final grid = tester.getRect(find.byKey(const ValueKey('recipients-grid')));
+    expect(
+      tester.getRect(find.byKey(const ValueKey('d4'))).bottom,
+      lessThanOrEqualTo(grid.bottom),
+    );
+    await fit.reachable(tester, find.text('Recent files'), size, 'recent');
+    await fit.reachable(tester, find.text('Folders'), size, 'folders');
+  });
+
   testWidgets('an iPhone has the four cards too, two by two; Folders '
       'opens the folder chooser and lists its files', (tester) async {
     final settings = app.current;
@@ -1076,7 +1201,9 @@ void main() {
     expect(cards.onFolder, isNull);
     expect(cards.onMedia, isNull);
     expect(cards.onText, isNull);
-    for (final label in ['Files', 'Text', 'Media', 'Folders']) {
+    expect(cards.recent, isTrue);
+    expect(cards.onRecent, isNull);
+    for (final label in ['Recent files', 'Files', 'Text', 'Media', 'Folders']) {
       await tester.tap(find.text(label), warnIfMissed: false);
     }
     await tester.pumpAndSettle();

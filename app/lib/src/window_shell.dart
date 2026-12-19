@@ -9,6 +9,8 @@ import 'file_names.dart';
 import 'in_app.dart';
 import 'l10n.dart';
 import 'login_item.dart';
+import 'recent_files.dart';
+import 'recent_system.dart';
 import 'settings.dart';
 import 'shell.dart';
 
@@ -208,6 +210,13 @@ class WindowShell implements Shell {
   /// Windows has no chooser of photos and videos by themselves.
   @override
   Future<List<PickedFile>> chooseMediaToSend(Strings s) async => const [];
+
+  @override
+  bool get listsRecent => true;
+
+  @override
+  Future<RecentFound> recentFiles(String received) =>
+      recentInFolders(windowsRecentFolders(home, received: received));
 
   @override
   Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {

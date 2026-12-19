@@ -161,6 +161,10 @@ void main() {
       },
     );
 
+    test('Windows lists recent files', () {
+      expect(shell.listsRecent, isTrue);
+    });
+
     test('Windows has a card for a folder and none for photos and '
         'videos: its dialog of files shows them as well', () async {
       expect(shell.sendsFolders, isTrue);
@@ -206,15 +210,18 @@ void main() {
       expect(window.calls, [r'reveal C:\Users\sample\in: a.txt']);
     });
 
-    test('a file of the history is opened as a double click in Explorer '
-        'opens it, and Explorer\'s answer is not taken for a failure', () async {
-      expect(shell.opensFiles, isTrue);
-      expect(shell.revealsFiles, isTrue);
-      expect(await shell.openFile('C:/Users/sample/in/a b.txt'), isTrue);
-      expect(started, [
-        ['explorer.exe', r'C:\Users\sample\in\a b.txt'],
-      ]);
-    });
+    test(
+      'a file of the history is opened as a double click in Explorer '
+      'opens it, and Explorer\'s answer is not taken for a failure',
+      () async {
+        expect(shell.opensFiles, isTrue);
+        expect(shell.revealsFiles, isTrue);
+        expect(await shell.openFile('C:/Users/sample/in/a b.txt'), isTrue);
+        expect(started, [
+          ['explorer.exe', r'C:\Users\sample\in\a b.txt'],
+        ]);
+      },
+    );
 
     test('a file that cannot be handed to Explorer is said so', () async {
       final failing = WindowShell(

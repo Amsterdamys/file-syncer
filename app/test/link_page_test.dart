@@ -12,6 +12,8 @@ import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/link_page.dart';
 import 'package:screensync/src/link_share.dart';
 import 'package:screensync/src/parts.dart';
+import 'package:screensync/src/recent_files.dart';
+import 'package:screensync/src/recent_page.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/settings.dart';
@@ -464,6 +466,43 @@ void main() {
       app.fakeShell.nextMedia = [put('Beach.jpg')];
       await tap(tester, inPage('action-media'));
       await made(tester);
+      expect(links.link!.files.single.name, 'Beach.jpg');
+      expect(key('link-address'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('asks for recent files too, first: the ticked ones go into '
+        'the link', (tester) async {
+      final beach = put('Beach.jpg');
+      app.fakeShell.recent = RecentFound([
+        RecentFile(path: beach.file.path, bytes: 5, at: DateTime.now()),
+      ]);
+      await pump(tester, wordFont: true);
+      await tester.tap(key('action-link'));
+      await tester.pumpAndSettle();
+      Finder inPage(String name) =>
+          find.descendant(of: find.byType(LinkPage), matching: key(name));
+      expect(
+        tester.getBottomLeft(inPage('action-recent')).dy,
+        lessThan(tester.getTopLeft(inPage('action-file')).dy),
+      );
+      await tester.tap(inPage('action-recent'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RecentPage), findsOneWidget);
+      // Left without anything: the question is still there.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text(en.linkLead), findsOneWidget);
+      expect(links.link, isNull);
+
+      await tester.tap(inPage('action-recent'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beach.jpg'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share 1 file'));
+      await tester.pump();
+      await made(tester);
+      expect(find.byType(RecentPage), findsNothing);
       expect(links.link!.files.single.name, 'Beach.jpg');
       expect(key('link-address'), findsOneWidget);
       await end(tester);

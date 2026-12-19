@@ -24,6 +24,8 @@ was tried only in Apple's simulator so far;
 - **Media** (on a phone or tablet): pick photos and videos from the
   system's photo picker; they are sent like files. A computer has no
   such card: **Files** there shows photos and videos too.
+- **Recent files**: one tap shows the newest files on the phone or the
+  computer, of every kind; tick them and send.
 - **Folders**: pick a whole folder the same way as files. Its files go
   one by one and arrive in the same folders. On an iPhone or iPad the
   folder is copied first, which a large one takes a moment for.
@@ -620,6 +622,13 @@ is not what the app is made for.
   empty, for the next one. A text sent to several devices is back in the
   box unless every one of them got it; sending it again sends it to all
   of them, so a device that had it gets it a second time.
+- **Recent files.** The first card under **What to send** lists the newest
+  files on this device, whatever they are: photos, videos, documents, or
+  what another device just sent. Tick what you want; **Review** goes on as
+  usual. It shows the 300 newest, by the day they came or were last
+  changed. A Mac asks once each for Desktop, Documents and Downloads
+  before File Syncer may look there. An iPhone or iPad has no such list:
+  iOS does not let an app see your files.
 - **Share by link.** For somebody who does not have File Syncer. Press
   **By link** beside **What to send** and choose the files (or press
   **Share by link** on **Review before sending**, or under files that
