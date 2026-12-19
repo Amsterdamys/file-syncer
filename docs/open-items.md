@@ -58,8 +58,16 @@ and install this release.
   phone's media picker cannot be opened from the page of its send (it
   is a copy in the app's own folder): opening the original would need
   the picker's address to be kept.
+- **Published as 2.5.0 (build 18) on 2026-12-19**: dragging files onto
+  a computer's window, **Change devices** on the review, a sent picture
+  as itself. The owner tried the test version (2.4.2) and said "All
+  works". Checked of the published files as for 2.4.1; again nobody
+  watched an installed app find and install the release, and the
+  published APK was not tried in the emulator.
 - **Change devices on the review** (`docs/decisions.md`, 2026-12-19):
-  seen in tests only when this was written. To look at on a phone:
+  seen on a real Android phone (Redmi Note 11 Pro+, played taps): the
+  list of devices, **Done** off with none ticked, the review for two
+  other devices afterwards. To look at on a phone:
   share a photo into the app, press **Change devices**, tick another
   device, **Done**, and see that the review is for it and the check
   runs again; the same after **Files** in the app.
