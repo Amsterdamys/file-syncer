@@ -9,7 +9,8 @@ apps update themselves), on 2026-12-09 (1.4.0) and on 2026-12-10
 must be updated and added again), and once more that day (2.1.0, build
 9: the tutorial inside the app, Check connection, the pull down to
 search; nothing to add again) and a third time (2.1.1, build 10: one
-name for joining, **Join my devices**).
+name for joining, **Join my devices**). The latest: 2.7.0 (build 20) on
+2026-12-22.
 
 ## What is published
 

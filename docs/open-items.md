@@ -4,7 +4,24 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-21. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Nothing searches in the background: built, on the Xiaomi (2026-12-22)
+## 2.7.0 published (2026-12-22)
+
+At the owner's word "release it as a latest version", with the lines of
+what is new shown and answered "Publish as written". Build 20, tag
+`v2.7.0`, the four parts below. Checked before publishing: the three
+suites and analyzers; the Android file signed with the same certificate
+as 2.6.0 (both SHA-256 digests in full) and `versionCode` 20; the Mac
+image valid, 2.7.0 (20), both kinds of Mac, its seal; the Windows
+installer run on the laptop over 2.6.0 (19): 2.7.0 (20) installed,
+started, listening (its window not looked at). After publishing: the
+three files of `releases/latest/download/` equal `SHA256SUMS.txt`, and
+`update.json` there is the new one. **Check for updates** on the Xiaomi
+(2.6.0, build 19) found 2.7.0, downloaded it and handed it to Android,
+whose installer asked; the owner answered it on the phone while the app
+was being restarted from the Mac, and the phone stayed on 2.6.0. **Not
+seen yet:** a phone or the Mac that has updated itself to 2.7.0.
+
+## Nothing searches in the background: published in 2.7.0 (2026-12-22)
 
 `docs/decisions.md`, "Nothing searches in the background". Seen on the
 Xiaomi: no multicast lock held; dozing, it was announced, found and took
@@ -16,7 +33,7 @@ app power-intensive (it decides by its own measure, over hours); a
 week of receiving without the lock on the HONOR; the computers' window
 without the minute search on a real Mac or Windows (only in tests).
 
-## Two devices to a row and the ticked first: built, on the Xiaomi (2026-12-22)
+## Two devices to a row and the ticked first: published in 2.7.0 (2026-12-22)
 
 `docs/decisions.md`, "Two devices to a row, and the ticked ones first".
 Seen on the Xiaomi: two to a row with the long name in the circle, the
@@ -29,7 +46,7 @@ band under it. A grid that filled the band with a cut row was tried and
 taken back at the owner's word (`docs/decisions.md`): one row, scrolling,
 is what the owner wants.
 
-## The newest text on top, old ones go: built, not published (2026-12-21)
+## The newest text on top, old ones go: published in 2.7.0 (2026-12-21)
 
 `docs/decisions.md`, "The newest text is on top, and old ones go".
 
@@ -54,7 +71,7 @@ only seen that the app started and listens. The iPad was not reachable.
 iPhone and the iPad; twelve real hours, or a computer that slept through them; the
 moment for which **Close** waits, with a hand (only in tests).
 
-## Scroll bars beside the lists: on the owner's devices (2026-12-22)
+## Scroll bars beside the lists: published in 2.7.0 (2026-12-22)
 
 `docs/decisions.md`, "A scroll bar stands beside what it scrolls". Seen on
 a Mac in a throwaway window with made-up devices: Home at its usual size.

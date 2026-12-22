@@ -2363,3 +2363,13 @@ Two `adb` commands showed what was:
 A lock that a plugin takes cannot be given back from outside: our own
 copy of the plugin (`app/third_party/README.md`) was the way.
 
+## Driving a phone while the owner holds it (2026-12-22)
+
+An update that File Syncer downloads ends in the phone's own installer
+dialog (on the Xiaomi: a security scan, then "Install" or "Cancel and
+don't install"). That dialog is the phone's, and the owner may answer it
+in their hand at the same moment. A swipe sent with `adb` that starts on
+it presses a button; a restart of the app from the Mac while it scans can
+cut the install short. Before driving such a step, say so to the owner,
+and read the dialog (`uiautomator dump`) before any tap or swipe.
+
