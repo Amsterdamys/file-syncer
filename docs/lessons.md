@@ -2344,3 +2344,22 @@ transfer got lists that scroll by themselves:
   `didUpdateWidget`, which tells nobody) and set it right after the
   frame. `jumpTo` was not used there: it tells listeners, in the
   middle of a build.
+
+## A phone calls the app power-intensive: what it holds (2026-12-22)
+
+HONOR's System Manager said "File Syncer is draining battery by
+frequently refreshing in the background". The processor was not it.
+Two `adb` commands showed what was:
+
+- `adb shell dumpsys batterystats --charged` and the app's own block
+  (`u0a` and the app id minus 10000, from `dumpsys package
+  dev.screensync.screensync | grep appId`): processor time, wake locks,
+  "WiFi Multicast Wakelock", Wi-Fi bytes and packets sent.
+- `adb shell dumpsys wifi | grep -A4 "Multicast Locks held"`: who holds
+  one right now. `bonsoirMulticastLock` was the announcing library's,
+  held all the time the phone was ready to receive; `NsdService` was
+  Android's, held with it.
+
+A lock that a plugin takes cannot be given back from outside: our own
+copy of the plugin (`app/third_party/README.md`) was the way.
+

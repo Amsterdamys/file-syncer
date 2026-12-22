@@ -300,6 +300,7 @@ class IosShell implements Shell {
     required Strings s,
     required Future<bool> Function() copy,
     required Future<String?> Function() save,
+    required Future<void> gone,
   }) async {
     if (!_inApp.ready) return;
     return _inApp.showText(
@@ -308,6 +309,7 @@ class IosShell implements Shell {
       s: s,
       copy: copy,
       save: save,
+      gone: gone,
     );
   }
 

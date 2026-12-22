@@ -1163,6 +1163,66 @@ void main() {
         expect(find.text('two'), findsNothing);
       });
 
+      testWidgets('a newer text is announced at once, in the older one\'s '
+          'place; its Copy copies the newer one, and then the older one is '
+          'announced again: it still waits', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        String words() => (told().last.arguments as Map)['text'] as String;
+        final first = answers(shell.shownText(from: 'Mac', text: 'one', s: en));
+        await tester.pumpAndSettle();
+        final second = answers(
+          shell.shownText(from: 'Mac', text: 'two', s: en),
+        );
+        await tester.pumpAndSettle();
+        expect([for (final call in told()) call.method], ['notice', 'notice']);
+        expect(words(), 'two');
+        await tapCopy();
+        await tester.pumpAndSettle();
+        expect(second, [TextAction.copy, TextAction.close]);
+        expect(first, isEmpty);
+        expect(told().last.method, 'notice');
+        expect(words(), 'one');
+        await tapCopy();
+        await tester.pumpAndSettle();
+        expect(first, [TextAction.copy, TextAction.close]);
+        expect(told().last.method, 'cancelNotice');
+      });
+
+      testWidgets('an older text that goes leaves the notification of the '
+          'newer one', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        final gone = Completer<void>();
+        final first = shell.shownText(
+          from: 'Mac',
+          text: 'one',
+          s: en,
+          gone: gone.future,
+        );
+        await tester.pumpAndSettle();
+        unawaited(shell.shownText(from: 'Mac', text: 'two', s: en));
+        await tester.pumpAndSettle();
+        gone.complete();
+        await tester.pumpAndSettle();
+        await first;
+        expect([for (final call in told()) call.method], ['notice', 'notice']);
+      });
+
+      testWidgets('a newer text that comes while the app is on screen takes '
+          'the older one\'s notification away: its Copy would copy the '
+          'newer one', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        unawaited(shell.shownText(from: 'Mac', text: 'one', s: en));
+        await tester.pumpAndSettle();
+        onScreen = true;
+        unawaited(shell.shownText(from: 'Mac', text: 'two', s: en));
+        await tester.pumpAndSettle();
+        expect(told().last.method, 'cancelNotice');
+        expect(told().last.arguments, {'id': 'text'});
+      });
+
       testWidgets('a text that comes while it is on screen: no '
           'notification', (tester) async {
         await pump(tester);

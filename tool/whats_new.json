@@ -238,5 +238,28 @@
       "Uređaj koji je tu više se ne prikazuje kao van mreže odmah posle pokretanja aplikacije",
       "Aplikacija više ne prestaje da odgovara vašim drugim uređajima posle dugog rada"
     ]
+  },
+  "2.7.0": {
+    "en": [
+      "A new text opens on top of older ones, and a text left open goes away by itself after 12 hours",
+      "Uses less battery: the phone keeps its Wi-Fi quiet, and computers look for devices only when you open them",
+      "The devices you have ticked stand first each time the main screen opens",
+      "A long device name no longer puts every device in a row of its own",
+      "Scroll bars on computers stand beside lists, no longer over them"
+    ],
+    "ru": [
+      "Новый текст открывается поверх старых, а оставленный открытым сам уходит через 12 часов",
+      "Меньше расход батареи: телефон не занимает Wi-Fi, а компьютеры ищут устройства, только когда вы их открываете",
+      "Отмеченные устройства стоят первыми каждый раз, когда открывается главный экран",
+      "Длинное имя устройства больше не ставит каждое устройство в отдельный ряд",
+      "Полосы прокрутки на компьютерах стоят рядом со списками, а не поверх них"
+    ],
+    "sr": [
+      "Novi tekst se otvara iznad starijih, a tekst ostavljen otvoren sam nestaje posle 12 sati",
+      "Manja potrošnja baterije: telefon ne zauzima Wi-Fi, a računari traže uređaje samo kada ih otvorite",
+      "Označeni uređaji stoje prvi svaki put kada se otvori glavni ekran",
+      "Dugo ime uređaja više ne stavlja svaki uređaj u poseban red",
+      "Trake za pomeranje na računarima stoje pored lista, a ne preko njih"
+    ]
   }
 }

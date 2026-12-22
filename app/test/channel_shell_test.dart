@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:screensync/src/l10n.dart';
@@ -447,6 +448,7 @@ void main() {
               saves++;
               return 'Text.txt';
             },
+            gone: Completer<void>().future,
           )
           .then((_) => closed = true);
       await tester.pumpAndSettle();
@@ -478,6 +480,7 @@ void main() {
         s: en,
         copy: () async => true,
         save: () async => null,
+        gone: Completer<void>().future,
       );
       expect(calls, isEmpty);
     },

@@ -45,6 +45,7 @@ extension ShownText on Shell {
     required Strings s,
     bool copies = true,
     String? file = 'Text.txt',
+    Future<void>? gone,
   }) async {
     final pressed = <TextAction>[];
     await showText(
@@ -59,9 +60,20 @@ extension ShownText on Shell {
         pressed.add(TextAction.save);
         return file;
       },
+      gone: gone ?? Completer<void>().future,
     );
     return pressed..add(TextAction.close);
   }
+}
+
+/// A text that is open in [FakeShell].
+class _TextPage {
+  _TextPage(this.text, this.copy, this.save);
+
+  final String text;
+  final Future<bool> Function() copy;
+  final Future<String?> Function() save;
+  final closed = Completer<void>();
 }
 
 /// Records what the app asks of macOS and lets a test play the user.
@@ -250,28 +262,31 @@ class FakeShell implements Shell {
     return (_ask = Completer<bool>()).future;
   }
 
-  /// The texts shown to the user, and the page that is open now.
+  /// The texts shown to the user, and the pages that are open now, the
+  /// one on top last.
   final shownTexts = <({String from, String text})>[];
-  Completer<void>? _shown;
-  Future<bool> Function()? _copy;
-  Future<String?> Function()? _save;
+  final _pages = <_TextPage>[];
 
-  bool get textOpen => _shown != null && !_shown!.isCompleted;
+  bool get textOpen => _pages.isNotEmpty;
+
+  /// What the open pages show, the one on top last.
+  List<String> get openTexts => [for (final page in _pages) page.text];
 
   /// What the page's Copy last said (whether it went), and its Save as
   /// file (the name of the file).
   bool? copyWent;
   String? savedAs;
 
-  /// The user presses Copy or Save as file, and the page stays; or Close.
+  /// The user presses Copy or Save as file on the page on top, and it
+  /// stays; or Close.
   Future<void> clickText(TextAction action) async {
     switch (action) {
       case TextAction.copy:
-        copyWent = await _copy!();
+        copyWent = await _pages.last.copy();
       case TextAction.save:
-        savedAs = await _save!();
+        savedAs = await _pages.last.save();
       case TextAction.close:
-        _shown!.complete();
+        _pages.removeLast().closed.complete();
     }
   }
 
@@ -282,12 +297,18 @@ class FakeShell implements Shell {
     required Strings s,
     required Future<bool> Function() copy,
     required Future<String?> Function() save,
+    required Future<void> gone,
   }) {
     calls.add('showText');
     shownTexts.add((from: from, text: text));
-    _copy = copy;
-    _save = save;
-    return (_shown = Completer<void>()).future;
+    final page = _TextPage(text, copy, save);
+    _pages.add(page);
+    unawaited(
+      gone.then((_) {
+        if (_pages.remove(page)) page.closed.complete();
+      }),
+    );
+    return page.closed.future;
   }
 
   /// The language each question was asked in, and each menu was set in.
@@ -773,6 +794,9 @@ class FakeApp extends AppController {
   void putAwayResults() => calls.add('putAwayResults');
 
   @override
+  void putAwayOldTexts() => calls.add('putAwayOldTexts');
+
+  @override
   void showArrival() => calls.add('showArrival');
 
   /// The arrival whose files come in now: a sample while there is a
@@ -1030,6 +1054,15 @@ class FakeSend extends SendController {
       );
 
   final calls = <String>[];
+
+  /// How many times Home said it opened ([homeOpened]).
+  int opened = 0;
+
+  @override
+  void homeOpened({bool quiet = false}) {
+    opened++;
+    super.homeOpened(quiet: quiet);
+  }
 
   /// How many times the ticked devices were to be asked whether they are
   /// there ([checkChosen]), and what the shell had been asked by then,

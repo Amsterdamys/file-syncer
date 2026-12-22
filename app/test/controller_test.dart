@@ -29,6 +29,7 @@ void main() {
   late List<String> system;
   late bool windows;
   late Duration resultStays;
+  late Duration textsEvery;
   AppController? controller;
   KnownDevices? known;
 
@@ -39,6 +40,7 @@ void main() {
     windows: windows,
     progressEvery: Duration.zero,
     resultStays: resultStays,
+    textsEvery: textsEvery,
     store: store,
     shell: shell,
     loginItem: loginItem,
@@ -99,6 +101,7 @@ void main() {
     windows = false;
     // Long enough for a test not to see a result go, unless it asks.
     resultStays = const Duration(seconds: 30);
+    textsEvery = const Duration(minutes: 1);
     clock = DateTime(2026, 11, 28, 14, 9);
   });
 
@@ -1980,19 +1983,117 @@ void main() {
       },
     );
 
-    test('a second text waits until the first one\'s window is '
-        'closed', () async {
-      final (_, phone) = await withText('first');
-      final bytes = utf8.encode('second');
+    /// Another text from [phone], shown once this is over.
+    Future<void> another(Phone phone, String text) async {
+      final before = shell.shownTexts.length;
+      final bytes = utf8.encode(text);
       final id =
           (await phone.offer(1, bytes.length, kind: 'text'))['id'] as String;
       await phone.put('Text 2026-11-29 12.31.00.txt', bytes, id);
       await phone.done(id);
+      await eventually(() => shell.shownTexts.length > before);
       await pumpEventQueue();
-      expect(shell.shownTexts, hasLength(1));
-      shell.clickText(TextAction.close);
-      await eventually(() => shell.shownTexts.length == 2);
-      expect(shell.shownTexts.last.text, 'second');
+    }
+
+    test('a second text comes over the first at once, and the first is '
+        'still there under it: nothing else keeps it', () async {
+      final (_, phone) = await withText('first');
+      await another(phone, 'second');
+      expect(shell.openTexts, ['first', 'second']);
+      await shell.clickText(TextAction.copy);
+      expect(shell.copied, ['second']);
+      await shell.clickText(TextAction.close);
+      expect(shell.openTexts, ['first']);
+    });
+
+    test('a text that was copied goes when a newer one comes', () async {
+      final (_, phone) = await withText('first');
+      await shell.clickText(TextAction.copy);
+      expect(shell.openTexts, ['first']);
+      await another(phone, 'second');
+      expect(shell.openTexts, ['second']);
+    });
+
+    test('so does one that was saved, and what home says of it '
+        'stays', () async {
+      final (c, phone) = await withText('first');
+      await shell.clickText(TextAction.save);
+      await another(phone, 'second');
+      expect(shell.openTexts, ['second']);
+      expect(c.textReceipt, isNotNull);
+    });
+
+    test('one whose Copy failed stays under the newer one', () async {
+      final (_, phone) = await withText('first');
+      shell.copyError = StateError('the clipboard said no');
+      await shell.clickText(TextAction.copy);
+      await another(phone, 'second');
+      expect(shell.openTexts, ['first', 'second']);
+    });
+
+    test('a text nobody touched goes after twelve hours, and not '
+        'before', () async {
+      expect(kTextStays, const Duration(hours: 12));
+      final (c, _) = await withText('first');
+      clock = clock.add(kTextStays - const Duration(minutes: 1));
+      c.putAwayOldTexts();
+      await pumpEventQueue();
+      expect(shell.openTexts, ['first']);
+      clock = clock.add(const Duration(minutes: 1));
+      c.putAwayOldTexts();
+      await pumpEventQueue();
+      expect(shell.openTexts, isEmpty);
+      expect(inFolder(), isEmpty);
+    });
+
+    test('yesterday\'s text is gone when today\'s comes, and closing '
+        'today\'s shows no other', () async {
+      final (_, phone) = await withText('yesterday');
+      clock = clock.add(const Duration(hours: 20));
+      await another(phone, 'today');
+      expect(shell.openTexts, ['today']);
+      await shell.clickText(TextAction.close);
+      expect(shell.textOpen, isFalse);
+    });
+
+    test('only the old one of two goes', () async {
+      final (c, phone) = await withText('first');
+      clock = clock.add(const Duration(hours: 8));
+      await another(phone, 'second');
+      clock = clock.add(const Duration(hours: 5));
+      c.putAwayOldTexts();
+      await pumpEventQueue();
+      expect(shell.openTexts, ['second']);
+    });
+
+    test('an old text goes by itself while the app stands open', () async {
+      textsEvery = const Duration(milliseconds: 20);
+      await withText('first');
+      clock = clock.add(kTextStays);
+      await eventually(() => !shell.textOpen);
+    });
+
+    test('an old text is gone when the phone\'s app is opened '
+        'again', () async {
+      final (c, _) = await withText('first');
+      await c.leftScreen();
+      clock = clock.add(kTextStays);
+      await c.backOnScreen();
+      await pumpEventQueue();
+      expect(shell.openTexts, isEmpty);
+    });
+
+    test('a text that goes by itself leaves what home says of a newer '
+        'one', () async {
+      final (c, phone) = await withText('first');
+      clock = clock.add(const Duration(hours: 11));
+      await another(phone, 'second');
+      await shell.clickText(TextAction.copy);
+      clock = clock.add(const Duration(hours: 2));
+      c.putAwayOldTexts();
+      await pumpEventQueue();
+      expect(shell.openTexts, ['second']);
+      expect(c.textReceipt, isNotNull);
     });
   });
 

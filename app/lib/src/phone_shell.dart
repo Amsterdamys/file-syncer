@@ -700,20 +700,48 @@ class PhoneShell implements Shell {
     required Strings s,
     required Future<bool> Function() copy,
     required Future<String?> Function() save,
+    required Future<void> gone,
   }) async {
     if (!_inApp.ready) return;
     // With the beginning of the text and a Copy button, so that it can
     // be copied without leaving the app the user is working in (the
     // owner's choice, 2026-12-07). On a locked phone it says "Tap to
     // open" in place of the words: they come when the phone is unlocked.
-    final noticed = _notice(
+    bool notice() => _notice(
       'text',
       s.textTitle(from),
       noticeText(text),
       copy: s.copy,
       hidden: s.tapToOpen,
     );
-    await _inApp.showText(from: from, text: text, s: s, copy: copy, save: save);
-    if (noticed) _cancelNotice('text');
+    _texts.add(notice);
+    _noticeOf(notice);
+    await _inApp.showText(
+      from: from,
+      text: text,
+      s: s,
+      copy: copy,
+      save: save,
+      gone: gone,
+    );
+    _texts.remove(notice);
+    // An older text went from under the one that is announced.
+    if (!identical(_noticed, notice)) return;
+    // The one it lay over still waits: it is announced again.
+    _noticeOf(_texts.lastOrNull);
+  }
+
+  /// What announces each text that is open, the newest last; and the one
+  /// of them whose words the notification has now. It is always the
+  /// newest's: its Copy copies the text on top.
+  final _texts = <bool Function()>[];
+  bool Function()? _noticed;
+
+  /// Announces the text of [notice] in the place of the one before; with
+  /// none, or while the user looks at the app, the notification goes.
+  void _noticeOf(bool Function()? notice) {
+    final before = _noticed;
+    _noticed = notice != null && notice() ? notice : null;
+    if (before != null && _noticed == null) _cancelNotice('text');
   }
 }

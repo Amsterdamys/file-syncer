@@ -1287,6 +1287,18 @@ void main() {
       expect(app.calls.where((c) => c == 'putAwayResults'), hasLength(2));
     });
 
+    testWidgets('old texts are put away when the window comes back, '
+        'before anybody reads them', (tester) async {
+      await pump(tester);
+      final binding = tester.binding;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      app.calls.clear();
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(app.calls, contains('putAwayOldTexts'));
+    });
+
     /// The user goes to another program and comes back.
     Future<void> leaveAndReturn(WidgetTester tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -1307,26 +1319,22 @@ void main() {
       expect(send.calls.where((c) => c == 'search'), hasLength(2));
     });
 
-    testWidgets('while the window is shown the devices are looked for '
-        'again every so often, also when another program is in front; '
-        'hidden, they are not', (tester) async {
+    testWidgets('a shown window does not look for the devices again every '
+        'so often: not in front, not behind another program, not hidden '
+        '(owner: only when the app is opened)', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      expect(send.visible, isTrue);
       final binding = tester.binding;
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
-      expect(send.visible, isTrue);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       await tester.pump();
-      expect(send.visible, isFalse);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(send.visible, isTrue);
-      // The window is gone: nothing looks any more.
+      expect(send.visible, isNot(isTrue));
       await tester.pumpWidget(const SizedBox());
-      expect(send.visible, isFalse);
+      expect(send.visible, isNot(isTrue));
     });
 
     testWidgets('a window that was hidden and is shown again does too', (

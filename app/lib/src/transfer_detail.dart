@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import 'design.dart';
 import 'l10n.dart';
+import 'own_bar.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
@@ -152,7 +153,8 @@ class RecipientTiles extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       const gap = 9.0;
-      final half = (box.maxWidth - gap) / 2;
+      // More than two rows scroll: then a bar stands beside them.
+      double half(double lane) => (box.maxWidth - lane - gap) / 2;
       // Two columns while every tile's words keep whole in half the row.
       final two =
           tiles.length > 1 &&
@@ -161,7 +163,9 @@ class RecipientTiles extends StatelessWidget {
               context,
               tile.state,
               _stateStyle,
-              half - 28 - (tile.tone == TileTone.good ? 21 : 0),
+              half(tiles.length > 4 ? kBarLane : 0) -
+                  28 -
+                  (tile.tone == TileTone.good ? 21 : 0),
             ),
           );
       final columns = two ? 2 : 1;
@@ -200,10 +204,12 @@ class RecipientTiles extends StatelessWidget {
       final scale = MediaQuery.textScalerOf(context).scale(100) / 100;
       return ConstrainedBox(
         constraints: BoxConstraints(maxHeight: 147 * math.max(1.0, scale)),
-        child: Scrollbar(
-          child: SingleChildScrollView(
+        child: OwnBar(
+          builder: (context, scroll) => SingleChildScrollView(
             key: const ValueKey('tiles-scroll'),
+            controller: scroll,
             primary: false,
+            padding: const EdgeInsets.only(right: kBarLane),
             child: grid,
           ),
         ),
@@ -1789,7 +1795,11 @@ class _FileQueueState extends State<FileQueue> {
             key: const ValueKey('queue-list'),
             controller: _scroll,
             primary: false,
-            padding: const EdgeInsetsDirectional.only(end: 9, bottom: 2),
+            // A phone's bar is a thin one.
+            padding: EdgeInsets.only(
+              right: Device.phoneOf(context) ? 9 : kBarLane,
+              bottom: 2,
+            ),
             itemCount: _rows.length,
             itemBuilder: (context, i) {
               final row = _rows[i];
@@ -2200,30 +2210,36 @@ class DetailSlot extends StatelessWidget {
                     said,
                     top,
                     Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            flex: 100,
-                            child: SingleChildScrollView(
-                              primary: false,
-                              padding: EdgeInsets.only(bottom: pad.bottom),
-                              child: column(summary),
+                      child: LayoutBuilder(
+                        builder: (context, box) => Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // As wide as with the files under each other
+                            // (100 to 119), and the bar in the gap.
+                            SizedBox(
+                              width: (box.maxWidth - 28) * 100 / 219 + kBarLane,
+                              child: SingleChildScrollView(
+                                primary: false,
+                                padding: EdgeInsets.only(
+                                  right: kBarLane,
+                                  bottom: pad.bottom,
+                                ),
+                                child: column(summary),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 28),
-                          Expanded(
-                            flex: 119,
-                            child: _files(
-                              context,
-                              queue,
-                              before: const SizedBox(width: double.infinity),
-                              sides: 0,
-                              bottom: pad.bottom,
-                              dense: dense,
+                            const SizedBox(width: 28 - kBarLane),
+                            Expanded(
+                              child: _files(
+                                context,
+                                queue,
+                                before: const SizedBox(width: double.infinity),
+                                sides: 0,
+                                bottom: pad.bottom,
+                                dense: dense,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

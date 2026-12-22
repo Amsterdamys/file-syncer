@@ -104,6 +104,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _checkAccess();
     // And the chosen device may be somewhere else by now.
     widget.send.cameToFront();
+    // Home has opened again: the ticked devices stand first.
+    widget.send.homeOpened();
     // And a day may have gone by since a newer version was looked for.
     widget.updater?.cameToFront();
   }

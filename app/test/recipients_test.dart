@@ -137,7 +137,19 @@ void main() {
           ),
           home: Scaffold(
             body: SingleChildScrollView(
-              child: Padding(padding: const EdgeInsets.all(22), child: child),
+              // As home places it: on a computer the room of the scroll
+              // bar is in the margin.
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  22,
+                  22,
+                  desktop && child is RecipientList
+                      ? 22 - RecipientList.lane
+                      : 22,
+                  22,
+                ),
+                child: child,
+              ),
             ),
           ),
         ),
@@ -254,7 +266,7 @@ void main() {
             expect(link.left, greaterThan(chip.right), reason: why);
             expect(
               link.right,
-              closeTo(tester.getRect(find.byType(RecipientList)).right, 1),
+              closeTo(size.width - 22, 1),
               reason: '$why: at the end',
             );
             final beside = chip.left > title.right;
@@ -592,6 +604,74 @@ void main() {
       send.set();
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('the words of a name that are not cut in two: not its codes', () {
+    expect(nameWords('Jordan’s MacBook Pro'), 'Jordan’s MacBook Pro');
+    expect(nameWords('Jordan-LAPTOP-AB12CD3E'), '');
+    expect(nameWords('Redmi Note 11 Pro+ 5G'), 'Redmi Note Pro+');
+    expect(nameWords('my_old.phone Kitchen'), 'Kitchen');
+    expect(nameWords('Supercalifragilistic tablet'), 'tablet');
+  });
+
+  for (final desktop in [false, true]) {
+    final where = desktop ? 'computer' : 'phone';
+
+    testWidgets('a name that is one long word does not put every device '
+        'in a row of its own: two to a row, and the name in its tile on '
+        'two lines ($where)', (tester) async {
+      const long = 'Jordan-LAPTOP-AB12CD3E';
+      send.rows = [
+        row('a', 'MacBook Pro', type: DeviceType.pc, chosen: true),
+        row('b', 'Desk', type: DeviceType.pc),
+        row('c', long, type: DeviceType.pc),
+        row('d', 'Pixel 8', type: DeviceType.phone),
+        row(
+          'e',
+          'iPad',
+          type: DeviceType.tablet,
+          found: false,
+          seen: const Duration(hours: 17),
+        ),
+      ];
+      await pump(
+        tester,
+        list(desktop: desktop),
+        desktop: desktop,
+        size: desktop ? const Size(420, 600) : const Size(360, 800),
+      );
+      expect(tester.takeException(), isNull);
+      final across = {
+        for (final id in ['a', 'b']) tester.getTopLeft(tile(id)).dy,
+      };
+      expect(across, hasLength(1), reason: 'the first two share a row');
+      final name = find.descendant(of: tile('c'), matching: find.text(long));
+      expect(name, findsOneWidget);
+      expect(
+        tester.getSize(name).height,
+        lessThan(tester.getSize(tile('c')).height),
+      );
+    });
+
+    testWidgets('Home tells that it opened when the list is first shown '
+        'and when a page over it closes, so that the ticked devices stand '
+        'first ($where)', (tester) async {
+      send.rows = devices(4, chosen: 1);
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(send.opened, 1);
+      await tester.tap(find.text('Tablet'));
+      await tester.pump();
+      expect(send.opened, 1, reason: 'a tick is not an opening');
+      final nav = Navigator.of(tester.element(find.byType(RecipientList)));
+      unawaited(
+        nav.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())),
+      );
+      await tester.pumpAndSettle();
+      expect(send.opened, 1);
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(send.opened, 2);
     });
   }
 

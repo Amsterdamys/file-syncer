@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'design.dart';
+import 'own_bar.dart';
 import 'symbols.dart';
 
 /// Says whether the app runs on a phone or on a computer. The two share
@@ -281,13 +282,20 @@ class Panel extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         // What is above the buttons scrolls; the buttons stay in sight.
         child: Padding(
-          padding: EdgeInsets.all(padding),
+          padding: EdgeInsets.fromLTRB(
+            padding,
+            padding,
+            padding - kBarLane,
+            padding,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(
+                // Its bar stands in the box's edge, beside the words.
                 child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(right: kBarLane),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
@@ -352,26 +360,29 @@ class Panel extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 19),
-              Row(
-                children: [
-                  ?aside,
-                  Expanded(
-                    child: Wrap(
-                      alignment: WrapAlignment.end,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        if (cancelLabel case final label?)
-                          AppButton(
-                            label: label,
-                            onPressed: () => Navigator.of(context).maybePop(),
-                          ),
-                        ...actions.reversed,
-                      ],
+              Padding(
+                padding: const EdgeInsets.only(right: kBarLane),
+                child: Row(
+                  children: [
+                    ?aside,
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 7,
+                        runSpacing: 7,
+                        children: [
+                          if (cancelLabel case final label?)
+                            AppButton(
+                              label: label,
+                              onPressed: () => Navigator.of(context).maybePop(),
+                            ),
+                          ...actions.reversed,
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

@@ -164,13 +164,22 @@ class _DesktopWindowState extends State<DesktopWindow> {
   /// clock). Hidden, what is over is put away, as on a phone whose app
   /// is left: who opens the window again starts on home, and Activity
   /// keeps what was. Behind another program it is still shown.
+  ///
+  /// The devices are not looked for again every so often while it is
+  /// shown (`SendController.onScreen`): only when it comes to the front
+  /// and when **Search again** is pressed. A window left open behind
+  /// other programs knocked at every device of the Wi-Fi each minute,
+  /// and kept a phone that receives in the background awake.
   void _visible(bool visible) {
-    send.onScreen(visible);
     final was = _shown;
     _shown = visible;
     // Written down: whether a system says "hidden" for a closed window
     // is only known from what it did.
     if (visible != was) app.events.screen(on: visible);
+    // The window is open again: the ticked devices stand first. Not when
+    // a shown window only comes to the front: a click that brings it
+    // there could land on a tile that has just moved.
+    if (visible && !was) send.homeOpened();
     if (visible || !was) return;
     send.leftScreen();
     app.links?.leftScreen();
@@ -183,11 +192,11 @@ class _DesktopWindowState extends State<DesktopWindow> {
     onFront: () {
       // The chosen device may be somewhere else by now.
       send.cameToFront();
+      // And a text that is open may be yesterday's.
+      app.putAwayOldTexts();
       // And a day may have gone by since a newer version was looked for.
       widget.updater?.cameToFront();
     },
-    // While the window is shown, they are looked for again every so
-    // often: nothing else brings news of them.
     onVisible: _visible,
     child: PopupHost(
       app: app,

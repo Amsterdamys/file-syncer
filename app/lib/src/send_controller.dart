@@ -1006,9 +1006,11 @@ class SendController extends ChangeNotifier {
   /// Looks again every [searchEvery] while the app is on the screen.
   Timer? _again;
 
-  /// Says whether the app is on the screen: a phone's app open, a
-  /// computer's window shown. While it is, the devices are looked for
-  /// again every [searchEvery], without a word. What the list shows is
+  /// Says whether the app is on the screen: a phone's app open. While it
+  /// is, the devices are looked for again every [searchEvery], without a
+  /// word. A computer's window does not say it: a window stays open
+  /// behind other programs all day, and its searches knocked at every
+  /// device each minute (they look when it comes to the front). What the list shows is
   /// what the last search found, and nothing else brings news of the
   /// other devices: without this a device that came, went, was renamed
   /// or now says its type stayed as it was until the app was started
@@ -1351,6 +1353,16 @@ class SendController extends ChangeNotifier {
   /// on the rows are in the order they gave, whoever is there, and a
   /// device that is new to it comes after the others.
   List<DeviceChoice> get recipients {
+    final rows = _ordered();
+    if (_first.isEmpty) return rows;
+    return [
+      ...rows.where((row) => _first.contains(row.device.id)),
+      ...rows.where((row) => !_first.contains(row.device.id)),
+    ];
+  }
+
+  /// [recipients] before those of [homeOpened] are put first.
+  List<DeviceChoice> _ordered() {
     final chosen = targets;
     final found = devices;
     final reached = app.knownDevices;
@@ -1410,6 +1422,25 @@ class SendController extends ChangeNotifier {
       ...inOrder.where((row) => row.online),
       ...inOrder.where((row) => !row.online),
     ];
+  }
+
+  /// The devices that were ticked when Home last opened ([homeOpened]):
+  /// they stand first in [recipients] until it opens again or a device
+  /// is moved. In memory only.
+  Set<String> _first = const {};
+
+  /// Home has opened: the app started, came back to the screen, or a
+  /// page over Home closed. The devices ticked now stand first in
+  /// [recipients], each part in its order, so that those a send goes to
+  /// are in view. A tick or untick until the next opening moves nobody:
+  /// no tile jumps from under a finger. [quiet]: nobody is told, for
+  /// the list that asks while it is being built and is built after.
+  void homeOpened({bool quiet = false}) {
+    if (_disposed) return;
+    final ticked = {for (final target in targets) target.id};
+    if (ticked.isEmpty && _first.isEmpty) return;
+    _first = ticked;
+    if (!quiet) _changed();
   }
 
   /// Whether the user has given the devices an order of their own
@@ -1502,7 +1533,11 @@ class SendController extends ChangeNotifier {
       }
     }
     next.addAll(visible.skip(at));
-    return app.saveDeviceOrder(next);
+    final saved = app.saveDeviceOrder(next);
+    // The order saved is the one that was seen: a moved device stays
+    // where it was put, ticked or not.
+    if (saved) _first = const {};
+    return saved;
   }
 
   bool _listed(String id) => recipients.any((row) => row.device.id == id);

@@ -39,6 +39,8 @@ was tried only in Apple's simulator so far;
 - **Your devices in your order**: hold a device and drag it onto
   another, and the two swap places (with a mouse, just drag). The order
   is remembered on that device; **Undo** takes the last move back.
+  Each time Home opens, the devices you have ticked stand first, so the
+  ones you send to are in view.
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
@@ -617,7 +619,9 @@ is not what the app is made for.
   who sent it, with **Copy**, **Save as file** (into the receiving
   folder) and **Close**. Copy and Save as file leave the page open and
   say what they did ("Copied", "Saved as …" with the file's name).
-  Texts can be up to 1 MB.
+  Texts can be up to 1 MB. A newer text opens over an older one. The
+  older one goes if you had copied or saved it, and any text left open
+  goes by itself after 12 hours.
 - **A text that couldn't be sent** is still in the **Text** box the
   next time you open it. While a text waits for its device the box is
   empty, for the next one. A text sent to several devices is back in the
@@ -909,7 +913,10 @@ are also asked whether they are still there, so a sleeping one is
 offline by the time you have chosen what to send. Under the devices a
 line counts them
 ("2 online · 1 offline"), and **Search again** looks for them once more
-(a phone also searches when you pull the page down). With more devices
+(a phone also searches when you pull the page down). The app looks for
+devices only while you use it: a phone while its app is open, a computer
+when you bring its window to the front. In the background it only waits
+to receive. With more devices
 than fit, the devices scroll by themselves and "1–9 of 12" jumps to the
 next ones.
 

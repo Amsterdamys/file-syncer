@@ -1,8 +1,70 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-19. Remove an entry when it is done or checked; add one when you
+2026-12-21. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## Nothing searches in the background: built, on the Xiaomi (2026-12-22)
+
+`docs/decisions.md`, "Nothing searches in the background". Seen on the
+Xiaomi: no multicast lock held; dozing, it was announced, found and took
+a text. Installed the same day on the HONOR, the Mac and the laptop: the
+HONOR holds no File Syncer lock and is announced with its screen off
+(but takes no connection then, as before); each computer searched once
+when it started and not in the next minutes. **Not seen:** whether HONOR's System Manager stops calling the
+app power-intensive (it decides by its own measure, over hours); a
+week of receiving without the lock on the HONOR; the computers' window
+without the minute search on a real Mac or Windows (only in tests).
+
+## Two devices to a row and the ticked first: built, on the Xiaomi (2026-12-22)
+
+`docs/decisions.md`, "Two devices to a row, and the ticked ones first".
+Seen on the Xiaomi: two to a row with the long name in the circle, the
+ticked device first. **Not seen:** the HONOR, the Mac and Windows with
+it, a long name drawn on two lines on a real screen (Flutter's tests
+break lines only at spaces), and the order after a page over Home closes.
+
+**On both phones one row of devices shows** ("1–2 of 6") with an empty
+band under it. A grid that filled the band with a cut row was tried and
+taken back at the owner's word (`docs/decisions.md`): one row, scrolling,
+is what the owner wants.
+
+## The newest text on top, old ones go: built, not published (2026-12-21)
+
+`docs/decisions.md`, "The newest text is on top, and old ones go".
+
+**Seen on a real phone** (Redmi Note 11 Pro+, a release build that still
+says 2.6.0, build 19), with texts from a played sender: a second text over
+the first at once, Close shows the first; a copied one gone when the next
+came; off the screen a notification for each, in the place of the one
+before; **Copy** there, then the older text announced again and open in
+the app.
+
+**Seen on a Mac**, in a throwaway debug copy with the app's own shell and
+controller but not its home: with Finder in front, a second text brought
+the window forward and was on top; with the clock 13 hours on, both texts
+went by themselves.
+
+**Installed on 2026-12-21** on the HONOR, the owner's Mac and the laptop
+as well, for the owner to try. All four still say 2.6.0 (build 19), the
+number of the published version: the release must be higher. There it was
+only seen that the app started and listens. The iPad was not reachable.
+
+**Not seen by anybody:** a text on the installed Mac app, on Windows, the
+iPhone and the iPad; twelve real hours, or a computer that slept through them; the
+moment for which **Close** waits, with a hand (only in tests).
+
+## Scroll bars beside the lists: on the owner's devices (2026-12-22)
+
+`docs/decisions.md`, "A scroll bar stands beside what it scrolls". Seen on
+a Mac in a throwaway window with made-up devices: Home at its usual size.
+The other places were only measured in tests with the Mac's settings.
+**Installed on 2026-12-22**, together with the newest text on top, on the
+Xiaomi, the HONOR, the owner's Mac and the laptop for the owner to try;
+still numbered 2.6.0 (build 19). There it was only seen that each app
+started and listens; the Mac's Home had too few devices to scroll.
+**Not seen by anybody:** Windows, the narrow window, and the bar dragged
+with a mouse.
 
 ## Sharing by link and Recent files: published in 2.6.0 (2026-12-19)
 
@@ -3902,6 +3964,12 @@ window and a real Windows window with the fix.
   still answered after 4 seconds and was frozen after 8, and stayed so
   for the 90 seconds watched. Whether the owner had turned the phone's
   "App launch" switch by then is not known; asked.
+  Seen again on 2026-12-22 (MagicOS, Android 17, build of that day): the
+  service in the foreground, the port open, Android's own network policy
+  not blocking the app (`effective=NONE`), the phone answering ping, and
+  yet no connection to the app at all while the screen was off; woken to
+  the lock screen, it answered at once. The same with and without the
+  multicast lock (wireless debugging held one of its own).
 - **The owner's Xiaomi phone is not found while its screen is locked**
   (owner's report, 2026-12-01). Not measured. Either Xiaomi stops the app
   like HONOR does, or it is the missing multicast lock below. The receiver

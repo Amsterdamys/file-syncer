@@ -59,7 +59,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `known_devices.dart` | `KnownDevices`: the devices of the circle that were reached, in memory and written through to the database; it goes on without one. `seenAgo`: how long ago a device was seen, as a kind and a number, with no words. |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
-| `in_app.dart` (`InApp`) | The question about incoming files (`OfferPage`: the sender, the count and the size, every file the sender listed, in a card the rows scroll in, with "and N more" for what it sends without a name, the folder, **Decline** and **Save**; Back and Escape do not answer) and a received text (`ReceivedTextPage`: **Copy** and **Save as file** act through callbacks of the controller and the page stays, with a line that says how it went), shown inside the app as whole pages on every system: the phone, the iPhone and iPad, Windows, and since 2026-12-14 the Mac. |
+| `in_app.dart` (`InApp`) | The question about incoming files (`OfferPage`: the sender, the count and the size, every file the sender listed, in a card the rows scroll in, with "and N more" for what it sends without a name, the folder, **Decline** and **Save**; Back and Escape do not answer) and a received text (`ReceivedTextPage`: **Copy** and **Save as file** act through callbacks of the controller and the page stays, with a line that says how it went; a newer text lies over an older one, and the controller takes a page away through `gone`: `AppController.putAwayOldTexts`), shown inside the app as whole pages on every system: the phone, the iPhone and iPad, Windows, and since 2026-12-14 the Mac. |
 | `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the panels of what runs across the top, then the devices with their ticks and the cards of what can be sent, beside each other from 760 of width). `desk_settings.dart` puts the settings (`SettingsBody`) in the window; over them the bar holds the way back and "Settings" (`DeskBar.title`, `onBack`), on every system. The first start has the same bar on Windows as on a Mac. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's: `PhoneSettings` is the bar with the way back and the settings (`SettingsBody`) under it. |
 | `settings_page.dart` | The settings of every system (`SettingsBody`): the control **Setup · Receiving · App** (`SettingsTab`) and the section it chose. The section is the widget's own state: it stays while a page opened from it is in front, and settings that are opened again start on Setup. **Setup**: this device with **Rename**, the two cards **Add another device** and **Join my devices** with their pictures, **Check connection**, and the row to **Encryption & recovery**. **Receiving**: ask or save, the folder (shown by its parts, `folderWords`; the whole path as a tooltip and for a screen reader), a computer's **After saving**, Android's **Receive when closed**, an iPhone's **Open in Files**; a phone's hint that notifications are off stands at its top. **App**: the language (`showLanguagePage`), a computer's **Start at login** (with a line when the system refused it, `AppController.setStartAtLogin` returning `false`), the version with the check for updates (the version alone where there is no updater: an iPhone, an own build), and on Windows **Quit File Syncer**. |
@@ -514,7 +514,10 @@ What this protects against, and what not, is in `docs/decisions.md` under
   names the chosen devices that did not (`SendView.mayLoseFolders`).
   Version 1 announced `name` and `code` (its tag of the code) and no `v`.
 - The Mac announces through a child process: `dns-sd -R …`. The phone
-  announces through the `bonsoir` package. Both browse through `bonsoir`; a Windows computer
+  announces through the `bonsoir` package, whose Android part is our own
+  copy (`app/third_party/bonsoir_android`, `dependency_overrides` in
+  `app/pubspec.yaml`): announcing holds no Wi-Fi multicast lock
+  (`app/third_party/README.md`). Both browse through `bonsoir`; a Windows computer
   announces through it and does not browse at all: it only asks
   (`Search.onSystem`, since 2026-12-18).
 - From an announcement, `foundFrom` drops this device itself, devices with
@@ -641,13 +644,14 @@ What this protects against, and what not, is in `docs/decisions.md` under
   address, so it has to be the one the device has now.
 - The list of devices is what the last search found, nothing more: a
   device's name, type, folders flag and whether it is there change on
-  the screen only with a search. So while the app is on the screen it
-  searches again every 60 seconds, without showing "Searching"
+  the screen only with a search. So while a phone's app is on the
+  screen it searches again every 60 seconds, without showing "Searching"
   (`SendController.onScreen` and `searchEvery`; told from the lifecycle
-  by `HomeScreen` and by `OnFront` around the window, `onScreenIn` in
-  `widgets.dart`: `resumed` and `inactive` are on the screen, `hidden`
-  and `paused` are not). Not while a send is under way or waits, and
-  not before the device has its key.
+  by `HomeScreen`, `onScreenIn` in `widgets.dart`: `resumed` and
+  `inactive` are on the screen, `hidden` and `paused` are not). Not
+  while a send is under way or waits, and not before the device has its
+  key. A computer's window does not repeat: it searches when it comes
+  to the front (`OnFront`) and on **Search again** (since 2026-12-22).
 - **Between two searches a device can be taken out of the found**
   (`SendController._unreachable`; the decision is in
   `docs/decisions.md`, "A device that cannot be reached is shown

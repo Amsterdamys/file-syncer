@@ -66,6 +66,8 @@ reaches strangers with the next release: `docs/releasing.md`.
   files there and the page in `app/assets/link/`; **Recent files** is the
   `recent_*` files, with `view_page.dart` (one file in full size) and
   `system_pictures.dart` (the small pictures the system makes).
+  `app/third_party/` holds our own copies of other people's packages,
+  each with what was changed and why (`app/third_party/README.md`).
 - `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
   the app on that system), `allow_mac.sh` (lets macOS open a downloaded
   app: takes its quarantine mark away; `make allow` from the
@@ -119,8 +121,8 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-19: protocol 207 tests, receiver 330,
-app 4675. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-22: protocol 207 tests, receiver 330,
+app 4702. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

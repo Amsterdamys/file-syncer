@@ -6804,6 +6804,53 @@ void main() {
       expect(app.deviceOrder, order);
     });
 
+    test('when Home opens the ticked devices stand first, offline ones '
+        'too, each part in its order; a tick or untick after that moves '
+        'nobody', () async {
+      onWifi = six();
+      final send = await withKey();
+      const was = ['dsk6', 'pad2', 'mac1', 'stu3', 'tab4', 'win5'];
+      expect(ids(send), was);
+      await send.toggle('win5');
+      await send.toggle('tab4');
+      // Ticking moves nobody.
+      expect(ids(send), was);
+      onWifi = six().where((d) => d.peer.id != 'win5').toList();
+      await send.search();
+      var told = 0;
+      send.addListener(() => told++);
+      send.homeOpened();
+      expect(told, greaterThan(0));
+      expect(ids(send), ['tab4', 'win5', 'dsk6', 'pad2', 'mac1', 'stu3']);
+      expect(send.recipients[1].online, isFalse);
+      await send.toggle('mac1');
+      await send.toggle('tab4');
+      expect(ids(send), ['tab4', 'win5', 'dsk6', 'pad2', 'mac1', 'stu3']);
+      send.homeOpened();
+      expect(ids(send), ['mac1', 'win5', 'dsk6', 'pad2', 'stu3', 'tab4']);
+      // Nothing of it is saved.
+      expect(app.deviceOrder, isNull);
+    });
+
+    test('in the user\'s own order too, the ticked stand first when Home '
+        'opens; a move is saved as the list was seen, and the moved device '
+        'stays where it was put', () async {
+      onWifi = six();
+      final send = await withKey();
+      expect(send.swapDevices('dsk6', 'win5'), isTrue);
+      expect(ids(send), ['win5', 'pad2', 'mac1', 'stu3', 'tab4', 'dsk6']);
+      await send.toggle('stu3');
+      send.homeOpened();
+      expect(ids(send), ['stu3', 'win5', 'pad2', 'mac1', 'tab4', 'dsk6']);
+      expect(send.swapDevices('stu3', 'dsk6'), isTrue);
+      const seen = ['dsk6', 'win5', 'pad2', 'mac1', 'tab4', 'stu3'];
+      expect(ids(send), seen);
+      expect(app.deviceOrder, seen);
+      // Until Home opens again.
+      send.homeOpened();
+      expect(ids(send), ['stu3', 'dsk6', 'win5', 'pad2', 'mac1', 'tab4']);
+    });
+
     test('two devices of one name are told apart by their ids', () async {
       onWifi = [
         device('aaaa1111', 'Pixel 8'),

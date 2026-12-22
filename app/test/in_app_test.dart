@@ -85,6 +85,7 @@ void main() {
     Strings s, {
     String from = 'iPad',
     String text = 'Meet at the lake at 10.',
+    Future<void>? gone,
   }) => inApp.showText(
     from: from,
     text: text,
@@ -97,6 +98,7 @@ void main() {
       saves++;
       return saveGives;
     },
+    gone: gone ?? Completer<void>().future,
   );
 
   for (final phone in [true, false]) {
@@ -601,6 +603,60 @@ void main() {
     inApp.answer(true);
     await tester.pumpAndSettle();
     expect(await second, isTrue);
+  });
+
+  testWidgets('a newer text lies over an older one; its Close does not act '
+      'at once, for a tap that was meant for the older one, and then shows '
+      'the older one', (tester) async {
+    await pump(tester);
+    final first = showText(en, text: 'one');
+    await tester.pumpAndSettle();
+    final second = showText(en, text: 'two');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('two'), findsOneWidget);
+    await tester.tap(find.text('Close').last);
+    await tester.pump();
+    expect(find.text('two'), findsOneWidget);
+    await tester.pump(kPopupSettle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await second;
+    expect(find.text('two'), findsNothing);
+    expect(find.text('one'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await first;
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('a text that is taken away goes from under a newer one, and '
+      'from the top', (tester) async {
+    await pump(tester);
+    final (one, two) = (Completer<void>(), Completer<void>());
+    final first = showText(en, text: 'one', gone: one.future);
+    await tester.pumpAndSettle();
+    final second = showText(en, text: 'two', gone: two.future);
+    await tester.pumpAndSettle();
+    one.complete();
+    await tester.pumpAndSettle();
+    await first;
+    expect(find.text('two'), findsOneWidget);
+    expect(find.text('one', skipOffstage: false), findsNothing);
+    two.complete();
+    await tester.pumpAndSettle();
+    await second;
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('a text that was taken away before its page could open does '
+      'not stay', (tester) async {
+    await pump(tester);
+    final shown = showText(en, gone: Future.value());
+    await tester.pumpAndSettle();
+    await shown;
+    expect(find.text('home'), findsOneWidget);
   });
 
   testWidgets('a question that comes while a text is open lies over it, '

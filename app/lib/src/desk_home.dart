@@ -357,6 +357,9 @@ class _DeskHomeState extends State<DeskHome> {
           final zone = _zone;
           // Says when the devices take more room, or less.
           final listBox = SizeChangedLayoutNotifier(child: list);
+          // The devices' scroll bar has its own room, outside the column
+          // of the tiles.
+          const lane = RecipientList.lane;
           final side = wide ? (broad ? 42.0 : 34.0) : 22.0;
           final Widget page;
           if (!wide) {
@@ -365,7 +368,10 @@ class _DeskHomeState extends State<DeskHome> {
             final before = <Widget>[
               if (panelCount > 0 || strip) ...[
                 const SizedBox(height: 6),
-                panels,
+                Padding(
+                  padding: const EdgeInsets.only(right: lane),
+                  child: panels,
+                ),
               ],
               SizedBox(height: panelCount > 0 ? 8 : 12),
             ];
@@ -378,6 +384,7 @@ class _DeskHomeState extends State<DeskHome> {
                 listBox,
                 Padding(
                   padding: EdgeInsets.only(
+                    right: lane,
                     top: panelCount > 0 ? 7 : 19,
                     bottom: panelCount > 0 ? 8 : 12,
                   ),
@@ -407,8 +414,8 @@ class _DeskHomeState extends State<DeskHome> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SizedBox(width: left, child: listBox),
-                          SizedBox(width: gap),
+                          SizedBox(width: left + lane, child: listBox),
+                          SizedBox(width: gap - lane),
                           Expanded(child: actions),
                         ],
                       ),
@@ -438,7 +445,11 @@ class _DeskHomeState extends State<DeskHome> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: _widest),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: side),
+                    // In the narrow window the lane is in the margin.
+                    padding: EdgeInsets.only(
+                      left: side,
+                      right: wide ? side : side - lane,
+                    ),
                     child: page,
                   ),
                 ),

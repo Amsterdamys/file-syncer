@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'design.dart';
 import 'l10n.dart';
+import 'own_bar.dart';
 import 'popups.dart';
 import 'sheets.dart';
 import 'shell.dart';
@@ -76,10 +77,9 @@ class InApp {
   /// Completes the [ask] of the question that is open now with its answer.
   Completer<bool>? _answered;
 
-  /// The route of the received text that is open now, if any, and what
-  /// copies it.
-  Route<void>? _text;
-  Future<bool> Function()? _copy;
+  /// The received texts that are open now, the newest, which lies over
+  /// the others, last.
+  final _texts = <_OpenText>[];
 
   /// Whether the app has anything to show a box on yet.
   bool get ready => navigator.currentState != null;
@@ -160,16 +160,23 @@ class InApp {
   /// that stays until it is closed; completes then. Copy and Save as file
   /// there call [copy] (whether it went) and [save] (the name of the file
   /// it wrote, `null` when it could not), and the page says how it went.
+  ///
+  /// A text that is open already stays, under the new one: closing the
+  /// new one shows it again. When [gone] completes, the page goes from
+  /// wherever it lies.
   Future<void> showText({
     required String from,
     required String text,
     required Strings s,
     required Future<bool> Function() copy,
     required Future<String?> Function() save,
+    required Future<void> gone,
   }) async {
     final state = navigator.currentState;
     if (state == null) return;
-    final route = pageRoute<void>(
+    final open = _OpenText(copy);
+    final over = _texts.isNotEmpty;
+    final route = open.route = pageRoute<void>(
       state.context,
       builder: (context) => ReceivedTextPage(
         from: from,
@@ -177,36 +184,38 @@ class InApp {
         s: s,
         copy: copy,
         save: save,
-        onClose: () => _closeText(),
+        over: over,
+        onClose: () => _closeText(open),
       ),
     );
-    _text = route;
-    _copy = copy;
+    _texts.add(open);
+    unawaited(gone.then((_) => _closeText(open)));
     await state.push(route);
-    if (identical(_text, route)) {
-      _text = null;
-      _copy = null;
-    }
+    _texts.remove(open);
   }
 
-  void _closeText() {
-    final route = _text;
-    if (route == null || !route.isActive) return;
-    _text = null;
-    _copy = null;
-    navigator.currentState?.removeRoute(route);
+  void _closeText(_OpenText open) {
+    if (!_texts.remove(open) || !open.route.isActive) return;
+    navigator.currentState?.removeRoute(open.route);
   }
 
-  /// Copies the open text and closes its page, wherever it lies among the
-  /// pages, as Copy of its notification does while the app is not on the
-  /// screen; nothing when none is open. When the copy fails the page
-  /// stays, for another try.
+  /// Copies the newest open text and closes its page, wherever it lies
+  /// among the pages, as Copy of its notification does while the app is
+  /// not on the screen; nothing when none is open. When the copy fails
+  /// the page stays, for another try.
   Future<void> copyAndClose() async {
-    final copy = _copy;
-    final route = _text;
-    if (copy == null || route == null || !route.isActive) return;
-    if (await copy() && identical(_text, route)) _closeText();
+    final open = _texts.lastOrNull;
+    if (open == null || !open.route.isActive) return;
+    if (await open.copy()) _closeText(open);
   }
+}
+
+/// A received text that is open: its page, and what copies it.
+class _OpenText {
+  _OpenText(this.copy);
+
+  final Future<bool> Function() copy;
+  late final Route<void> route;
 }
 
 /// The question about incoming files, as a whole page: who sends, how
@@ -381,7 +390,10 @@ class OfferPage extends StatelessWidget {
 ///
 /// Copy and Save act only when pressed, and the page stays: a line under
 /// them says "Copied" or "Saved as NAME", or what went wrong, and the
-/// text is still there for another try. Close, Back and Escape leave.
+/// text is still there for another try. Close, Back and Escape leave;
+/// on a page that came [over] another text only after a moment
+/// ([Steady]): the press may have been meant for that one, and a closed
+/// text is lost.
 class ReceivedTextPage extends StatefulWidget {
   const ReceivedTextPage({
     super.key,
@@ -390,6 +402,7 @@ class ReceivedTextPage extends StatefulWidget {
     required this.s,
     required this.copy,
     required this.save,
+    this.over = false,
     required this.onClose,
   });
 
@@ -403,6 +416,9 @@ class ReceivedTextPage extends StatefulWidget {
   /// Writes the text into the receiving folder; the file's name, `null`
   /// when it could not be written.
   final Future<String?> Function() save;
+
+  /// It came while another text was open.
+  final bool over;
   final VoidCallback onClose;
 
   @override
@@ -455,7 +471,13 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Steady(
+    mark: widget.text,
+    builder: (context, late) =>
+        _page(context, widget.over ? late(widget.onClose) : widget.onClose),
+  );
+
+  Widget _page(BuildContext context, VoidCallback close) {
     final s = widget.s;
     final p = Palette.of(context);
     final media = MediaQuery.of(context);
@@ -468,12 +490,12 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) widget.onClose();
+        if (!didPop) close();
       },
       child: TidePage(
         title: s.receivedTextTitle,
-        onBack: widget.onClose,
-        onEscape: widget.onClose,
+        onBack: close,
+        onEscape: close,
         body: [
           Envelope(label: s.fromHeading, names: [widget.from], text: true),
           Container(
@@ -481,8 +503,9 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
             constraints: BoxConstraints(maxHeight: most.toDouble()),
             clipBehavior: Clip.antiAlias,
             decoration: Tide.card(p),
-            child: Scrollbar(
-              child: SingleChildScrollView(
+            child: OwnBar(
+              builder: (context, scroll) => SingleChildScrollView(
+                controller: scroll,
                 primary: false,
                 padding: const EdgeInsets.all(18),
                 child: SizedBox(
@@ -519,9 +542,7 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
           ),
           StatusNote(_note, bad: _bad),
         ],
-        actions: [
-          TideAction(label: s.close, primary: true, onPressed: widget.onClose),
-        ],
+        actions: [TideAction(label: s.close, primary: true, onPressed: close)],
       ),
     );
   }

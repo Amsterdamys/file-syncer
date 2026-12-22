@@ -308,6 +308,7 @@ class WindowShell implements Shell {
     required Strings s,
     required Future<bool> Function() copy,
     required Future<String?> Function() save,
+    required Future<void> gone,
   }) async {
     await _window.show();
     return _inApp.showText(
@@ -316,6 +317,7 @@ class WindowShell implements Shell {
       s: s,
       copy: copy,
       save: save,
+      gone: gone,
     );
   }
 

@@ -291,12 +291,15 @@ abstract class Shell {
   /// then. Copy calls [copy] (whether the text is on the clipboard now)
   /// and Save as file [save] (the name of the file that was written,
   /// `null` when it could not be); the page stays and says how it went.
+  /// A text that comes while another one is open is shown over it, at
+  /// once. When [gone] completes, the text goes as if it had been closed.
   Future<void> showText({
     required String from,
     required String text,
     required Strings s,
     required Future<bool> Function() copy,
     required Future<String?> Function() save,
+    required Future<void> gone,
   });
 
   /// Puts [text] on the clipboard.
@@ -589,6 +592,7 @@ class ChannelShell implements Shell {
     required Strings s,
     required Future<bool> Function() copy,
     required Future<String?> Function() save,
+    required Future<void> gone,
   }) async {
     if (!_inApp.ready) return;
     await _showWindow();
@@ -598,6 +602,7 @@ class ChannelShell implements Shell {
       s: s,
       copy: copy,
       save: save,
+      gone: gone,
     );
   }
 

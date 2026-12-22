@@ -1,7 +1,7 @@
 name: screensync
 description: "File Syncer: sends files between your devices."
 publish_to: 'none'
-version: 2.6.0+19
+version: 2.7.0+20
 
 environment:
   sdk: ^3.13.5
@@ -29,6 +29,12 @@ dependencies:
   sqlite3: ^2.9.0
   sqlite3_flutter_libs: ^0.5.40
   ffi: ^2.2.0
+
+# Our own copy of bonsoir's Android part: announcing holds no Wi-Fi
+# multicast lock (third_party/README.md).
+dependency_overrides:
+  bonsoir_android:
+    path: third_party/bonsoir_android
 
 dev_dependencies:
   flutter_test:

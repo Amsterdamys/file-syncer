@@ -15,6 +15,7 @@ import 'device_art.dart';
 import 'fit_column.dart';
 import 'known_devices.dart';
 import 'l10n.dart';
+import 'own_bar.dart';
 import 'prefs_parts.dart';
 import 'send_controller.dart';
 import 'sheets.dart';
@@ -435,6 +436,16 @@ double _tileNeed(
 /// that has the keyboard with its neighbour. A line under the grid says
 /// what is going on, offers **Undo** after a move, and says when the
 /// order could not be saved. The ticks are never touched by any of it.
+/// The words of a device's name that must not be cut in two: those that
+/// are not codes. A code has a digit, a hyphen, a line, a dot or a slash
+/// in it, or more than 12 letters ("DESKTOP-4F2K9QZ", "5G").
+String nameWords(String name) => name
+    .split(RegExp(r'\s+'))
+    .where(
+      (word) => word.length <= 12 && !word.contains(RegExp(r'[0-9_./\\-]')),
+    )
+    .join(' ');
+
 class RecipientList extends StatefulWidget {
   const RecipientList({
     super.key,
@@ -458,6 +469,12 @@ class RecipientList extends StatefulWidget {
   /// The room the grid keeps above and below its tiles inside what
   /// scrolls, for what a tile draws around itself.
   static const double gridPad = 3;
+
+  /// The room at the end of the list, on a computer, that belongs to the
+  /// grid's scroll bar alone. It is there whether the grid scrolls or not,
+  /// so that nothing moves when a device comes. Who places the list gives
+  /// it this much more width.
+  static const double lane = kBarLane;
 
   /// How long a finger rests on a tile before the tile lifts. A finger
   /// that moves before that scrolls.
@@ -591,6 +608,21 @@ class _RecipientListState extends State<RecipientList>
     send.addListener(_sendChanged);
     HardwareKeyboard.instance.addHandler(_key);
     WidgetsBinding.instance.addObserver(this);
+    // Home has opened: the ticked devices stand first. The list is
+    // built after this anyway, so nobody else need be told.
+    send.homeOpened(quiet: true);
+  }
+
+  /// Whether Home's page was the one on top when last looked.
+  bool? _onTop;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A page over Home has closed: Home has opened again.
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    if (onTop && _onTop == false) send.homeOpened(quiet: true);
+    _onTop = onTop;
   }
 
   @override
@@ -1171,7 +1203,10 @@ class _RecipientListState extends State<RecipientList>
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: send,
     builder: (context, _) => LayoutBuilder(
-      builder: (context, box) => _section(context, box.maxWidth),
+      builder: (context, box) => _section(
+        context,
+        box.maxWidth - (widget.desktop ? RecipientList.lane : 0),
+      ),
     ),
   );
 
@@ -1341,35 +1376,46 @@ class _RecipientListState extends State<RecipientList>
           : (twoColumns ? _columnGap : (panels > 1 ? 10 : 14)),
     );
 
+    // Everything but the grid ends where its tiles do, beside the lane.
+    Widget beside(Widget child) => desktop
+        ? Padding(
+            padding: const EdgeInsets.only(right: RecipientList.lane),
+            child: child,
+          )
+        : child;
+
     if (n == 0) {
       // Nothing in it gives way: where it has no room, Home's page is
       // higher by what it is short.
       return FitColumn(
         children: [
-          header,
+          beside(header),
           headerGap,
           // While the first search runs, nothing is known yet: the card
           // would say what may not be so.
-          if (!send.searching) _empty(context, p),
+          if (!send.searching) beside(_empty(context, p)),
           const SizedBox(height: 4),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 14,
-            children: [
-              find,
-              if (send.connection != null && !send.searching)
-                HomeLink(
-                  key: const ValueKey('check-connection'),
-                  label: s.checkConnection,
-                  color: p.muted,
-                  hover: p.accent,
-                  fontSize: 13.5,
-                  weight: FontWeight.w500,
-                  compact: compact,
-                  onPressed: () => ConnectionPage.open(context, send.app, send),
-                ),
-            ],
+          beside(
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 14,
+              children: [
+                find,
+                if (send.connection != null && !send.searching)
+                  HomeLink(
+                    key: const ValueKey('check-connection'),
+                    label: s.checkConnection,
+                    color: p.muted,
+                    hover: p.accent,
+                    fontSize: 13.5,
+                    weight: FontWeight.w500,
+                    compact: compact,
+                    onPressed: () =>
+                        ConnectionPage.open(context, send.app, send),
+                  ),
+              ],
+            ),
           ),
         ],
       );
@@ -1393,7 +1439,10 @@ class _RecipientListState extends State<RecipientList>
     final broad = desktop && window >= kDeskBroad;
     final gap = desktop ? (broad ? 14.0 : (compact ? 8.0 : 11.0)) : 9.0;
     // As many to a row as the design has, fewer where a word of a tile
-    // would be cut in two at this text size.
+    // would be cut in two at this text size. Below three, the codes in a
+    // device's name have no say ([nameWords]): a name can be one long
+    // code ("DESKTOP-…"), and one such name would else put every device
+    // in a row of its own. A code that has no room is cut.
     var cols = math.min(n, desktop ? 2 : 3);
     double tileWidth(int cols) =>
         ((width - (cols - 1) * gap) / cols).floorToDouble();
@@ -1401,11 +1450,14 @@ class _RecipientListState extends State<RecipientList>
       final room = style.room(tileWidth(cols));
       for (final tile in words) {
         for (final (text, textStyle) in tile.texts(style)) {
+          final name = identical(text, tile.name);
+          final words = name && cols <= 2 ? nameWords(text) : text;
+          if (words.isEmpty) continue;
           final extra =
               desktop && identical(text, tile.presence) && !tile.outdated
               ? style.dot + TileStyle.dotGap
               : 0.0;
-          if (!wordsFit(context, text, textStyle, room - extra)) return false;
+          if (!wordsFit(context, words, textStyle, room - extra)) return false;
         }
       }
       return true;
@@ -1549,7 +1601,11 @@ class _RecipientListState extends State<RecipientList>
         final scroller = SingleChildScrollView(
           controller: _scroll,
           physics: RowSnapPhysics(cell + gap),
-          padding: const EdgeInsets.symmetric(vertical: pad),
+          padding: EdgeInsets.only(
+            top: pad,
+            bottom: pad,
+            right: desktop ? RecipientList.lane : 0,
+          ),
           child: tiles,
         );
         return Semantics(
@@ -1560,7 +1616,7 @@ class _RecipientListState extends State<RecipientList>
             // No higher than its place, when even one row has no room.
             height: math.min(viewport(shown), box.maxHeight),
             child: desktop
-                ? Scrollbar(controller: _scroll, child: scroller)
+                ? OwnBar(controller: _scroll, builder: (_, _) => scroller)
                 : Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -1659,40 +1715,44 @@ class _RecipientListState extends State<RecipientList>
       flex: 2,
       minFlex: viewport(1),
       children: [
-        header,
+        beside(header),
         headerGap,
         grid,
         SizedBox(height: compact || panels > 0 ? 3 : 6),
-        ConstrainedBox(
-          constraints: BoxConstraints(minHeight: compact ? 32 : 40),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            children: [
-              ?range,
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Semantics(liveRegion: true, child: totals),
-              ),
-              find,
-            ],
+        beside(
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: compact ? 32 : 40),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                ?range,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Semantics(liveRegion: true, child: totals),
+                ),
+                find,
+              ],
+            ),
           ),
         ),
         if (waits)
-          Padding(
-            padding: const EdgeInsets.only(top: 1, left: 2, right: 2),
-            child: Text(
-              s.waitsForSelected,
-              key: const ValueKey('wait-note'),
-              style: TextStyle(
-                fontSize: compact && panels > 0 ? 12 : 13,
-                height: 1.35,
-                color: p.warning,
+          beside(
+            Padding(
+              padding: const EdgeInsets.only(top: 1, left: 2, right: 2),
+              child: Text(
+                s.waitsForSelected,
+                key: const ValueKey('wait-note'),
+                style: TextStyle(
+                  fontSize: compact && panels > 0 ? 12 : 13,
+                  height: 1.35,
+                  color: p.warning,
+                ),
               ),
             ),
           ),
-        ?orderLine,
+        if (orderLine != null) beside(orderLine),
       ],
     );
   }

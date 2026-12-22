@@ -6,6 +6,7 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'design.dart';
 import 'l10n.dart';
+import 'own_bar.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
@@ -166,27 +167,30 @@ class _ComposePageState extends State<ComposePage> {
             child: Semantics(
               container: true,
               label: s.message,
-              child: TextField(
-                controller: _text,
-                focusNode: _focus,
-                autofocus: true,
-                expands: true,
-                minLines: null,
-                maxLines: null,
-                textAlignVertical: TextAlignVertical.top,
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                cursorColor: p.textInk,
-                onChanged: (_) => setState(() => _note = null),
-                style: TextStyle(fontSize: 17, height: 1.5, color: p.ink),
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  hintText: s.textPlaceholder,
-                  hintStyle: TextStyle(color: p.muted),
-                  contentPadding: const EdgeInsets.fromLTRB(17, 15, 17, 6),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
+              child: OwnBar(
+                builder: (context, scroll) => TextField(
+                  controller: _text,
+                  scrollController: scroll,
+                  focusNode: _focus,
+                  autofocus: true,
+                  expands: true,
+                  minLines: null,
+                  maxLines: null,
+                  textAlignVertical: TextAlignVertical.top,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.sentences,
+                  cursorColor: p.textInk,
+                  onChanged: (_) => setState(() => _note = null),
+                  style: TextStyle(fontSize: 17, height: 1.5, color: p.ink),
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    hintText: s.textPlaceholder,
+                    hintStyle: TextStyle(color: p.muted),
+                    contentPadding: const EdgeInsets.fromLTRB(17, 15, 17, 6),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
                 ),
               ),
             ),

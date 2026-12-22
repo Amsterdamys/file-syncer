@@ -81,7 +81,8 @@ this page disagree, this page is newer.
 - **Owner's rule: a received text is shown, not saved and not copied.** A
   window offers Copy, Save as file and Close. Built so: a text travels like
   a file but is kept in memory, at most 1 MB, shown one at a time, and never
-  asked about even with "Ask me first" on.
+  asked about even with "Ask me first" on. *("One at a time" is superseded
+  on 2026-12-21: "The newest text is on top, and old ones go".)*
 - **Owner's rule: the Mac window can be resized**, and there is a setting
   for what happens after files are saved: just a notification, or Finder
   opening with the files selected. Builder's call: the notification is
@@ -2771,7 +2772,9 @@ The second step of the design "V03 Soft Colors" (`designs/latest/`).
 - **A tick does not change a tile's height**: the name of a computer's
   tile is measured with the tick's room beside it, ticked or not.
 - **The grid stands on whole rows** (`RowSnapPhysics`). On a computer
-  the system's scroll bar stays; a phone has the design's thin mark.
+  the system's scroll bar stays; a phone has the design's thin mark. *(Since
+  2026-12-21 beside the tiles, not over them: "A scroll bar stands beside
+  what it scrolls".)*
 - **2026-12-15: Setup begins with "Connect your devices".** The owner
   asked for the part that is used most to come first. The order, on
   phone and computer alike: **Connect your devices** (the two cards
@@ -2984,7 +2987,8 @@ device that came or went.
   (`SendController.onScreen`, `searchEvery`), told by the phone's Home
   and the computer's window from the app's lifecycle: a phone's app
   open; a computer's window shown, also behind another program's. Not
-  while the window is hidden or the phone's app is put away.
+  while the window is hidden or the phone's app is put away. (Since
+  2026-12-22 only on a phone: "Nothing searches in the background".)
 - **Without a word.** Such a search does not show "Searching": an empty
   Home keeps its card. A search the user asks for while one runs is
   shown at once.
@@ -3503,7 +3507,9 @@ waits for their check.**
   not kept apart: an order that is saved for the circle means it was.
 - **Until the first move the list is exactly as before** (online first).
   After it: the saved order, new devices at the end, nobody put first
-  for being online or ticked.
+  for being online or ticked. (Since 2026-12-22 the ticked ones stand
+  first when Home opens: "Two devices to a row, and the ticked ones
+  first".)
 - **Nothing travels over the Wi-Fi.** `protocol/` and `receiver/` are
   untouched, and every device has its own order.
 - **A move never touches the ticks**, the devices a draft or a send was
@@ -4429,3 +4435,143 @@ in 3 of 9 checks, the version with this change in 10 of 10.
   and finds it anyway.
 - **Sending is as it was:** three seconds for the connecting and the
   handshake together.
+
+## The newest text is on top, and old ones go (2026-12-21)
+
+The owner sent a text to the Mac and no window came. They opened the app
+by hand, saw yesterday's text, copied it by mistake, and found the new one
+only after closing it. "If some text is coming, even if you did not hide
+previous ones, we need to show the latest, the freshest ones first … but
+preferably just hide expired."
+
+- **What the Mac's log says of it:** the older text was two hours old,
+  not a day; it had brought the window forward, the new one had not. So a
+  time limit alone would not have helped: the order is the repair.
+- **The cause:** texts were shown one at a time, the oldest first, and
+  each waited until the one before was closed. What brings the window
+  forward, or announces a text on Android, is part of showing it: a text
+  that waited did neither. One forgotten page held up all that came after.
+- **Owner's rule: a new text is shown at once, over any that is open.**
+  The window comes forward, or the notification is given, for each. This
+  replaces "shown one at a time".
+- **Owner's rule: an old text goes by itself, after twelve hours**
+  (`kTextStays`; proposed by the builder, "12 hours is okay"). Nothing else keeps a text (Activity says
+  only that one came), so the time has to outlast a night. The price: a
+  text that nobody saw for twelve hours is lost, though its sender was
+  told that it arrived.
+- **Builder's call: a text that was copied or saved goes when a newer one
+  comes.** It is somewhere else already. One that nobody touched waits
+  under the new one, and Close shows it.
+- **Looked over every minute while a text is open**, when one comes, and
+  when the app comes back to the screen; not by one timer for twelve
+  hours, because timers stand still while a computer sleeps.
+- **Close on a text that came over another acts after a moment** (0.6
+  seconds, as on the question about files): the press may have been meant
+  for the older one, and a closed text is lost.
+- **On Android there is one notification, for the newest text**, because
+  its **Copy** copies the text on top. When that one was dealt with from
+  the notification, the older one that still waits is announced again.
+
+## A scroll bar stands beside what it scrolls (2026-12-21)
+
+The owner, with a picture of the bar over the device tiles on the Mac:
+"When there is a scroll, it overlaps with the items. Scrolls should be
+separate."
+
+- **Owner's rule: a bar has a place of its own** (`kBarLane`, 12, in
+  `own_bar.dart`: Flutter's bar on a computer is 8 wide, 2 from the edge).
+  So for the devices on Home, the device tiles and the left column of a
+  transfer's page, its list of files, the box a text is written in, and
+  the boxes in the middle of the window. The other lists already kept
+  that much free.
+- **Builder's call: on Home the bar is in the gap beside the tiles**, and
+  its room is there whether they scroll or not. So the tiles still end
+  where **Select all** and **Search again** do, and nothing moves when
+  one more device comes.
+- **There were two bars over each other** on the devices and in a
+  received text: Flutter gives everything that scrolls on a computer a bar
+  by itself, beside the app's own. `OwnBar` leaves one.
+
+## Two devices to a row, and the ticked ones first (2026-12-22)
+
+The owner, from the HONOR, with a screenshot of one device taking the
+whole row and "1–1 of 5": "One device takes so much space here … 2 at
+least could fit here, maybe even 3", and "I just don't want the
+situation when we don't see the devices where we sent."
+
+- **The cause was a name, not the screen.** Tiles get fewer to a row
+  where a word of a tile would be cut in two. One device of the circle
+  was named like a Windows computer is by itself, one long word with
+  hyphens and letters and digits; Flutter cuts no such word, so the whole
+  grid went down to one to a row, on the phones and on the computers.
+- **Builder's call: below three to a row, the codes in a name have no
+  say** (`nameWords` in `recipients.dart`): a piece with a digit, a
+  hyphen, an underscore, a dot or a slash in it, or of more than 12
+  letters. Such a piece is cut where it has no room, on the name's two
+  lines. The real words of a name, the app's own words and large text
+  still make the tiles fewer, as before (with text twice as large
+  "MacBook" still is not cut).
+- **Owner's choice, of three offered: the ticked devices stand first
+  each time Home opens** (`SendController.homeOpened`), offline ones too,
+  then the others in the order they had (online first, or the user's
+  own). A tick or untick after that moves nobody, so no tile jumps from
+  under a finger. This changes "nobody put first for being ticked" of
+  2026-12-15.
+- **Home opens** when the list is first shown, when a page over Home
+  closes, when a phone's app comes back to the screen, and when a
+  computer's window is shown again after it was closed. **Builder's
+  call:** not when a shown window only becomes the active one: the click
+  that makes it so could land on a tile that has just moved.
+- **A move saves the list as it was seen**, ticked ones first, and the
+  moved device then stays where it was put until Home opens again.
+- **Tried and taken back the same day: a phone's grid filling the free
+  room.** The owner asked for it ("we could see more than the first row
+  … maybe the second row wouldn't be visible completely, but at least
+  half"); built so (as many rows as fit, the next one cut at its foot
+  when half of it had room). Seen on the Xiaomi, the owner said: "now I
+  don't like how it looks. A little bit messy. Too much information …
+  let's get it back how it was. So we just see the first row of the
+  devices. With the scroll." So the grid shows whole rows only, as
+  before, and on a phone of the usual size with the line about offline
+  devices and the hint that is one row. The room under it stays empty.
+
+## Nothing searches in the background (2026-12-22)
+
+The owner, with a screenshot of the HONOR's System Manager ("Power-
+intensive app found: File Syncer is draining battery by frequently
+refreshing in the background"): "Why do we scan anything in the
+background? … If you look for new devices, then I think it only makes
+sense when you open the app. Not when it's closed." Answered "yes" to
+both changes below.
+
+- **What the HONOR's battery record showed** (`dumpsys batterystats`,
+  1 h 45 min after the app was started): about 5 s of processor time,
+  a Wi-Fi multicast lock held for 1 h 10 min without a break, and
+  10.8 MB sent in about 10,900 packets with nothing sent by the user.
+  The phone itself did not search: its search every minute runs only
+  while its app is on the screen.
+- **The lock was the announcing library's**: `bonsoir`'s Android part
+  takes a multicast lock when announcing starts and gives it back when
+  it stops, so for as long as the phone is ready to receive (Android's
+  own discovery service then held one as well). **Changed: announcing
+  takes no lock**, in our own copy of that part
+  (`app/third_party/README.md`). Android answers for an announced
+  service by itself, and the computers also ask every address directly.
+  Seen on the Xiaomi: neither lock is held any more; dozing with the
+  screen off, it was found by the Mac's `dns-sd` and took a text
+  ("Text from …" came up).
+- **The traffic was the computers'**: a computer's window searched every
+  60 seconds while it was shown, also behind other programs, and each
+  search asks every address of the network and checks each device it
+  finds. The laptop had searched 113 times that day. **Changed: a
+  computer searches when its window comes to the front and on Search
+  again**, not every minute. A device that leaves stays on the list until
+  then; one a send goes to is checked when the send is made, as before.
+- **A phone still searches every minute while its app is open** (on the
+  screen, used): that is "when you open the app".
+- **This returns to the first decision** ("Builder's call: battery
+  first. No permanent wake lock and no multicast lock"): the lock had
+  come back with the announcing library. A HONOR with its screen off
+  still takes no connection at all, with or without it
+  (`docs/open-items.md`, "The phone in the background").
+

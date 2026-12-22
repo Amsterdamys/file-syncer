@@ -106,6 +106,11 @@ class Arrival {
 /// it by itself.
 const kResultStays = Duration(seconds: 3);
 
+/// How long a received text that nobody copied, saved or closed stays
+/// open. Nothing else keeps it, so it has to outlast a night or a day at
+/// work; after that it only stands before what is new.
+const kTextStays = Duration(hours: 12);
+
 /// What was done with the last text that arrived, for home.
 class TextReceipt {
   const TextReceipt({
@@ -122,6 +127,22 @@ class TextReceipt {
   /// neither: it was only closed.
   final bool copied;
   final String? folder;
+}
+
+/// A received text whose page is open.
+class _OpenText {
+  _OpenText(this.received, this.at);
+
+  final TextReceived received;
+
+  /// When it arrived.
+  final DateTime at;
+
+  /// It was copied or saved: it is somewhere else too.
+  bool acted = false;
+
+  /// Completes when the app takes the page away.
+  final gone = Completer<void>();
 }
 
 /// One file of an arrival, while the arrival is shown.
@@ -319,6 +340,7 @@ class AppController extends ChangeNotifier {
     this.apple,
     this.progressEvery = const Duration(milliseconds: 250),
     this.resultStays = kResultStays,
+    this.textsEvery = const Duration(minutes: 1),
     this.countdownEvery = const Duration(seconds: 1),
     KnownDevices? known,
   }) : _settings = Settings(folder: store.defaultFolder),
@@ -456,6 +478,11 @@ class AppController extends ChangeNotifier {
   /// ([kResultStays]).
   final Duration resultStays;
 
+  /// How often the open texts are looked over for old ones. Often, and
+  /// not once when the oldest is due: a computer's timers stand still
+  /// while it sleeps.
+  final Duration textsEvery;
+
   /// How often **Add another device** counts down, and settles a handshake that
   /// ran out of time.
   final Duration countdownEvery;
@@ -551,9 +578,10 @@ class AppController extends ChangeNotifier {
   Transfer? _arriving;
   Pace _pace = Pace();
 
-  /// Ends when the last text shown to the user was dealt with, so texts are
-  /// shown one at a time.
-  Future<void> _textShown = Future.value();
+  /// The received texts whose pages are open, the newest last, and what
+  /// looks them over for old ones meanwhile.
+  final _texts = <_OpenText>[];
+  Timer? _textsWatch;
 
   /// The request whose pop-up is on screen, if any.
   String? _asking;
@@ -996,12 +1024,22 @@ class AppController extends ChangeNotifier {
     if (changed) _changed();
   }
 
+  /// Closes the received texts that have been open for [kTextStays] or
+  /// longer: who opens the app is not shown yesterday's. Looked at when a
+  /// text comes, when the app comes back to the screen, and every
+  /// [textsEvery] while one is open.
+  void putAwayOldTexts() {
+    final at = now();
+    _takeAway((text) => at.difference(text.at) >= kTextStays);
+  }
+
   /// The app is on the phone's screen again: **Add another device**, if it is
   /// still open, keeps the phone awake again where it was let go. Its time
   /// may have run out meanwhile, while its countdown did not run.
   Future<void> backOnScreen() {
     _onScreen = true;
     events.screen(on: true);
+    putAwayOldTexts();
     _followHost();
     _tellAwake();
     return resume();
@@ -1335,9 +1373,7 @@ class AppController extends ChangeNotifier {
         _arrivals.text(event.from);
         _sentHere(event.from);
         _changed();
-        _textShown = _textShown
-            .then((_) => _showText(event))
-            .catchError((Object e) => log('text: $e'));
+        unawaited(_showText(event));
       case BatchFinished():
         _arrivals.finished(event.id, event.folder, event.names);
         _release(event.id);
@@ -1392,11 +1428,20 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  /// Shows a received text until the user closes it. Copy and Save as
-  /// file act while it is shown, as often as they are pressed, and it
-  /// stays: a Copy or a Save that fails loses nothing.
+  /// Shows a received text, at once and over any that is open, until the
+  /// user closes it. Copy and Save as file act while it is shown, as often
+  /// as they are pressed, and it stays: a Copy or a Save that fails loses
+  /// nothing.
+  ///
+  /// The older texts under it go if they were copied or saved, or are
+  /// old ([putAwayOldTexts]); the others wait there, because nothing else
+  /// keeps them.
   Future<void> _showText(TextReceived received) async {
-    var acted = false;
+    putAwayOldTexts();
+    _takeAway((text) => text.acted);
+    final open = _OpenText(received, now());
+    _texts.add(open);
+    _textsWatch ??= Timer.periodic(textsEvery, (_) => putAwayOldTexts());
     try {
       await shell.showText(
         from: received.from.name,
@@ -1410,24 +1455,48 @@ class AppController extends ChangeNotifier {
             log('copy text: $e');
             return false;
           }
-          acted = true;
+          open.acted = true;
           _receipt(received, copied: true);
           return true;
         },
         save: () async {
           if (_closed) return null;
           final name = await _saveText(received);
-          if (name != null) acted = true;
+          if (name != null) open.acted = true;
           return name;
         },
+        gone: open.gone.future,
       );
     } catch (e) {
       log('show text: $e');
       return;
+    } finally {
+      _texts.remove(open);
+      _watchTexts();
     }
-    if (_closed) return;
+    // One that the app took away says nothing: the user did nothing.
+    if (_closed || open.gone.isCompleted) return;
     // Closed with neither: the last receipt goes.
-    if (!acted) _receipt(received);
+    if (!open.acted) _receipt(received);
+  }
+
+  /// Closes the pages of the open texts that [which] names.
+  void _takeAway(bool Function(_OpenText text) which) {
+    final going = _texts.where(which).toList();
+    if (going.isEmpty) return;
+    for (final text in going) {
+      _texts.remove(text);
+      text.gone.complete();
+    }
+    events.note('Older texts put away: ${going.length}');
+    _watchTexts();
+  }
+
+  /// With no text open there is nothing to look over.
+  void _watchTexts() {
+    if (_texts.isNotEmpty) return;
+    _textsWatch?.cancel();
+    _textsWatch = null;
   }
 
   /// Copy and Save as file leave a receipt; Close (`neither`) takes the
@@ -1872,6 +1941,7 @@ class AppController extends ChangeNotifier {
     _retry?.cancel();
     _arrivalGoing?.cancel();
     _receiptGoing?.cancel();
+    _textsWatch?.cancel();
     _endAdding();
     links?.dispose();
     events.appClosing();
