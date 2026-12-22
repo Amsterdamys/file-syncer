@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -14,6 +15,7 @@ import 'peer_client.dart';
 import 'sync_arrival.dart';
 import 'sync_incoming.dart';
 import 'sync_manager.dart';
+import 'sync_scan.dart';
 
 /// Auto-sync folders of this device: [manager] for the folders it copies
 /// from (`Setup → Auto-sync folders`), [incoming] for the folders it
@@ -46,7 +48,9 @@ class AutoSync {
   /// [manualBusy] says whether something goes to a device by hand;
   /// [lookFor] is a short search for one device. On a device that
   /// cannot be a source (iPhone, iPad) [canSend] is `false`: it only
-  /// receives. [canOpenFolder] is for computers.
+  /// receives. [canOpenFolder] is for computers. On an Android phone the
+  /// app cannot look into a source folder or read its files by itself:
+  /// [scan] and [fileAt] do it there, through the phone's own part.
   factory AutoSync.attach({
     required AppController app,
     required KnownDevices known,
@@ -59,6 +63,8 @@ class AutoSync {
     bool canOpenFolder = true,
     bool windows = false,
     ArrivalWay? arrival,
+    Future<ScanResult> Function(String path, {Set<String> skip})? scan,
+    File Function(String path)? fileAt,
     void Function(String line)? log,
     SyncTimer timer = Timer.new,
   }) {
@@ -89,6 +95,8 @@ class AutoSync {
       canSend: canSend,
       databaseLost: store?.startedAnew ?? false,
       timer: timer,
+      scan: scan,
+      fileAt: fileAt,
       log: log,
     );
     incoming.sources = () => manager.sources;

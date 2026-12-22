@@ -1,111 +1,51 @@
 package dev.screensync.screensync
 
 import android.content.ActivityNotFoundException
-import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.media.MediaScannerConnection
-import android.os.Build
-import android.os.Bundle
+import android.net.Uri
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
-import android.provider.MediaStore
-import android.provider.MediaStore.Files.FileColumns
 import android.webkit.MimeTypeMap
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import kotlin.concurrent.thread
+import java.io.FileInputStream
 
 /**
- * The files of the phone's shared storage: which came or changed last, for
- * the page Recent files; and what a record of Activity does with its file,
- * which is to hand it to the app the phone has for it and to show its
- * folder in the phone's file manager. These two say whether anything was
- * started; neither throws.
+ * What a record of Activity, and a file in a list that was sent, does
+ * with its file: it is handed to the app the phone has for it, and its
+ * folder is shown in the phone's file manager. Both say whether anything
+ * was started; neither throws.
  */
 object Files {
     private const val STORAGE = "com.android.externalstorage.documents"
     private val main = Handler(Looper.getMainLooper())
 
     /**
-     * Answers with the files that came to the phone last and those that
-     * were changed on it last, [most] of each, as the phone's media store
-     * knows them: `path`, `bytes`, and `added` and `modified` in
-     * milliseconds. The app makes one list of them.
+     * Opens the document at [uri], or the file at [path], with the
+     * phone's viewer for it, or with its question which app to use.
+     * Another app cannot read a path, so it is let read one address: the
+     * document's own; for a file the app saved, the one the phone's media
+     * store has for it (it indexes the file if it has not yet); for
+     * somebody else's file, the one it has in the folder the user gave
+     * the app.
      */
-    fun recent(context: Context, most: Int, result: MethodChannel.Result) {
-        val store = context.applicationContext.contentResolver
-        thread(name = "recent files") {
-            try {
-                val found = newest(store, FileColumns.DATE_ADDED, most) +
-                    newest(store, FileColumns.DATE_MODIFIED, most)
-                val rows = found.distinctBy { it["path"] }
-                main.post { result.success(rows) }
-            } catch (e: Exception) {
-                main.post { result.error("recent", e.javaClass.simpleName, null) }
-            }
+    fun open(context: Context, uri: String?, path: String?, result: MethodChannel.Result) {
+        if (uri != null) {
+            result.success(view(context, Uri.parse(uri), null))
+            return
         }
-    }
-
-    private fun newest(store: ContentResolver, date: String, most: Int): List<Map<String, Any>> {
-        val volumes = MediaStore.Files.getContentUri("external")
-        val columns = arrayOf(
-            FileColumns.DATA,
-            FileColumns.SIZE,
-            FileColumns.DATE_ADDED,
-            FileColumns.DATE_MODIFIED,
-        )
-        // A folder has a row too. Since Android 11 it is what has no type;
-        // before, so did many files.
-        val which = "${FileColumns.SIZE} > 0" +
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                " AND ${FileColumns.MIME_TYPE} IS NOT NULL"
-            } else {
-                ""
-            }
-        val order = "$date DESC"
-        val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val query = Bundle().apply {
-                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, which)
-                putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, order)
-                putInt(ContentResolver.QUERY_ARG_LIMIT, most)
-            }
-            store.query(volumes, columns, query, null)
-        } else {
-            store.query(volumes, columns, which, null, order)
-        }
-        val rows = mutableListOf<Map<String, Any>>()
-        cursor?.use {
-            while (rows.size < most && it.moveToNext()) {
-                val path = it.getString(0) ?: continue
-                // The store may not have heard yet that a file is gone.
-                if (!File(path).isFile) continue
-                rows.add(
-                    mapOf(
-                        "path" to path,
-                        "bytes" to it.getLong(1),
-                        "added" to it.getLong(2) * 1000,
-                        "modified" to it.getLong(3) * 1000,
-                    ),
-                )
-            }
-        }
-        return rows
-    }
-
-    /**
-     * Opens the file at [path] with the phone's viewer for it, or with its
-     * question which app to use. Another app cannot read a path: the
-     * phone's media store is asked for the file's own address there (it
-     * indexes the file if it has not yet), and the viewer is let read
-     * that one address.
-     */
-    fun open(context: Context, path: String?, result: MethodChannel.Result) {
         val file = if (path == null) null else File(path)
         if (file == null || !file.isFile) {
             result.success(false)
+            return
+        }
+        if (!own(file)) {
+            val address = Documents.addressOf(context, file.path)
+            result.success(address != null && view(context, address, file))
             return
         }
         var answered = false
@@ -121,27 +61,39 @@ object Files {
                 context.applicationContext,
                 arrayOf(file.path),
                 null,
-            ) { _, uri ->
+            ) { _, found ->
                 main.post {
                     if (answered) return@post
-                    if (uri == null) {
-                        answer(false)
-                        return@post
-                    }
-                    val type = context.contentResolver.getType(uri)
-                        ?: MimeTypeMap.getSingleton()
-                            .getMimeTypeFromExtension(file.extension.lowercase())
-                        ?: "*/*"
-                    val view = Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, type)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    answer(start(context, view))
+                    answer(found != null && view(context, found, file))
                 }
             }
         } catch (e: Exception) {
             answer(false)
         }
+    }
+
+    /** Whether the app can open [file] by its path: one it saved itself. */
+    private fun own(file: File): Boolean = try {
+        FileInputStream(file).close()
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Starts the viewer of what is at [address], and lets it read that. */
+    private fun view(context: Context, address: Uri, file: File?): Boolean {
+        val type = try {
+            context.contentResolver.getType(address)
+        } catch (e: Exception) {
+            null
+        } ?: file?.let {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.extension.lowercase())
+        } ?: "*/*"
+        val view = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(address, type)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return start(context, view)
     }
 
     /**

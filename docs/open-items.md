@@ -1,8 +1,111 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-21. Remove an entry when it is done or checked; add one when you
+2026-12-22. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## No access to all files on Android, no Recent files there: built, a test version on four devices, not published (2026-12-22)
+
+`docs/decisions.md`, "No access to all files on Android, and no Recent
+files there"; `docs/how-it-works.md`, "An Android phone's files". No
+release has it. Test version 2.7.9 (build 20) is on the Xiaomi, the
+HONOR, the Mac and the laptop since 22:38 that day, for the owner to
+try; the iPad has not got it. The next release must be build 21 or
+higher.
+
+**Seen on the emulator** (Android 15, debug builds, the other device
+played on the Mac), with no storage permission:
+
+- Receiving into `Download/File Syncer`, byte for byte: single files, a
+  folder with folders inside, a second file of a name (`Old (2).png`), a
+  name that a file of another app has (`Foreign (2).txt`, the other
+  app's file untouched); no half file left; a received PDF opened in
+  Android's viewer.
+- Sending what was picked with **Files**, **Media** and **Folders**,
+  byte for byte, with nothing copied first: the review with sizes,
+  days, small pictures and folders inside folders, and the check for
+  duplicates ("1 file is already on MacBook Pro").
+- The app swiped out of the recent apps (`am stack remove`) six seconds
+  into a send of 40 MB: the send went on and the film arrived whole.
+  The leave was the app's own (`global=0x1`), and gone after **Done**.
+- Auto-sync: a rule from before said **Folder access lost**; after
+  **Choose folder again** it copied what waited; after the app was
+  stopped and started the leave was still kept, and a new photo was
+  copied by itself within a minute.
+- A shared link from the phone, three picked files (17 MB), fetched
+  with `tool/check_link_page.mjs` through a forwarded port: all three
+  byte for byte, and **Stop sharing** closed the port.
+- Another folder for received files: one in `DCIM` refused with its
+  sheet, one in `Documents` taken and files saved there. With the
+  settings naming a folder in `DCIM`, Home said "Can't save to this
+  folder. Choose another one." at once.
+- Activity: a photo of another app that auto-sync copied has its small
+  picture in the list and its large one on its record, and **View
+  original** opened it in the phone's gallery.
+
+**Seen on the Xiaomi** (MIUI, the release build 2.7.9, a device played
+on the Mac as "Test stand"): the app came up on Home with no page that
+asks for access, no Recent files and no warning, and Android lists no
+all-files access for it. Three files and a second one of a name were
+received byte for byte. Two files of another app picked in Android's
+file chooser and a photo from the photo picker were sent byte for byte
+(30 MB in about 4 seconds).
+
+**Seen on the Xiaomi with the last build** (the same evening, over the
+real Wi-Fi, the "Test stand" played on the Mac):
+
+- A folder with a folder and an empty file inside, picked with
+  **Folders**: sent byte for byte.
+- A file of 300 MB, the app's card swiped out of the recent apps
+  (`input swipe`) about four seconds into the send: it went on and arrived whole
+  (35 seconds in all). The leave was gone after **Done**.
+- A shared link for that folder, the app in the background: all four
+  files byte for byte in Chrome on the Mac, and **Stop sharing** closed
+  the port.
+- Auto-sync: two files that were there, then the same file installed over
+  the app (`adb install -r`), and a new photo copied within seconds of
+  the app being opened again. Its small picture is in Activity.
+- The sheet **This folder can't be used** for `DCIM` as the folder for
+  received files; the folder in force stayed.
+
+**Seen on the other three:** the app starts as 2.7.9 and answers on its
+port (the HONOR only with its screen on, as before). Nothing was sent to
+or from them with this version. After the install neither phone started
+the app by itself: it was opened over `adb`.
+
+**Not seen:**
+
+- **Android 10 and older.** The app asks for the old storage permission
+  there (the entry "Android 7 to 10" below). Neither a phone nor an
+  emulator with such an Android was tried.
+- **The HONOR beyond its start, and any real phone with auto-sync rules
+  from before.** The Xiaomi had none: "Folder access lost" for an old
+  rule was seen only on the emulator.
+- **A memory card** on a real phone.
+- **A picked document that changes while it is sent or shared.** What
+  the phone said of it when it was picked (size, time) is what the app
+  goes by.
+- **A send that failed for a file picked with Files or Folders, sent
+  again from Activity.** The record keeps no path, so it should offer
+  **Choose original again** (read in the code).
+- **A phone that restarts while a picked file waits for its device.**
+  The leave ends with the restart. (What waits is not kept when the app
+  is quit anyway.)
+- **Russian and Serbian** for the one new text (the sheet for a folder
+  that takes nothing): on no screen.
+
+**Known to be imperfect:**
+
+- **The tutorial film still says "Tap Allow file access"** in step 1
+  (about 0:22 to 0:25, in all three languages and in the captions).
+  Android 11 and newer no longer show that page. Flagged in
+  `designs/video/README.md`; the film itself is not changed.
+- **A file picked with Files or Folders has no small picture and no
+  View file in Activity** afterwards, as on an iPhone: no path of it is
+  kept.
+- **The app's own update from GitHub and the missing privacy policy**
+  still stand between the app and Google Play (the owner: "Hold on
+  yet").
 
 ## 2.7.0 published (2026-12-22)
 
@@ -85,7 +188,9 @@ with a mouse.
 
 ## Sharing by link and Recent files: published in 2.6.0 (2026-12-19)
 
-`docs/decisions.md`, "Sharing by link" and "Recent files".
+`docs/decisions.md`, "Sharing by link" and "Recent files". *(Since
+2026-12-22 an Android phone has no Recent files: what this entry says
+of them on a phone is about 2.6.0 and 2.7.0.)*
 
 **Published as 2.6.0 (build 19) on 2026-12-19**, after the owner had the
 test version (2.5.9) on the HONOR, the Mac and the laptop and said to
@@ -219,16 +324,20 @@ start.
   document, Windows only where a program there makes one, and an iPhone or
   iPad (the review, Activity) no picture of a film.
 
-## Android 7 to 10: the app may not get past its first page (noticed 2026-12-19)
+## Android 7 to 10: the old storage permission is asked for; seen on no such Android (noticed 2026-12-19, changed 2026-12-22)
 
-The README says "Android 7 or newer". The first page asks for **Allow
-file access**, which is Android's permission for all files, and that
-exists since Android 11. On older ones the part that asks
-(`permission_handler`) answers "restricted", and Home never comes. Read in
-the code, not seen: the oldest phone the app was tried on has Android 13.
-Either ask for the older permission there (`WRITE_EXTERNAL_STORAGE`, with
-the old way of storage), and try it on an emulator with Android 10, or
-say Android 11 in the README.
+The README says "Android 7 or newer". Up to 2.7.0 the first page asked
+for Android's permission for all files, which exists since Android 11:
+on older ones the part that asks (`permission_handler`) answers
+"restricted", and Home never came (read in the code, not seen). Since
+2026-12-22 the app asks there for the older permission
+(`WRITE_EXTERNAL_STORAGE` up to API 29, with
+`requestLegacyExternalStorage`), and for none on Android 11 and newer.
+**Not seen:** the oldest phone the app was tried on has Android 13. Try
+it on an emulator with Android 10, and on one with Android 7 or 8,
+before saying so to anybody: the first page, receiving, a picked file,
+a picked folder, auto-sync. If it does not hold, say Android 11 in the
+README.
 
 ## The Windows freeze and results that go: seen only in tests (2026-12-18)
 
@@ -3014,6 +3123,9 @@ naming it.
 - A new phone is not asked for a folder at first launch (see
   `docs/decisions.md`); the owner said "on the first time or in the
   settings".
+- Since 2026-12-22 (no access to all files) only a folder the app can
+  save into is taken, which is one inside `Download` or `Documents`:
+  the entry at the top of this page says what was seen of it.
 - The design's pictures of the phone's settings do not show the row.
 
 ## The Windows app: installed on one laptop, used once by the owner

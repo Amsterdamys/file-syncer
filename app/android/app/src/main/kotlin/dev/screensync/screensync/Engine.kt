@@ -74,8 +74,40 @@ object Engine {
             "deviceName" -> result.success(deviceName(app))
             "pickFiles" -> activity?.pickFiles(result) ?: result.success(emptyList<Any>())
             "pickMedia" -> activity?.pickMedia(result) ?: result.success(emptyList<Any>())
-            "pickFolder" -> activity?.pickFolder(call.argument<String>("docId"), result)
-                ?: result.success(null)
+            "pickFolder" -> activity?.pickFolder(
+                call.argument<String>("docId"),
+                call.argument<Boolean>("keep") == true,
+                call.argument<Boolean>("read") != false,
+                result,
+            ) ?: result.success(null)
+            "sdk" -> result.success(Build.VERSION.SDK_INT)
+            "docStat" -> Documents.stat(
+                app,
+                call.argument<String>("uri"),
+                call.argument<String>("path"),
+                result,
+            )
+            "docOpen" -> Documents.open(
+                app,
+                call.argument<String>("uri"),
+                call.argument<String>("path"),
+                (call.argument<Number>("from") ?: 0).toLong(),
+                result,
+            )
+            "docRead" -> Documents.read(
+                call.argument<Int>("id") ?: 0,
+                call.argument<Int>("most") ?: 0,
+                result,
+            )
+            "docClose" -> Documents.close(call.argument<Int>("id") ?: 0, result)
+            "docLetGo" -> Documents.letGo(app, call.argument<String>("uri"), result)
+            "docList" -> Documents.list(app, call.argument<String>("path"), result)
+            "docFolders" -> Documents.folders(
+                app,
+                call.argument<List<String>>("kept") ?: emptyList(),
+                call.argument<List<String>>("gone") ?: emptyList(),
+                result,
+            )
             "copyToCache" -> activity?.copyToCache(
                 call.argument<String>("uri"),
                 call.argument<String>("name"),
@@ -96,13 +128,19 @@ object Engine {
                 activity?.cancelCopy()
                 result.success(null)
             }
-            "recentFiles" -> Files.recent(app, call.argument<Int>("most") ?: 0, result)
             "smallPicture" -> Pictures.make(
+                app,
+                call.argument<String>("uri"),
                 call.argument<String>("path"),
                 call.argument<Int>("side") ?: 0,
                 result,
             )
-            "openFile" -> Files.open(activity ?: app, call.argument<String>("path"), result)
+            "openFile" -> Files.open(
+                activity ?: app,
+                call.argument<String>("uri"),
+                call.argument<String>("path"),
+                result,
+            )
             "revealFile" -> result.success(
                 Files.reveal(activity ?: app, call.argument<String>("path")),
             )

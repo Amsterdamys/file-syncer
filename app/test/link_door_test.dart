@@ -86,6 +86,50 @@ void main() {
     expect('${events.first}', 'LinkOpened(1)');
   });
 
+  test('a file that is read from elsewhere than its path goes out from '
+      'there, in the other isolate too', () async {
+    final real = File('${folder.path}/real.bin')
+      ..writeAsBytesSync([for (var i = 0; i < 70000; i++) (i * 7) & 255]);
+    final stat = real.statSync();
+    final one = setup();
+    final door = await openLinkApart(
+      LinkSetup(
+        files: [
+          LinkFile(
+            path: '/content/1/Photo.jpg',
+            name: 'Photo.jpg',
+            bytes: stat.size,
+            changed: stat.modified,
+            source: real,
+          ),
+        ],
+        secret: one.secret,
+        code: one.code,
+        page: one.page,
+        policy: one.policy,
+        from: one.from,
+        port: 0,
+      ),
+      (_) {},
+    );
+    addTearDown(door.close);
+    final visit = LinkVisit(secret.link);
+    final question = visit.ask(kLinkOpenSegment, {'code': '418 205'});
+    final (_, answer) = await ask(door.port, '/open', question);
+    final words = visit.answer(question, answer)!;
+    final (given, stream) = await ask(
+      door.port,
+      '/file',
+      visit.ask(kLinkFileSegment, {
+        'pass': words['pass'],
+        'file': 0,
+        'piece': 0,
+      }),
+    );
+    expect(given, 200);
+    expect(stream, hasLength(linkStreamLength(70000)));
+  });
+
   test('closes when it is told to, and says nothing after', () async {
     final events = <LinkEvent>[];
     final door = await openLinkApart(setup(), events.add);

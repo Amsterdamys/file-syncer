@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/system_pictures.dart';
 
 import 'activity_samples.dart';
 import 'fakes.dart';
@@ -42,6 +45,7 @@ void main() {
     bool phone = true,
     Brightness brightness = Brightness.light,
     double textScale = 1,
+    SystemPictures? system,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -54,7 +58,9 @@ void main() {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
+            child: system == null
+                ? child!
+                : SystemPicturesScope(pictures: system, child: child!),
           ),
           home: Builder(
             builder: (context) => Scaffold(
@@ -692,6 +698,46 @@ void main() {
       // Both groups are still open.
       expect(find.text('Amalfi coast.jpg'), findsOneWidget);
       expect(find.text('Lake Bled.jpg'), findsOneWidget);
+    });
+
+    testWidgets('a photo the app cannot read itself (on an Android phone, '
+        'one that another app made) shows the picture the system makes of '
+        'it; one it can read it reads itself', (tester) async {
+      seed(history);
+      final asked = <(String, int)>[];
+      // A red picture, four by four: of a file the system makes none of
+      // it is not asked again.
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAEAQMAAACTPww9AAAAIGNIUk0AAHomAACAhAAA'
+        '+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURf8AABniCTcAAAAHdElNRQfq'
+        'DBMRAjD1XBxdAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTEyLTE5VDE3OjAyOjQ4KzAw'
+        'OjAwZk+z1gAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMi0xOVQxNzowMjo0OCswMDow'
+        'MBcSC2oAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTItMTlUMTc6MDI6NDgrMDA6'
+        'MDBAByq1AAAAC0lEQVQI12NggAAAAAgAAS8g3TEAAAAASUVORK5CYII=',
+      );
+      SystemPictures system({required bool only}) => SystemPictures(
+        (path, side) async {
+          asked.add((path, side));
+          return png;
+        },
+        only: (_) => only,
+      );
+      await pump(tester, system: system(only: true));
+      await open(tester, 'Lake Bled.jpg');
+      expect(find.byKey(const ValueKey('activity-preview')), findsOneWidget);
+      // The list under it asks for the small one; the record for one as
+      // large as it shows it, and no larger than the system makes them.
+      final large = asked.where(
+        (one) => one.$1 == '$camera/Lake Bled.jpg' && one.$2 > 200,
+      );
+      expect(large, isNotEmpty);
+      expect(asked.every((one) => one.$2 <= 1024), isTrue);
+      asked.clear();
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, system: system(only: false));
+      await open(tester, 'Lake Bled.jpg');
+      expect(find.byKey(const ValueKey('activity-preview')), findsOneWidget);
+      expect(asked, isEmpty);
     });
 
     testWidgets('View all N files shows the exact transfer, whatever the '

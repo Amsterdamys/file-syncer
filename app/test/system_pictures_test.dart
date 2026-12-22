@@ -84,6 +84,7 @@ void main() {
       Widget child, {
       bool system = true,
       Uint8List? made,
+      bool Function(String path)? only,
     }) async {
       asked = [];
       tester.view.devicePixelRatio = 2;
@@ -99,7 +100,7 @@ void main() {
                     pictures: SystemPictures((path, side) async {
                       asked.add((path, side));
                       return made;
-                    }),
+                    }, only: only),
                     child: page,
                   ),
           ),
@@ -202,6 +203,20 @@ void main() {
       );
       expect(asked, isEmpty);
       expect(find.byKey(const ValueKey('thumb-own')), findsOneWidget);
+    });
+
+    testWidgets('a photo the app cannot read itself (a document of a '
+        'phone) is the system\'s to show', (tester) async {
+      await pump(
+        tester,
+        const FileThumb('IMG_1.jpg', source: '/content/7/IMG_1.jpg'),
+        made: _png,
+        only: (path) => path.startsWith('/content/'),
+      );
+      expect(asked.single.$1, '/content/7/IMG_1.jpg');
+      expect(drawn(), findsOneWidget);
+      // No film: nothing says that it plays.
+      expect(play(), findsNothing);
     });
 
     testWidgets('a square shows it as large as it is', (tester) async {

@@ -35,6 +35,13 @@ they are on the same Wi-Fi and skip to step 4.
 
 ## What the viewer sees
 
+> **Flagged 2026-12-22, not changed in the film:** step 1 shows and says
+> "Tap Allow file access" (about 0:22 to 0:25, all three languages, and
+> the captions). The app no longer asks for file access on Android 11
+> and newer; Android 10 and older still ask. See
+> [the decision](../../docs/decisions.md) "No access to all files on
+> Android, and no Recent files there".
+
 These are illustrations based on the [2.0.0 release](https://github.com/Amsterdamys/file-syncer/tree/v2.0.0), including its [setup flow](https://github.com/Amsterdamys/file-syncer/blob/v2.0.0/app/lib/src/circle_screens.dart) and [localized labels](https://github.com/Amsterdamys/file-syncer/blob/v2.0.0/app/lib/src/l10n.dart).
 The devices use the public sample names and pairing digits. Leave the code open on your first device and use the six digits it displays.
 

@@ -16,6 +16,7 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 
 import 'activity.dart';
 import 'activity_recording.dart';
+import 'content_file.dart';
 import 'controller.dart';
 import 'link_door.dart';
 import 'link_web.dart';
@@ -366,13 +367,17 @@ class LinkShare extends ChangeNotifier {
         continue;
       }
       if (stat.type != FileSystemEntityType.file) continue;
-      final name = fileName(one.file);
+      final file = one.file;
+      final name = fileName(file);
       files.add(
         LinkFile(
-          path: one.file.path,
+          path: file.path,
           name: one.folder == null ? name : '${one.folder}/$name',
           bytes: stat.size,
           changed: stat.modified,
+          // An Android phone reads it for the app: by its path the app
+          // could not, or it has none.
+          source: file is ContentFile ? file : null,
         ),
       );
     }

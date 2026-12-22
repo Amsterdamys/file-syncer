@@ -5,7 +5,9 @@ library;
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'dart:ui' show RootIsolateToken;
 
+import 'package:flutter/services.dart' show BackgroundIsolateBinaryMessenger;
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
@@ -64,7 +66,8 @@ Future<LinkDoor> openLinkApart(
   try {
     await Isolate.spawn(
       _serve,
-      (inbox.sendPort, setup),
+      // With what lets the other isolate talk to the phone's own part.
+      (inbox.sendPort, setup, RootIsolateToken.instance),
       debugName: 'link',
       // One request that fails in a way nobody thought of must not take
       // the others with it.
@@ -102,8 +105,15 @@ class _Closed {
 /// What it is told.
 enum _Order { wake, close }
 
-Future<void> _serve((SendPort, LinkSetup) start) async {
-  final (out, setup) = start;
+Future<void> _serve((SendPort, LinkSetup, RootIsolateToken?) start) async {
+  final (out, setup, token) = start;
+  // A document of an Android phone is read by the phone's own part
+  // ([LinkFile.source]), which an isolate reaches only when it was told
+  // how. What listens there for the phone's answers keeps the isolate
+  // alive, so it is ended by hand then.
+  final phone = token != null && setup.files.any((file) => file.source != null);
+  if (phone) BackgroundIsolateBinaryMessenger.ensureInitialized(token);
+  void last(Object word) => phone ? Isolate.exit(out, word) : out.send(word);
   final LinkServer server;
   try {
     server = await LinkServer.start(
@@ -118,7 +128,7 @@ Future<void> _serve((SendPort, LinkSetup) start) async {
       onEvent: out.send,
     );
   } on Exception catch (error) {
-    out.send(_Failed('${error.runtimeType}'));
+    last(_Failed('${error.runtimeType}'));
     return;
   }
   final orders = ReceivePort();
@@ -137,7 +147,7 @@ Future<void> _serve((SendPort, LinkSetup) start) async {
         orders.close();
     }
   }
-  out.send(const _Closed());
+  last(const _Closed());
 }
 
 class _Apart implements LinkDoor {

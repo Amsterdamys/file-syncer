@@ -46,7 +46,12 @@ void main() {
   late List<String> log;
   var clock = DateTime.utc(2026, 12, 15, 9);
 
-  Future<void> openSender({bool canSend = true, int batchFiles = 50}) async {
+  Future<void> openSender({
+    bool canSend = true,
+    int batchFiles = 50,
+    Future<ScanResult> Function(String path, {Set<String> skip})? scan,
+    File Function(String path)? fileAt,
+  }) async {
     store = LocalStore.open(dbFile, log: (_) {})!;
     timers = FakeTimers();
     changes = StreamController<void>.broadcast();
@@ -68,6 +73,8 @@ void main() {
       now: () => clock,
       timer: timers.make,
       watch: (_) => changes.stream,
+      scan: scan,
+      fileAt: fileAt,
       log: log.add,
     );
     history = Activity(
@@ -166,6 +173,71 @@ void main() {
 
   void allow(Dev dev, String rule) =>
       expect(dev.incoming.allow(pixel.id, rule), isNull);
+
+  group('A device that reads no folder by itself (an Android phone)', () {
+    test('looks into the rule\'s folder and reads its files through what '
+        'it was given for that; the folder itself it never opens', () async {
+      // Where the files really lie, and what the rule calls the folder:
+      // nothing is at that path.
+      final real = Directory('${tmp.path}/behind/Camera')
+        ..createSync(recursive: true);
+      final named = '${tmp.path}/storage/DCIM/Camera';
+      final looked = <String>[];
+      final opened = <String>[];
+      await closeSender();
+      await openSender(
+        scan: (path, {skip = const {}}) {
+          looked.add(path);
+          return scanSyncFolder(real, skip: skip);
+        },
+        fileAt: (path) {
+          opened.add(path);
+          return File(path.replaceFirst(named, real.path));
+        },
+      );
+      File('${real.path}/a.jpg')
+        ..writeAsStringSync('photo a')
+        ..setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 1)));
+      File('${real.path}/day/b.jpg')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('photo b')
+        ..setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 1)));
+      expect((await m.measure(named)).count, 2);
+      final made = await m.createRule(
+        path: named,
+        scope: SyncScope.all,
+        destinations: [SyncTarget(mac.id, mac.peer.name)],
+      );
+      expect(made.issue, isNull);
+      await m.settled();
+      await pumpEventQueue();
+      allow(mac, made.rule!);
+      await look();
+      expect(
+        File('${mac.inbox.path}/Camera/a.jpg').readAsStringSync(),
+        'photo a',
+      );
+      expect(
+        File('${mac.inbox.path}/Camera/day/b.jpg').readAsStringSync(),
+        'photo b',
+      );
+      expect(looked.toSet(), {named});
+      expect(opened.toSet(), {'$named/a.jpg', '$named/day/b.jpg'});
+      expect(Directory(named).existsSync(), isFalse);
+    });
+
+    test('a folder it was given no leave for is said to be one it cannot '
+        'read, and nothing is sent', () async {
+      final named = '${tmp.path}/storage/DCIM/Camera';
+      await closeSender();
+      await openSender(
+        scan: (path, {skip = const {}}) async =>
+            const ScanResult({}, problem: SourceProblem.noAccess),
+        fileAt: (path) => fail('no file is opened'),
+      );
+      expect((await m.measure(named)).readable, isFalse);
+    });
+  });
 
   group('Setting up', () {
     test('a rule asks its device once, sends nothing before the answer, '

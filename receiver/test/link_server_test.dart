@@ -624,6 +624,37 @@ void main() {
       }
     });
 
+    test('that the app reads in another way than by its path (a document of '
+        'a phone) is read from where it says', () async {
+      final bytes = some(2 * kLinkPiece + 77);
+      final real = put('real.bin', bytes);
+      final document = LinkFile(
+        // Nothing lies there.
+        path: '/content/1/Photo.jpg',
+        name: 'Photo.jpg',
+        bytes: real.bytes,
+        changed: real.changed,
+        source: File(real.path),
+      );
+      final (_, browser) = await serve([document]);
+      final pass = await browser.pass();
+      expect(
+        sameBytes(await browser.file(pass, 0, bytes: bytes.length), bytes),
+        isTrue,
+      );
+      expect(
+        sameBytes(
+          await browser.file(pass, 0, bytes: bytes.length, piece: 2),
+          Uint8List.sublistView(bytes, 2 * kLinkPiece),
+        ),
+        isTrue,
+      );
+      // …and what is there is what counts for whether it is as it was.
+      File(real.path).writeAsBytesSync([1], mode: FileMode.append);
+      final ask = browser.askForFile(pass, 0);
+      expect((await browser.ask('POST', '/file', ask)).status, 409);
+    });
+
     test('that was changed or deleted is not given', () async {
       final files = [
         for (final name in ['longer', 'later', 'deleted', 'folder', 'same'])

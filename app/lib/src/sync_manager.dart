@@ -308,8 +308,11 @@ class SyncManager extends ChangeNotifier {
     this._now = DateTime.now,
     this._timer = Timer.new,
     this._watch,
+    Future<ScanResult> Function(String path, {Set<String> skip})? scan,
+    File Function(String path)? fileAt,
     this._log,
-  });
+  }) : _scan = scan ?? _scanHere,
+       _fileAt = fileAt ?? File.new;
 
   final SyncStore? _store;
   final String? Function() _circle;
@@ -327,6 +330,22 @@ class SyncManager extends ChangeNotifier {
   final SyncTimer _timer;
   final Stream<void> Function(String path)? _watch;
   final void Function(String line)? _log;
+
+  /// Looks into a source folder: by itself ([scanSyncFolder]) where the
+  /// app can read any folder it knows the path of. An Android phone has
+  /// no access to all files: there the phone's own part lists the folder,
+  /// with the leave the user gave by choosing it.
+  final Future<ScanResult> Function(String path, {Set<String> skip}) _scan;
+
+  /// The file at a path inside a source folder, to be read: a plain file
+  /// where the app can read it by itself; on an Android phone one the
+  /// phone's own part reads.
+  final File Function(String path) _fileAt;
+
+  static Future<ScanResult> _scanHere(
+    String path, {
+    Set<String> skip = const {},
+  }) => scanSyncFolder(Directory(path), skip: skip);
 
   /// The folders that incoming rules save into: no source may overlap
   /// one.
@@ -625,7 +644,7 @@ class SyncManager extends ChangeNotifier {
 
   /// How much is in the folder at [path], for the editor.
   Future<SyncCount> measure(String path) async {
-    final scan = await scanSyncFolder(Directory(path));
+    final scan = await _scan(path);
     return SyncCount(
       scan.count,
       scan.bytes,
@@ -635,11 +654,14 @@ class SyncManager extends ChangeNotifier {
   }
 
   /// The folders of the rules of this device.
-  List<String> get sources => [
-    for (final rule
-        in _db((store, circle) => store.rules(circle)) ?? const <SyncRuleRow>[])
-      rule.path,
-  ];
+  List<String> get sources => sourcesIfKnown ?? const [];
+
+  /// The folders of the rules of this device; `null` while they cannot
+  /// be known: there is no key yet, or the database cannot be asked.
+  /// Not the same as none.
+  List<String>? get sourcesIfKnown => _db(
+    (store, circle) => [for (final rule in store.rules(circle)) rule.path],
+  );
 
   /// The id of the rule whose folder is [path]; `null` when there is
   /// none.
@@ -755,7 +777,7 @@ class SyncManager extends ChangeNotifier {
   }) async {
     final began = DateTime.now().millisecondsSinceEpoch - 2000;
     final skip = _db((store, circle) => store.arrived(circle)) ?? const {};
-    final scan = await scanSyncFolder(Directory(path), skip: skip);
+    final scan = await _scan(path, skip: skip);
     if (scan.problem != null) return null;
     return (
       files: [
@@ -996,7 +1018,7 @@ class SyncManager extends ChangeNotifier {
     final circleThen = _circle();
     if (rule == null || rule.ended) return;
     final skip = _db((store, circle) => store.arrived(circle)) ?? const {};
-    final scan = await scanSyncFolder(Directory(rule.path), skip: skip);
+    final scan = await _scan(rule.path, skip: skip);
     if (_closed || _circle() != circleThen) return;
     if (scan.problem != null) {
       // Nothing is known: nothing is new, and nothing is gone.
@@ -1105,7 +1127,7 @@ class SyncManager extends ChangeNotifier {
       ];
       if (candidates.isEmpty) continue;
       try {
-        final digest = await sha256OfFile(File(_pathOf(rule, file.relPath)));
+        final digest = await sha256OfFile(_fileAt(_pathOf(rule, file.relPath)));
         final same = candidates
             .where((row) => row.sha256 == digest)
             .firstOrNull;
@@ -1808,7 +1830,7 @@ class SyncManager extends ChangeNotifier {
     // at waits for the next look; one that cannot be read says so.
     final digests = <SyncPendingRow, String>{};
     for (final row in [...batch]) {
-      final file = File(_pathOf(rule, row.relPath));
+      final file = _fileAt(_pathOf(rule, row.relPath));
       try {
         final stat = await file.stat();
         if (stat.type != FileSystemEntityType.file ||
@@ -1931,7 +1953,9 @@ class SyncManager extends ChangeNotifier {
     }
 
     // 4. The rest travels, through the limits of every send.
-    final files = [for (final row in toSend) File(_pathOf(rule, row.relPath))];
+    final files = [
+      for (final row in toSend) _fileAt(_pathOf(rule, row.relPath)),
+    ];
     final rowOf = {
       for (var i = 0; i < toSend.length; i++) files[i].path: toSend[i],
     };

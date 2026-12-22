@@ -104,8 +104,16 @@ Future<void> phoneMain() async {
       defaultFolder: kPhoneFolder,
       defaultName: shell.deviceName,
     ),
-    hasAccess: () => Permission.manageExternalStorage.isGranted,
-    askAccess: () => Permission.manageExternalStorage.request(),
+    // Since Android 11 (30) the app saves into Download without any
+    // permission; before, the old one for the shared storage opens it.
+    hasAccess: () async =>
+        await shell.sdk() >= 30 || await Permission.storage.isGranted,
+    askAccess: () => Permission.storage.request(),
+    // Since Android 11 the phone lets the app save only into Download and
+    // Documents: a folder elsewhere, chosen while the app could save
+    // anywhere, takes nothing more, and the app says so when it opens.
+    folderUsable: (folder) async =>
+        await shell.sdk() < 30 || canReceiveInto(folder),
     updates: true,
   );
 }
@@ -155,6 +163,7 @@ Future<void> _run({
   String? apple,
   required Future<bool> Function() hasAccess,
   required Future<void> Function() askAccess,
+  FutureOr<bool> Function(String folder)? folderUsable,
   bool updates = false,
   bool canSync = true,
 }) async {
@@ -182,6 +191,7 @@ Future<void> _run({
     // the app's own storage, which no file manager shows.
     known: known,
     shell: shell,
+    folderUsable: folderUsable,
     announcer: BonsoirAnnouncer(),
     secret: kToken,
     apple: apple,
@@ -273,8 +283,21 @@ Future<void> _run({
     // Android posts a notification while the app is off the screen; an
     // iPhone or iPad is stopped then, and says it in the app.
     arrival: canSync ? ArrivalWay.phone : ArrivalWay.inApp,
+    // An Android phone's own part looks into a rule's folder and reads
+    // its files: the app has no access to all files.
+    scan: shell is PhoneShell ? shell.scanFolder : null,
+    fileAt: shell is PhoneShell ? shell.sourceFile : null,
     log: log,
   );
+  if (shell is PhoneShell) {
+    // The phone keeps the user's leave for the folders of the rules, and
+    // lets go of it when a rule is gone.
+    followSyncFolders(
+      changes: sync.manager,
+      sources: () => sync.manager.sourcesIfKnown,
+      tell: (kept, gone) => unawaited(shell.keepFolders(kept, gone: gone)),
+    );
+  }
   runApp(
     PhoneApp(
       app: app,

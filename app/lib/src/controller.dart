@@ -343,12 +343,22 @@ class AppController extends ChangeNotifier {
     this.textsEvery = const Duration(minutes: 1),
     this.countdownEvery = const Duration(seconds: 1),
     KnownDevices? known,
+    this.folderUsable,
   }) : _settings = Settings(folder: store.defaultFolder),
        _known = known ?? KnownDevices();
 
   /// The devices of the circle that were reached at some time; without a
   /// database, for this run only.
   final KnownDevices _known;
+
+  /// Whether files can be saved into a folder, on a device that knows it
+  /// before any file is tried: an Android phone, which saves only into
+  /// some folders. Asked once, at the start, for the folder in force; one
+  /// that cannot be used is the [problem] from then on, and not only
+  /// after another device was turned away. `null` where only a file that
+  /// arrives can tell (a computer: asking a Mac would make it ask its
+  /// user about the folder at every start).
+  final FutureOr<bool> Function(String folder)? folderUsable;
 
   /// The history of what was sent and received: every flow writes into
   /// it what reached its end. Set before [start]; without it nothing is
@@ -929,6 +939,11 @@ class AppController extends ChangeNotifier {
     _began;
     _settings = await store.load();
     _savedKey = _settings.key;
+    final usable = folderUsable;
+    if (usable != null && !await usable(_settings.folder)) {
+      events.note('The receiving folder cannot be used');
+      _folderBad = true;
+    }
     shell.onShowFolder = showFolder;
     unawaited(_setMenu());
     unawaited(_setAppearance());

@@ -33,6 +33,10 @@ void main() {
   AppController? controller;
   KnownDevices? known;
 
+  /// What the device says of a folder before anything is sent to it;
+  /// `null` for a device that is not asked (a computer).
+  bool Function(String folder)? folderUsable;
+
   AppController build({
     int port = 0,
     Duration countdownEvery = const Duration(milliseconds: 10),
@@ -55,6 +59,7 @@ void main() {
     retryEvery: const Duration(milliseconds: 100),
     countdownEvery: countdownEvery,
     known: known,
+    folderUsable: folderUsable,
   );
 
   /// A device of the test circle, with [saved] in its settings (and the
@@ -413,6 +418,37 @@ void main() {
     shell.onShowFolder!();
     await pumpEventQueue();
     expect(shell.shown, hasLength(1));
+  });
+
+  group('a device that knows where it can save (an Android phone)', () {
+    tearDown(() => folderUsable = null);
+
+    test('says at the start that its folder cannot be used, before '
+        'anything was sent to it', () async {
+      final asked = <String>[];
+      folderUsable = (path) {
+        asked.add(path);
+        return false;
+      };
+      final (c, _) = await started();
+      expect(asked, [folder.path]);
+      expect(c.problem, "Can't save to this folder. Choose another one.");
+    });
+
+    test('and no longer once another folder is chosen', () async {
+      folderUsable = (path) => false;
+      final (c, _) = await started();
+      final other = Directory('${tmp.path}/other')..createSync();
+      shell.nextFolder = other.path;
+      await c.chooseFolder();
+      expect(c.problem, isNull);
+    });
+
+    test('has no problem with a folder it can save into', () async {
+      folderUsable = (path) => true;
+      final (c, _) = await started();
+      expect(c.problem, isNull);
+    });
   });
 
   test(

@@ -174,7 +174,9 @@ and the bearer are, and no command here may print them.
   `^12.0.3`, which works with Flutter's defaults.
 - **All-files access cannot be granted in package mode from the shell.**
   For the emulator: `adb shell appops set --uid dev.screensync.screensync
-  MANAGE_EXTERNAL_STORAGE allow`.
+  MANAGE_EXTERNAL_STORAGE allow`. (For versions up to 2.7.0. Since
+  2026-12-22 the app asks for no access to all files, and there is
+  nothing to grant: "Without access to all files" below.)
 - **The permanent notification must be posted again once notifications are
   allowed.** On first launch it is posted before the permission exists and
   is dropped.
@@ -368,6 +370,69 @@ and the bearer are, and no command here may print them.
   only after leaving with Home; since then it follows a change while it
   runs (`didChangeLocales`). A change in Android's own Settings by a
   person was not tried.
+
+### Without access to all files (2026-12-22)
+
+Seen on the emulator (Android 15) and on a Xiaomi (MIUI), with the
+permission for all files taken out of the app.
+
+- **What a path still does.** The app makes files of every kind, and
+  folders, in `Download` and `Documents` and in the folders inside
+  them. In `DCIM` and `Pictures` it makes only pictures and films: a
+  half file (`….screensync.part`) is refused there, so nothing can be
+  received into them. A folder of its own beside those, at the top of
+  the storage, it cannot make.
+- **Whose file it is decides the rest.** The app opens, changes and
+  deletes only what it made itself. Of another app's file it sees that
+  it is there and how large it is (`stat`, so `existsSync` is true),
+  and opening it fails. Listing a folder shows only the app's own files
+  in it.
+- **A file of "another app" for a test** is one that `adb push` brought:
+  it belongs to `com.android.shell`. Who owns a file:
+  `adb shell content query --uri content://media/external/file
+  --projection _display_name:owner_package_name --where
+  "_display_name='<name>'"`.
+- **A leave from a chooser belongs to the screen that asked,** and goes
+  with it: swipe the app out of the recent apps in the middle of a send
+  and nothing more can be read. `adb shell dumpsys activity permissions`
+  lists what the app may read, the address on one line and under it
+  `mode= owned= global= persistable= persisted=`: `owned` is the
+  screen's, `global` is what the app gave to itself
+  (`grantUriPermission` to its own package: it lasts until the phone
+  restarts, or until `revokeUriPermission`), `persisted` outlasts a
+  restart (`takePersistableUriPermission`). A picked folder gives leave
+  for all that lies in it only with `FLAG_GRANT_PREFIX_URI_PERMISSION`.
+- **Swiping the app away, from the shell:** `adb shell am stack list`
+  names the task's id, `adb shell am stack remove <id>` takes it away as
+  the swipe does: the service and Dart go on. `input swipe` over the
+  card in the recent apps did not dismiss it on the emulator.
+- **"None" is not "not known yet".** At its start the app told the
+  phone which folders auto-sync copies from before the rules were read:
+  an empty list, and the phone let go of every folder's leave. Each
+  rule then said **Folder access lost** after every restart. What is
+  told at the start must wait until it is known
+  (`SyncManager.sourcesIfKnown`), and a leave is let go only for a
+  folder that was one of them before (`followSyncFolders`).
+- **Look for everything that reads a file by its path** when a
+  permission goes. Sending and the check for duplicates were plain to
+  see. These were not: the small picture in a list (`FileImage` of a
+  file that cannot be opened ends in `errorBuilder` and says nothing:
+  the list just shows signs), the large one on a record of Activity
+  (`Image.file`), opening with another app, and the server of a shared
+  link, which runs in another isolate.
+- **A method channel from another isolate** needs
+  `BackgroundIsolateBinaryMessenger.ensureInitialized` with the
+  `RootIsolateToken` of the main isolate, taken there
+  (`RootIsolateToken.instance`) and sent along when the isolate is
+  made. Such an isolate no longer ends by itself: what listens for the
+  answers keeps it alive. End it with `Isolate.exit`.
+- **`adb shell monkey -p … 1` did not start the app** on the emulator;
+  `adb shell am start -n dev.screensync.screensync/.MainActivity` does.
+- **The settings of the emulator's app can be changed in place** on a
+  debug build, to see what a state of an older version does (a
+  receiving folder that takes nothing): `adb shell run-as
+  dev.screensync.screensync sed -i …` on `files/settings.json`, with
+  the app stopped. Print nothing of that file: the key is in it.
 
 ## iPhone and iPad
 
@@ -1623,13 +1688,14 @@ Start it with `-no-window` and take pictures with
 new install has no key, so the emulator's app and the owner's devices do
 not see each other; keep it so with **Set up my first device** (or by
 adding it to played devices), never by adding it to the owner's. Install a debug or release
-build, grant all-files access with the `appops` line above, and put a test
+build (it needs no permission for files since 2026-12-22), and put a test
 picture onto it to send. Uninstall the app and remove the test files
 afterwards. Things the emulator showed correctly: discovery,
 sending both ways, questions, notifications, background receiving, a
 restart, forced Doze.
 
-**Recent files and the media picker do not see what `adb push` brought**
+**The media picker does not see what `adb push` brought** (nor did
+Recent files, which the phone had up to 2.7.0)
 until Android looks over its storage:
 `adb shell content call --method scan_volume --uri content://media --arg external_primary`.
 What the app receives is there at once: it tells Android of each file
@@ -2021,6 +2087,14 @@ thrown away (`offer` gives `null`, though the phone said yes). Print
 states only ("asking", "accepted", "saved"), never the key, the bearer or
 a header. Remove the forward afterwards.
 
+The check for duplicates can be played the same way (`presence`, then
+`same`): its check id must be 16 hex characters, or the answer is as if
+nobody were there (`unreachable`). And the key need not come from a
+second copy: on a debug build the throwaway file can read the
+emulator's own `settings.json` itself, with `Process.run` of `adb shell
+run-as dev.screensync.screensync cat files/settings.json`, and print
+nothing of it.
+
 ### Check a shared link
 
 What the other person sees is a page in a browser, which no test of the
@@ -2372,4 +2446,12 @@ in their hand at the same moment. A swipe sent with `adb` that starts on
 it presses a button; a restart of the app from the Mac while it scans can
 cut the install short. Before driving such a step, say so to the owner,
 and read the dialog (`uiautomator dump`) before any tap or swipe.
+
+The test phone is not one session's alone either. In the middle of a
+check (2026-12-22) MIUI's box "Install via USB" came up for an app of
+another session, and the phone had been turned from lying to upright,
+so every place to tap had moved. `adb shell input tap` goes to whatever
+is in front: before each tap on a shared phone look at a fresh picture
+(or `dumpsys window | grep mCurrentFocus`), and leave a box that is not
+yours unanswered.
 

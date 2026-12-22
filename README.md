@@ -24,9 +24,9 @@ was tried only in Apple's simulator so far;
 - **Media** (on a phone or tablet): pick photos and videos from the
   system's photo picker; they are sent like files. A computer has no
   such card: **Files** there shows photos and videos too.
-- **Recent files**: one tap shows the newest files on the phone or the
-  computer, of every kind, as a list or as squares; look at any of them
-  in full size, tick them and send.
+- **Recent files** (on a computer): one tap shows the newest files on
+  it, of every kind, as a list or as squares; look at any of them in
+  full size, tick them and send.
 - **Folders**: pick a whole folder the same way as files. Its files go
   one by one and arrive in the same folders. On an iPhone or iPad the
   folder is copied first, which a large one takes a moment for.
@@ -143,8 +143,10 @@ To remove it: Settings → Apps → File Syncer → Uninstall.
 1. Open `FileSyncer-android.apk` on the phone. Android asks whether the
    browser or the file app may install apps: allow it. If Play Protect
    warns about an unknown app, choose to install anyway.
-2. Open File Syncer and tap **Allow file access**, then turn the access
-   on. The app needs it to save what it receives into `Download`.
+2. Open File Syncer. It asks for no access to your files: it saves what
+   it receives into `Download/File Syncer` and reads only what you
+   choose to send. (On Android 10 and older it asks once, **Allow file
+   access**: there it cannot save into `Download` without.)
 3. Allow notifications when asked.
 
 If the phone says only **App not installed**, download the file again.
@@ -334,7 +336,8 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 Open File Syncer on the phone:
 
-1. Tap **Allow file access** and turn the access on.
+1. On Android 10 and older, tap **Allow file access** and allow it. A
+   newer Android asks nothing here.
 2. Choose **Join my devices**. On the Mac open **Settings › Setup ›
    Add another device**, and type the six digits it shows on the phone.
 3. Allow notifications when asked.
@@ -627,22 +630,24 @@ is not what the app is made for.
   empty, for the next one. A text sent to several devices is back in the
   box unless every one of them got it; sending it again sends it to all
   of them, so a device that had it gets it a second time.
-- **Recent files.** The first card under **What to send** lists the newest
-  files on this device, whatever they are: photos, videos, documents, or
-  what another device just sent. Tick what you want; **Review** goes on as
-  usual. It shows the 300 newest, by the day they came or were last
-  changed.
+- **Recent files** (on a computer). The first card under **What to send**
+  lists the newest files on this computer, whatever they are: photos,
+  videos, documents, or what another device just sent. Tick what you
+  want; **Review** goes on as usual. It shows the 300 newest, by the day
+  they came or were last changed.
   - The sign with two arrows shows a file **in full size**: a picture,
     which two fingers or two taps bring near; a film, which plays; on a
     Mac the first page of a document. Swipe to the next file (on a
     computer use the arrow keys), and press **Select** there to tick
     it. What the app cannot show has **Open in another app**.
   - The button at the top right changes between the **list** and
-    **squares**, two in a row on a phone. The app remembers which.
+    **squares**. The app remembers which.
 
   A Mac asks once each for Desktop, Documents and Downloads
-  before File Syncer may look there. An iPhone or iPad has no such list:
-  iOS does not let an app see your files.
+  before File Syncer may look there. A phone or tablet has no such
+  list: Android shows an app the phone's files only with access to all
+  of them, which File Syncer does not ask for, and iOS does not let an
+  app see your files at all.
 - **Share by link.** For somebody who does not have File Syncer. Press
   **By link** beside **What to send** and choose the files (or press
   **Share by link** on **Review before sending**, or under files that
@@ -696,7 +701,9 @@ is not what the app is made for.
   **Send again** there, and **Cancel** brings you back to the record.
   While the device is away the review says so and waits; it does not
   send by itself when the device is back. If the original was moved or
-  deleted, **Choose original again** opens the chooser. What you send
+  deleted, **Choose original again** opens the chooser; on an Android
+  phone also for a file that was chosen with **Files** or **Folders**,
+  which the phone lets File Syncer read only for that send. What you send
   again is a new entry; the old one stays as it was. Something that did
   not arrive on this device has no retry here: ask the sender.
 - **Help.** The question mark is at the top right of the settings, on
@@ -736,6 +743,12 @@ Screenshots are the usual case.
   closed gets what it missed when it is back.
 - **A Mac, a Windows PC and an Android phone can share a folder this
   way. An iPhone or iPad can only receive.**
+- **On an Android phone** the folder is chosen in Android's own folder
+  chooser, and File Syncer may then read that folder and nothing else.
+  Android does not let the whole storage or `Download` itself be
+  chosen; a folder inside them is fine. A folder that was set up with
+  version 2.7.0 or older is chosen once more: it says **Folder access
+  lost**, with **Choose folder again**.
 - **Every device needs this version.** A device with an older one is
   listed as "Needs an update" and is sent nothing by itself.
 - **Pause**, **Check now** and **Stop** are on the folder's page.
@@ -810,11 +823,17 @@ Screenshots are the usual case.
 
 ## Phone
 
+- **No access to your files.** File Syncer asks Android for none (on
+  Android 11 and newer). It saves what it receives, and reads only what
+  you choose: files in Android's file chooser, photos and videos in its
+  photo picker, a folder in its folder chooser.
 - **Received files** go to `Download/File Syncer` at first and show up in
   the gallery and the file apps. **Change folder** in the settings
-  (**Receiving**) opens Android's folder chooser: pick any folder of the phone's own storage or
-  of its memory card (Android itself does not let an app take the top of
-  the storage or `Download` as a whole; a folder inside them is fine).
+  (**Receiving**) opens Android's folder chooser: pick a folder inside
+  `Download` or `Documents`. Android lets an app save files of every
+  kind only there; of any other folder the app says **This folder can't
+  be used**. If the folder you chose with an older version is elsewhere,
+  Home says **Can't save to this folder. Choose another one.**
 - **Settings** (the gear): three sections. **Setup**: **Add another
   device**, **Join my devices** and **Check connection** come first,
   then this phone's name with **Rename**, **Device type**, **Auto-sync

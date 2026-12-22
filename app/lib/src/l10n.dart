@@ -553,6 +553,10 @@ abstract class Strings {
   /// can write to by a path (a folder in a cloud, say).
   String get folderUnusableTitle;
   String get folderUnusableText;
+
+  /// Under [folderUnusableTitle], for a folder that files are saved
+  /// into: an Android phone lets the app save only into two folders.
+  String get folderNotSavableText;
   String get phoneNote;
 
   // An iPhone or iPad only.
@@ -2209,6 +2213,10 @@ class _En extends Strings {
   @override
   String get folderUnusableText =>
       'Choose a folder in the phone’s own storage or on its memory card.';
+  @override
+  String get folderNotSavableText =>
+      'Android lets File Syncer save only into Download and Documents. '
+      'Choose a folder inside one of them.';
   @override
   String get allowAccess => 'Allow file access';
   @override
@@ -4565,6 +4573,10 @@ class _Ru extends Strings {
   @override
   String get folderUnusableText =>
       'Выберите папку в памяти телефона или на его карте памяти.';
+  @override
+  String get folderNotSavableText =>
+      'Android разрешает File Syncer сохранять только в папки Download '
+      'и Documents. Выберите папку внутри одной из них.';
   @override
   String get allowAccess => 'Разрешить доступ к файлам';
   @override
@@ -6957,6 +6969,10 @@ class _Sr extends Strings {
   @override
   String get folderUnusableText =>
       'Izaberite fasciklu u memoriji telefona ili na memorijskoj kartici.';
+  @override
+  String get folderNotSavableText =>
+      'Android dozvoljava da File Syncer čuva samo u fasciklama Download '
+      'i Documents. Izaberite fasciklu unutar jedne od njih.';
   @override
   String get allowAccess => 'Dozvoli pristup fajlovima';
   @override

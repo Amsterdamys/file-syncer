@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'l10n.dart';
 import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'system_pictures.dart';
 import 'tide_page.dart';
 import 'transfer_parts.dart';
 
@@ -511,20 +513,40 @@ class _Preview extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final ratio = MediaQuery.devicePixelRatioOf(context);
+    final wide = (kTidePageWidth * ratio).round();
+    final system = SystemPicturesScope.maybeOf(context);
+    const key = ValueKey('activity-preview');
+    Widget none(BuildContext _, Object _, StackTrace? _) =>
+        const SizedBox.shrink();
     final picture = ClipRRect(
       borderRadius: BorderRadius.circular(17),
       child: Container(
         height: 190,
         color: p.soft,
-        child: Image.file(
-          File(path),
-          key: const ValueKey('activity-preview'),
-          fit: BoxFit.cover,
-          width: double.infinity,
-          cacheWidth: (kTidePageWidth * ratio).round(),
-          semanticLabel: label,
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-        ),
+        // What the app cannot read itself (on an Android phone, a photo
+        // that another app made) is shown as the system makes it.
+        child: system != null && system.only(path)
+            ? Image(
+                image: SystemPicture(
+                  system,
+                  path,
+                  math.min(FilePicture.most, wide),
+                ),
+                key: key,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                semanticLabel: label,
+                errorBuilder: none,
+              )
+            : Image.file(
+                File(path),
+                key: key,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                cacheWidth: wide,
+                semanticLabel: label,
+                errorBuilder: none,
+              ),
       ),
     );
     if (onTap == null) return picture;

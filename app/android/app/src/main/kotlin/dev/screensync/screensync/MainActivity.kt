@@ -23,6 +23,12 @@ class MainActivity : FlutterActivity() {
     private var pendingPick: MethodChannel.Result? = null
     private var pendingFolder: MethodChannel.Result? = null
 
+    /** Whether the folder that is being chosen is kept ([pickFolder]). */
+    private var keepFolder = false
+
+    /** Whether the folder that is being chosen will be read ([pickFolder]). */
+    private var readFolder = true
+
     /** The screen shows the app's one engine and doesn't end it. */
     override fun provideFlutterEngine(context: Context): FlutterEngine = Engine.get(context)
 
@@ -163,13 +169,19 @@ class MainActivity : FlutterActivity() {
     /**
      * Opens the system's folder chooser, at the folder the phone's storage
      * knows as [docId] when there is one. Answers with the picked folder's
-     * provider and its id there, or with nothing.
+     * provider and its id there, or with nothing. The app may read what
+     * lies in a picked folder ([Documents]); with [keep] also after the
+     * phone restarts, as the folder of an auto-sync rule must be. Without
+     * [read] nothing is remembered of the leave: the folder is one that
+     * files are saved into, by its path.
      */
-    fun pickFolder(docId: String?, result: MethodChannel.Result) {
+    fun pickFolder(docId: String?, keep: Boolean, read: Boolean, result: MethodChannel.Result) {
         if (pendingFolder != null) {
             result.success(null)
             return
         }
+        keepFolder = keep
+        readFolder = read
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
         if (docId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             intent.putExtra(
@@ -199,6 +211,7 @@ class MainActivity : FlutterActivity() {
             result.success(null)
             return
         }
+        if (readFolder) Documents.pickedFolder(applicationContext, tree, keepFolder)
         result.success(mapOf("authority" to (tree.authority ?: ""), "docId" to docId))
     }
 
@@ -301,6 +314,9 @@ class MainActivity : FlutterActivity() {
                 data.data?.let { uris.add(it) }
             }
         }
+        // The leave for them must outlive this screen: a send goes on
+        // when the app is swiped away.
+        for (uri in uris) Documents.hold(applicationContext, uri)
         result.success(uris.map { describe(it) })
     }
 
@@ -310,12 +326,16 @@ class MainActivity : FlutterActivity() {
      * system knows for it, if any. And when the document itself was last
      * changed, or the photo taken, in milliseconds, where its provider
      * says so: the review shows it for a file that is sent as a copy,
-     * whose own time is that of the copying.
+     * whose own time is that of the copying. And its size (`bytes`),
+     * where its provider says it: a document that has no path the app
+     * can read is then read at its address ([Documents]), and only one
+     * whose size nobody knows is copied first.
      */
     private fun describe(uri: Uri): Map<String, Any?> {
         var name: String? = null
         var data: String? = null
         var modified: Long? = null
+        var bytes: Long? = null
         try {
             contentResolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
@@ -323,6 +343,8 @@ class MainActivity : FlutterActivity() {
                     if (n >= 0) name = c.getString(n)
                     val d = c.getColumnIndex(MediaStore.MediaColumns.DATA)
                     if (d >= 0) data = c.getString(d)
+                    val b = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (b >= 0 && !c.isNull(b)) bytes = c.getLong(b)
                     modified = changedAt(c)
                 }
             }
@@ -342,6 +364,7 @@ class MainActivity : FlutterActivity() {
             "data" to data,
             "name" to name,
             "modified" to modified,
+            "bytes" to bytes,
         )
     }
 

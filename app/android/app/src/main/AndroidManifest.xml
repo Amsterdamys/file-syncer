@@ -1,9 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- No access to all files: since Android 11 the app saves into
+         Download/File Syncer without any permission, and reads what it is
+         sent from through the system's choosers (Documents.kt). Up to
+         Android 10 a path is the only way into the shared storage, and
+         this permission, which the user is asked for, opens it. -->
     <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage"/>
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29"/>
     <!-- Receiving while the app's screen is closed: a service with a
          permanent notification, started again after a restart of the phone,
          and awake while files are on their way. -->
@@ -21,6 +26,7 @@
     <application
         android:label="File Syncer"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="true"
         android:name="${applicationName}"

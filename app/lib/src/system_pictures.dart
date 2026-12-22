@@ -17,7 +17,15 @@ import 'symbols.dart';
 /// Asks the system for the pictures it makes of files, a few at a time,
 /// and remembers of which it makes none.
 class SystemPictures {
-  SystemPictures(this._make);
+  SystemPictures(this._make, {this._only});
+
+  /// Whether the app cannot read the file at a path itself, so that also
+  /// a photo's picture is the system's to make: a document of an Android
+  /// phone, which the app reads only through the phone.
+  final bool Function(String path)? _only;
+
+  /// Whether only the system has a picture of the file at [path].
+  bool only(String path) => _only?.call(path) ?? false;
 
   /// A picture of the file at a path, at most so wide and so high, as a
   /// file of a picture holds it; `null` where there is none.
@@ -141,14 +149,15 @@ class FilePicture extends StatelessWidget {
   final Key? imageKey;
 
   /// The largest picture the system is asked for: no square is larger.
-  static const _most = 1024;
+  static const most = 1024;
 
   @override
   Widget build(BuildContext context) {
     final kind = fileKind(name);
     final dots = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
     final ImageProvider image;
-    if (kind == FileKind.image) {
+    final system = SystemPicturesScope.maybeOf(context);
+    if (kind == FileKind.image && !(system?.only(path) ?? false)) {
       // Read as wide as it is shown; its height follows.
       image = ResizeImage(
         FileImage(File(path)),
@@ -156,11 +165,10 @@ class FilePicture extends StatelessWidget {
         policy: ResizeImagePolicy.fit,
       );
     } else {
-      final system = SystemPicturesScope.maybeOf(context);
       if (system == null) return sign;
       // A film that lies on its side fills a square with its height.
       final long = math.max(width, height) * dots * 16 / 9;
-      image = SystemPicture(system, path, math.min(_most, long.round()));
+      image = SystemPicture(system, path, math.min(most, long.round()));
     }
     final film = kind == FileKind.video;
     return Image(

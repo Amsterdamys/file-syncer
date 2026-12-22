@@ -59,6 +59,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `known_devices.dart` | `KnownDevices`: the devices of the circle that were reached, in memory and written through to the database; it goes on without one. `seenAgo`: how long ago a device was seen, as a kind and a number, with no words. |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
+| `content_file.dart` (`ContentFile`) | A file of an Android phone that the app cannot open by its path: a `File` that the phone's own part reads for it, a piece at a time. See "An Android phone's files". |
 | `in_app.dart` (`InApp`) | The question about incoming files (`OfferPage`: the sender, the count and the size, every file the sender listed, in a card the rows scroll in, with "and N more" for what it sends without a name, the folder, **Decline** and **Save**; Back and Escape do not answer) and a received text (`ReceivedTextPage`: **Copy** and **Save as file** act through callbacks of the controller and the page stays, with a line that says how it went; a newer text lies over an older one, and the controller takes a page away through `gone`: `AppController.putAwayOldTexts`), shown inside the app as whole pages on every system: the phone, the iPhone and iPad, Windows, and since 2026-12-14 the Mac. |
 | `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the panels of what runs across the top, then the devices with their ticks and the cards of what can be sent, beside each other from 760 of width). `desk_settings.dart` puts the settings (`SettingsBody`) in the window; over them the bar holds the way back and "Settings" (`DeskBar.title`, `onBack`), on every system. The first start has the same bar on Windows as on a Mac. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's: `PhoneSettings` is the bar with the way back and the settings (`SettingsBody`) under it. |
@@ -311,8 +312,14 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
 - `MainActivity.kt`: answers the channel `screensync/phone`: the file
   picker, the picker of photos and videos (`pickMedia`), the folder chooser (`pickFolder`: it answers with the picked
   folder's provider and id, and Dart turns those into a path,
-  `pickedFolder`), the phone's own name, telling the gallery about new
-  files.
+  `pickedFolder`; with `keep` the leave for the folder outlasts a
+  restart, with `read: false` none is held), the phone's own name,
+  telling the gallery about new files. A picked document is described
+  with its address, name, size and time (`describe`).
+- `Documents.kt`: reads what the app cannot open by a path, with the
+  leave the user gave in a chooser: `docStat`, `docOpen`, `docRead`,
+  `docClose`, `docList`, `docLetGo`, `docFolders` on the same channel.
+  See "An Android phone's files".
 - `ShareActivity.kt`: the app's entry in Android's share sheet
   (`ACTION_SEND` and `ACTION_SEND_MULTIPLE`, `*/*`). No screen. It reads
   the addresses (`EXTRA_STREAM`, `ClipData`) and the text
@@ -384,11 +391,11 @@ changed in five places):
 The program file is `screensync.exe` (the project's name, frozen); every
 name a user sees is "File Syncer".
 
-Android permissions the app declares: all-files access
-(`MANAGE_EXTERNAL_STORAGE`, to write to the folder for received files),
-notifications, foreground service, start at boot, wake lock, network, and
-for updating itself `REQUEST_INSTALL_PACKAGES` and
-`UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
+Android permissions the app declares: notifications, foreground service,
+start at boot, wake lock, network, for updating itself
+`REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`,
+and up to Android 10 only (`maxSdkVersion="29"`) `WRITE_EXTERNAL_STORAGE`.
+No access to all files since 2026-12-22 ("An Android phone's files").
 
 The Windows installer (`tool/windows/installer.iss`) is also what updates
 the app: started with `/RELAUNCH=1` and without its windows it asks the
@@ -1358,6 +1365,82 @@ line holds no address, path, header or body.
   reaches `_close()`, and is counted off when its connection is given
   up.
 
+## An Android phone's files
+
+The app has no access to all files (`docs/decisions.md`, "No access to
+all files on Android, and no Recent files there"). Since Android 11
+that means: by a path it can make files in `Download` and `Documents`
+and in the folders inside them, and open only the files it made itself.
+Of another app's file it still sees that it is there and how large it
+is (`stat`); it cannot open it, and cannot list a folder of them.
+Everything else is read by the phone's own part (`Documents.kt`) with
+the leave the user gave in one of Android's choosers.
+
+- **A path stays what Dart knows a file by.** `ContentFile`
+  (`content_file.dart`) is a `File` read through the channel
+  `screensync/phone`, 256 KiB at a time: `docStat` (size and when it
+  was changed), `docOpen` (from a place in it; answers an id),
+  `docRead`, `docClose`. It names what it reads by an address
+  (`ContentFile.document`: a picked document, `content://…`; its path,
+  `/content/<a number>/<its name>`, is only a name, nothing lies there)
+  or by its real path (`ContentFile.at`: a file in a folder the user
+  gave; the phone finds the leave that covers it, `Documents.treeFor`).
+  Deleting one deletes nothing: it lets go of the leave (`docLetGo`).
+- **Files and Media** (`pickFiles`, `pickMedia`). `PhoneShell._fileOf`
+  makes of what the phone describes a plain `File` when its path can be
+  opened (a file of the app's own), else a `ContentFile.document`, else,
+  when nobody says its size, a copy in the cache as before. What another
+  app shares is always copied: its leave is not the app's to keep. All
+  but the plain file are a `PickedFile` with `temporary`: no path of
+  them is kept after the send.
+- **Folders** (`pickFolder`, Android's `ACTION_OPEN_DOCUMENT_TREE`). The
+  phone lists the folder (`docList`: every file under it with its
+  place, size and time, or `problem`), and `PhoneShell.filesIn` makes a
+  `ContentFile.at` of each.
+- **Whose leave.** What a chooser gives belongs to the screen.
+  `Documents.hold` gives it on to the app itself (`grantUriPermission`
+  to its own package), so that a send goes on when the app is swiped
+  away; `Documents.letGo` takes that back when the file is "deleted",
+  as a copy would be. Only the folder of an auto-sync rule is kept over
+  a restart (`pickFolder` with `keep`: `takePersistableUriPermission`).
+- **Auto-sync.** `AutoSync.attach` gets `scan` (`PhoneShell.scanFolder`,
+  in place of `scanSyncFolder`) and `fileAt` (`PhoneShell.sourceFile`):
+  the engine lists and reads a rule's folder through the phone. No
+  leave for the folder is `SourceProblem.noAccess`: the rule says
+  **Folder access lost**, and its folder is chosen again.
+  `followSyncFolders` tells the phone (`docFolders`: `kept`, `gone`)
+  which folders the rules copy from, whenever the rules change and
+  never before they are known (`SyncManager.sourcesIfKnown` is `null`
+  until then). `Documents.folders` keeps a picked folder that a rule
+  names, and lets go of a kept one only when it holds a folder that is
+  gone and none that is kept.
+- **Receiving** is by paths, as on every system. Not every folder takes
+  files: `canSaveInto` tries one (a half file, made and taken away),
+  `PhoneShell.chooseFolder` refuses a folder that fails
+  (`Strings.folderNotSavableText`), and at the start
+  `AppController.folderUsable` (on Android 11 and newer
+  `canReceiveInto`, which makes the folder first) turns the folder in
+  force into the problem at once (`Strings.cantSave`).
+- **A shared link** is served from another isolate. A `LinkFile`
+  carries its `ContentFile` as `source`; the isolate is told how to
+  reach the phone's part (`BackgroundIsolateBinaryMessenger` with the
+  `RootIsolateToken`) and is ended with `Isolate.exit`, because what
+  listens there for the phone's answers would keep it alive.
+- **Pictures and opening.** `PhoneShell.pictureByPhone`
+  (`SystemPictures.only`) says of which files only the phone can make a
+  picture, a photo's too: a picked document, a file of a picked folder,
+  and any file that is there and cannot be opened by its path.
+  `Pictures.make` then asks Android (`ContentResolver.loadThumbnail`)
+  at the address or through the folder; the record of Activity shows
+  such a photo large the same way. `Files.open` lets another app read
+  the document's own address, or the one a file has in the folder the
+  user gave (`Documents.addressOf`); for a file of the app's own, the
+  media store's, as before.
+- **Android 10 and older** (seen on none): only a path leads into the
+  shared storage there. `WRITE_EXTERNAL_STORAGE` and
+  `requestLegacyExternalStorage` open it, and the first screen asks for
+  it (`Permission.storage`). `PhoneShell.sdk` says which Android it is.
+
 ## Auto-sync folders
 
 A device copies a folder's new files to other devices by itself, one
@@ -1422,8 +1505,9 @@ wrote something, never naming a file:
 | iPhone, iPad | Show in app, Save quietly | The line in the app. |
 
 **Folders.** A source is chosen with the system's folder chooser
-(`Shell.chooseFolderToSync`; on Android the same way the **Folders**
-card gets a real path). The Mac app is not sandboxed, so a chosen
+(`Shell.chooseFolderToSync`; on Android the phone keeps the user's
+leave for it and lists and reads it for the engine: "An Android
+phone's files"). The Mac app is not sandboxed, so a chosen
 path stays readable without a bookmark; no entitlement was added.
 
 ## Activity
@@ -1513,7 +1597,10 @@ activity**.
   asks the media store for the file's own address
   (`MediaScannerConnection.scanFile`, which indexes it if need be) and
   starts `ACTION_VIEW` on it with a read grant for that one address: no
-  `FileProvider`, nothing new in the manifest. `revealFile` starts
+  `FileProvider`, nothing new in the manifest. A file the app cannot
+  open by its path (another app's, which auto-sync copied) is opened at
+  the address it has in the folder the user gave
+  (`Documents.addressOf`). `revealFile` starts
   `ACTION_VIEW` on the folder's document address
   (`com.android.externalstorage.documents`, `primary:Download/…`) with
   the directory type, which Android's own Files takes; a phone with
@@ -1630,12 +1717,10 @@ The card **Recent files** on Home (`SendActions`, only where
 `SendController.prepare`, as every chooser does. **Share by link** on a
 phone opens the same page for a link.
 
-- **On Android** `recentFiles` on the channel `screensync/phone` asks the
-  system's media store twice, by the date a file was added and by the
-  date it was changed (`Files.recent` in Kotlin), and `recentOfRows`
-  makes one list of it. The app's access to all files is enough for it.
-  A file that was put there past the system (`adb push`) is missing until
-  Android looks over its storage.
+- **An Android phone has none** since 2026-12-22
+  (`PhoneShell.listsRecent` is `false`): Android shows an app which
+  files there are only with access to all of them, which the app no
+  longer asks for. Up to 2.7.0 it asked the media store.
 - **On a computer** `lookForRecent` walks the user's folders in an
   isolate: Downloads, Desktop, Documents, Pictures, Movies, Music and the
   folder for received files. It stops after 12 seconds or 300,000
@@ -1661,8 +1746,11 @@ A photo is decoded by the app, no larger than it is shown. Of everything
 else the system is asked (`Shell.smallPicture`, a path and the longest
 side; the answer is a picture file or nothing):
 
-- **Android:** `ThumbnailUtils` (`Pictures.kt`), films only; the phone's own
-  media service reads the file.
+- **Android:** `ThumbnailUtils` (`Pictures.kt`) for a film the app saved
+  itself; the phone's own media service reads the file. For what the
+  app cannot open by a path (a picked document, a file of a picked
+  folder, another app's file in a record of Activity), a photo as well
+  as a film: `ContentResolver.loadThumbnail` (`Documents.picture`).
 - **A Mac:** Quick Look (`smallPicture` in `Shell.swift`), films, documents
   and whatever else Finder shows a picture of.
 - **Windows:** `IShellItemImageFactory` by FFI in an isolate, what Explorer

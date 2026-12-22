@@ -7,13 +7,14 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
 import 'design.dart';
-import 'file_drops.dart';
 import 'l10n.dart';
+import 'phone_shell.dart';
 import 'prefs_parts.dart';
 import 'recent_page.dart';
 import 'send_controller.dart';
 import 'settings.dart';
 import 'sheets.dart';
+import 'shell.dart';
 import 'system_pictures.dart';
 import 'tide_page.dart';
 import 'transfer_parts.dart';
@@ -299,7 +300,15 @@ class LocalizedApp extends StatefulWidget {
 class _LocalizedAppState extends State<LocalizedApp>
     with WidgetsBindingObserver {
   /// The pictures of films and documents, for every list of files.
-  late final _pictures = SystemPictures(widget.app.shell.smallPicture);
+  late final _pictures = SystemPictures(
+    widget.app.shell.smallPicture,
+    only: _onlyByPhone(widget.app.shell),
+  );
+
+  /// On an Android phone: which files only the phone can make a picture
+  /// of, a photo's too (documents the app reads through the phone).
+  static bool Function(String path)? _onlyByPhone(Shell shell) =>
+      shell is PhoneShell ? shell.pictureByPhone : null;
 
   @override
   void initState() {

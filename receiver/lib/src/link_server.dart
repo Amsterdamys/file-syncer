@@ -22,9 +22,18 @@ class LinkFile {
     required this.name,
     required this.bytes,
     required this.changed,
+    this.source,
   });
 
   final String path;
+
+  /// What the file is read from, where that is another thing than the
+  /// file at [path]: a document of an Android phone, which the app reads
+  /// only through the phone, and which has no path to be read by.
+  final File? source;
+
+  /// What it is read from.
+  File get file => source ?? File(path);
 
   /// What the other person sees, and what their copy is called.
   final String name;
@@ -614,7 +623,7 @@ class LinkServer {
     final RandomAccessFile reader;
     try {
       if (!await _isAsItWas(file)) throw const FileSystemException();
-      reader = await File(file.path).open();
+      reader = await file.file.open();
     } on FileSystemException {
       await _refuse(request, HttpStatus.conflict);
       return false;
@@ -684,7 +693,7 @@ class LinkServer {
   }
 
   static Future<bool> _isAsItWas(LinkFile file) async {
-    final now = await File(file.path).stat();
+    final now = await file.file.stat();
     return now.type == FileSystemEntityType.file &&
         now.size == file.bytes &&
         now.modified == file.changed;

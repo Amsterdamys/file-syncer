@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:screensync_protocol/protocol.dart';
 
+import 'content_file.dart';
 import 'file_names.dart';
 import 'in_app.dart';
 import 'recent_files.dart';
@@ -118,7 +119,12 @@ String? wholeFolderOf(List<PickedFile> files) {
   String? root;
   for (final picked in files) {
     final folder = picked.folder;
-    if (folder == null || picked.temporary) return null;
+    // A copy lies nowhere the app could come back to. A phone's file
+    // that is read through the folder the user picked does: it has its
+    // real path, though the app cannot read it by that.
+    final file = picked.file;
+    final there = file is ContentFile && file.address == null;
+    if (folder == null || (picked.temporary && !there)) return null;
     final parts = folder.split('/');
     String? dir = up(picked.file.path);
     for (var i = parts.length - 1; i > 0 && dir != null; i--) {

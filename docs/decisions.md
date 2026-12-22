@@ -74,7 +74,10 @@ this page disagree, this page is newer.
   - **The folder is used by its path,** with the all-files access the app
     already has, exactly like the first folder. So only a folder that has
     a path can be taken: the phone's own storage and its memory card. A
-    folder in a cloud is refused, and a sheet says so.
+    folder in a cloud is refused, and a sheet says so. *(Since
+    2026-12-22 the app has no all-files access: the folder is still used
+    by its path, and must be one Android lets the app save into. See "No
+    access to all files on Android, and no Recent files there".)*
   - **The folder is said once, by its row.** The notes under the settings
     no longer name it; the question about incoming files and the screen
     that asks for file access name the folder in force.
@@ -4575,3 +4578,76 @@ both changes below.
   still takes no connection at all, with or without it
   (`docs/open-items.md`, "The phone in the background").
 
+
+## No access to all files on Android, and no Recent files there (2026-12-22)
+
+The owner wants the app in Google Play. Google gives the permission for
+all files (`MANAGE_EXTERNAL_STORAGE`) only to the kinds of apps on its
+list, and sending files between devices is not one of them; the page
+Recent files cannot be without it. The owner: "since, anyway, we cannot
+avoid requesting all access to the files, then we can remove it now and
+also remove the recent files as well, since it's not gonna work." So it
+is an **owner's rule: the Android app asks for no access to all files,
+and has no Recent files.** A computer keeps Recent files. All that
+follows is the builder's call.
+
+- **Since Android 11 the app asks for no storage permission at all.** It
+  saves what it receives by a path, as before: Android lets an app make
+  files of every kind in `Download` and `Documents` and in the folders
+  inside them, and read and change the files it made itself. Up to
+  Android 10 a path into the shared storage needs the old permission
+  (`WRITE_EXTERNAL_STORAGE`, declared up to API 29, with
+  `requestLegacyExternalStorage`), which the first screen asks for as it
+  asked for the other one. Not seen on such a phone.
+- **What the app sends it reads with the leave the user gave by choosing
+  it,** not by a path: a document at its address (`content://…`), a
+  folder's files through the folder. Nothing is copied first, as an
+  iPhone must: a copy of a large film takes its time and its room. Only
+  a document whose size nobody says is still copied, and what another
+  app shares, whose leave ends when that app says so.
+- **The leave for a picked document is given to the app itself, not
+  kept.** What a chooser gives belongs to the screen that asked, and
+  goes when the app is swiped out of the recent apps, in the middle of
+  a send. `Documents.hold` gives it to the app as a whole (it lasts
+  until the phone restarts), and it is let go when the send's result is
+  gone. Leaves that outlast a restart are few (512 for an app since
+  Android 11, 128 before), and nothing would ever take them back for
+  files that were sent once.
+- **The folder of an auto-sync rule is the one leave that is kept,** and
+  it is let go only when its rule is gone. The phone is told which
+  folders the rules copy from only once they are known: told "none"
+  before the rules were read, it let go of every folder, and each rule
+  had to have its folder chosen again (found on the emulator that day).
+- **A rule that was made with access to all files has no leave.** It
+  says **Folder access lost**, and its folder is chosen again, once.
+  The app cannot do it for the user: a leave comes only from the
+  chooser. Android's chooser gives neither the whole storage nor
+  `Download` itself; a folder inside them is fine.
+- **The folder for received files must be one the app can save into,**
+  and the chooser cannot say which: a folder is tried when it is picked
+  (a half file is made there and taken away), and one that takes none
+  is refused with a sheet. A folder chosen earlier outside `Download`
+  and `Documents` takes nothing more: the app looks at its start
+  (Android 11 and newer) and says **Can't save to this folder. Choose
+  another one.** at once, not only after a device was turned away. It
+  does not move the folder by itself: where files go is the user's
+  choice, and files that went somewhere unasked seem lost. The chooser
+  keeps no leave to read that folder: files are only saved there.
+- **A file of another app that has the name of one that arrives is
+  neither replaced nor read:** the new one becomes `name (2)`, by the
+  rule as ever. The check for duplicates says of such a file that it
+  could not look: name and size match, its contents the app cannot
+  read.
+- **Small pictures of what the app cannot read are the phone's to
+  make:** of a picked document, of a picked folder's files, and of
+  another app's file that a record of Activity names (a photo that
+  auto-sync copied). A photo the app saved itself it still reads
+  itself.
+- **What is lost.** Recent files on the phone. And of a file that was
+  picked with **Files** or **Folders** Activity keeps no path, as on an
+  iPhone: its record has the sign of its kind in place of its picture,
+  no **View file**, and to send it again it is chosen again. A file
+  that auto-sync copied keeps all of that, through its folder's leave.
+- **Not done, by the owner's word ("Hold on yet"):** the app still
+  updates itself from GitHub, which a version for Google Play must not,
+  and there is no privacy policy.

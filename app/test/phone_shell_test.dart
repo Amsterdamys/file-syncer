@@ -185,6 +185,11 @@ void main() {
     late bool noticesAllowed;
     late int asked;
 
+    /// Whether the phone lets a file be saved into a folder, and which
+    /// folders it was tried with.
+    late bool savable;
+    late List<String> probed;
+
     /// What the phone's own part was told, without the gallery's share.
     List<MethodCall> told() => [
       for (final call in calls)
@@ -220,13 +225,19 @@ void main() {
       tmp = Directory.systemTemp.createTempSync('phone_shell_test');
       calls = [];
       picked = [];
+      probed = [];
       navigator = GlobalKey<NavigatorState>();
+      savable = true;
       shell = PhoneShell(
         navigator,
         onScreen: () => onScreen,
         allowNotices: () async {
           asked++;
           return noticesAllowed;
+        },
+        savable: (folder) {
+          probed.add(folder);
+          return savable;
         },
       );
       messenger.setMockMethodCallHandler(phoneChannel, (call) async {
@@ -347,36 +358,12 @@ void main() {
       expect(shell.sendsMedia, isTrue);
     });
 
-    test('recent files are those the phone\'s media store names, newest '
-        'first; more are asked for than are listed', () async {
-      final now = DateTime.now();
-      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
-        calls.add(call);
-        int ago(int minutes) =>
-            now.subtract(Duration(minutes: minutes)).millisecondsSinceEpoch;
-        return [
-          {
-            'path': '/storage/emulated/0/Download/a.pdf',
-            'bytes': 5,
-            'added': ago(9),
-            'modified': ago(90),
-          },
-          {
-            'path': '/storage/emulated/0/DCIM/Camera/b.jpg',
-            'bytes': 7,
-            'added': ago(3),
-            'modified': null,
-          },
-        ];
-      });
-      expect(shell.listsRecent, isTrue);
-      final found = await shell.recentFiles('/in');
-      expect(found.files.map((f) => (f.name, f.folder, f.bytes)), [
-        ('b.jpg', 'Camera', 7),
-        ('a.pdf', 'Download', 5),
-      ]);
-      expect(calls.single.method, 'recentFiles');
-      expect((calls.single.arguments as Map)['most'], greaterThan(300));
+    test('an Android phone lists no recent files: it would need access to '
+        'all files, which the app does not ask for', () async {
+      expect(shell.listsRecent, isFalse);
+      calls.clear();
+      expect((await shell.recentFiles('/in')).files, isEmpty);
+      expect(calls, isEmpty);
     });
 
     test('photos and videos come from the phone\'s photo picker, and are '
@@ -500,6 +487,31 @@ void main() {
       ]);
     });
 
+    group('canReceiveInto', () {
+      late Directory tmp;
+      setUp(() => tmp = Directory.systemTemp.createTempSync('receive-into'));
+      tearDown(() => tmp.deleteSync(recursive: true));
+
+      test('a folder that takes a file → yes, and nothing is left in it',
+          () {
+        expect(canReceiveInto(tmp.path), isTrue);
+        expect(tmp.listSync(), isEmpty);
+      });
+
+      test('a folder that is not there yet is made, as the first file '
+          'that arrives would make it', () {
+        final folder = Directory('${tmp.path}/Download/File Syncer');
+        expect(canReceiveInto(folder.path), isTrue);
+        expect(folder.existsSync(), isTrue);
+        expect(folder.listSync(), isEmpty);
+      });
+
+      test('a folder that cannot be made → no', () {
+        File('${tmp.path}/in-the-way').writeAsStringSync('x');
+        expect(canReceiveInto('${tmp.path}/in-the-way/sub'), isFalse);
+      });
+    });
+
     group('chooseFolder', () {
       Object? answer;
       setUp(() {
@@ -521,9 +533,41 @@ void main() {
           '/storage/emulated/0/Documents/Received',
         );
         expect(calls.single.method, 'pickFolder');
+        // Files are saved there by the folder's path: the phone need not
+        // keep any leave to read it.
         expect(calls.single.arguments, {
           'docId': 'primary:Download/File Syncer',
+          'read': false,
         });
+        // Whether files can be saved there was tried.
+        expect(probed, ['/storage/emulated/0/Documents/Received']);
+      });
+
+      testWidgets('a folder the phone lets the app save nothing into → '
+          'nothing, and a sheet says where it can save', (tester) async {
+        await pump(tester);
+        savable = false;
+        answer = {
+          'authority': 'com.android.externalstorage.documents',
+          'docId': 'primary:Pictures/Received',
+        };
+        final chosen = shell.chooseFolder(kPhoneFolder, en);
+        await tester.pumpAndSettle();
+        expect(find.text(en.folderUnusableTitle), findsOneWidget);
+        expect(find.text(en.folderNotSavableText), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(await chosen, isNull);
+        expect(probed, ['/storage/emulated/0/Pictures/Received']);
+      });
+
+      test('a chooser the phone does not have → nothing', () async {
+        messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+          throw PlatformException(code: 'no');
+        });
+        expect(await shell.chooseFolder(kPhoneFolder, en), isNull);
+        messenger.setMockMethodCallHandler(phoneChannel, null);
+        expect(await shell.chooseFolder(kPhoneFolder, en), isNull);
       });
 
       test('a chooser left without a choice → nothing', () async {
@@ -540,12 +584,14 @@ void main() {
         final chosen = shell.chooseFolder(kPhoneFolder, en);
         await tester.pumpAndSettle();
         expect(find.text(en.folderUnusableTitle), findsOneWidget);
-        expect(find.text(en.folderUnusableText), findsOneWidget);
+        expect(find.text(en.folderNotSavableText), findsOneWidget);
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
         expect(await chosen, isNull);
         expect(find.text(en.folderUnusableTitle), findsNothing);
         expect(find.text('home'), findsOneWidget);
+        // It has no path: nothing was tried.
+        expect(probed, isEmpty);
       });
     });
 

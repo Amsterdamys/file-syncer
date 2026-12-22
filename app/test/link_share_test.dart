@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
+import 'package:screensync/src/content_file.dart';
 import 'package:screensync/src/link_share.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/vpn.dart';
@@ -95,6 +97,28 @@ void main() {
         setup.files.first.changed,
         File('${folder.path}/Beach.jpg').lastModifiedSync(),
       );
+    });
+
+    test('a document of a phone, which has no path to be read by, is given '
+        'from where the phone reads it', () async {
+      final document = ContentFile.document(
+        const MethodChannel('test/link-documents'),
+        address: 'content://media/picker/0/media/7',
+        path: '/content/1/IMG_0001.jpg',
+        bytes: 4200,
+        modified: DateTime(2026, 5, 1, 12),
+      );
+      await links.share([PickedFile(document, temporary: true), put('a.txt')]);
+      final files = doors.last.setup.files;
+      expect(files.map((f) => (f.name, f.bytes)), [
+        ('IMG_0001.jpg', 4200),
+        ('a.txt', 10),
+      ]);
+      expect(files.first.source, same(document));
+      expect(files.first.changed, DateTime(2026, 5, 1, 12));
+      // A plain file is read by its path, as ever.
+      expect(files.last.source, isNull);
+      expect(files.last.file.path, '${folder.path}/a.txt');
     });
 
     test('names a file of a folder with its folder', () async {

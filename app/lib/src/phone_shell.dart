@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'content_file.dart';
 import 'design.dart';
 import 'in_app.dart';
 import 'recent_files.dart';
@@ -12,6 +13,8 @@ import 'settings.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
+import 'sync_scan.dart';
+import 'sync_store.dart' show SourceProblem, SyncFile;
 
 /// The channel that `MainActivity.kt` answers.
 const MethodChannel phoneChannel = MethodChannel('screensync/phone');
@@ -85,6 +88,76 @@ String? pickedFolder({required String authority, required String docId}) {
   return path.endsWith('/') ? path.substring(0, path.length - 1) : path;
 }
 
+/// Whether files that arrive can be saved into [folder]: it is made when
+/// it is not there, as the first file that arrives would make it, and
+/// then tried ([canSaveInto]).
+bool canReceiveInto(String folder) {
+  try {
+    Directory(folder).createSync(recursive: true);
+  } on FileSystemException {
+    return false;
+  }
+  return canSaveInto(folder);
+}
+
+/// Whether the phone lets the app save a file of any kind into [folder]
+/// by its path: a half file is made there and taken away again. Without
+/// access to all files that is so in Download and in Documents, and in
+/// the folders inside them; Pictures takes only pictures, and a folder
+/// of the app's own making beside them cannot be made at all.
+bool canSaveInto(String folder) {
+  final probe = File(
+    '$folder/File Syncer ${DateTime.now().microsecondsSinceEpoch}'
+    '.screensync.part',
+  );
+  try {
+    probe.createSync(exclusive: true);
+  } on FileSystemException {
+    return false;
+  }
+  try {
+    probe.deleteSync();
+  } on FileSystemException {
+    // It is taken away with the other half files, at the next start.
+  }
+  return true;
+}
+
+/// Tells the phone ([tell]) which folders auto-sync copies from, at once
+/// and whenever [changes] says that they may be others: those it copies
+/// from now ([sources]; `null` while nobody knows, as before the
+/// settings are read or when the database cannot be asked), and those it
+/// copied from before and no longer does. Returns what ends it.
+///
+/// Nothing is told while the folders are not known, and a folder is
+/// called gone only when it was one of them before: the phone lets go of
+/// the user's leave for a folder that is gone, and a rule without that
+/// leave copies nothing until its folder is chosen again.
+void Function() followSyncFolders({
+  required Listenable changes,
+  required List<String>? Function() sources,
+  required void Function(List<String> kept, List<String> gone) tell,
+}) {
+  var before = <String>{};
+  void look() {
+    final found = sources();
+    if (found == null) return;
+    final now = found.toSet();
+    if (now.length == before.length && now.containsAll(before)) return;
+    final gone = before.difference(now);
+    before = now;
+    tell([...now], [...gone]);
+  }
+
+  changes.addListener(look);
+  look();
+  return () => changes.removeListener(look);
+}
+
+/// Where the documents begin that have no path of their own: each is
+/// called `/content/<a number>/<its name>` here. Nothing lies there.
+const String kDocumentsRoot = '/content';
+
 /// What the phone calls itself in its own settings, e.g. "Xiaomi 11T Pro".
 Future<String> phoneDeviceName() async =>
     await phoneChannel.invokeMethod<String>('deviceName') ?? '';
@@ -125,8 +198,10 @@ class PhoneShell implements Shell {
     this.awake,
     this.busy,
     this.storage = '/storage/',
+    bool Function(String folder)? savable,
   }) : _onScreen = onScreen ?? _resumed,
        _allowNotices = allowNotices ?? _yes,
+       _savable = savable ?? canSaveInto,
        _inApp = InApp(navigator) {
     phoneChannel.setMethodCallHandler((call) async {
       switch (call.method) {
@@ -156,6 +231,42 @@ class PhoneShell implements Shell {
 
   /// Whether the user is looking at the app right now.
   final bool Function() _onScreen;
+
+  /// Whether a file of any kind can be saved into a folder by its path
+  /// ([canSaveInto]).
+  final bool Function(String folder) _savable;
+
+  /// The documents that were picked and are read at their addresses
+  /// (`content://…`), by what each is called here; the oldest first.
+  final _documents = <String, String>{};
+  int _document = 0;
+
+  /// The files that are read through a folder the user picked, by their
+  /// paths: the app cannot read them itself.
+  final _throughFolder = <String>{};
+
+  /// Of the files that were asked about: whether each is there and
+  /// cannot be opened by its path ([_shut]).
+  final _shutOrNot = <String, bool>{};
+
+  /// How many of each are remembered: enough for every list that is on
+  /// the screen, and the oldest go first.
+  static const _remembered = 20000;
+
+  /// Which version of Android this is (its API level: 30 is Android 11),
+  /// asked once; a phone that does not say is taken for a new one.
+  Future<int> sdk() async => _sdk ??= await _askSdk();
+  int? _sdk;
+
+  static Future<int> _askSdk() async {
+    try {
+      return await phoneChannel.invokeMethod<int>('sdk') ?? 36;
+    } on PlatformException {
+      return 36;
+    } on MissingPluginException {
+      return 36;
+    }
+  }
 
   /// Asks the system whether the app may show notifications.
   final Future<bool> Function() _allowNotices;
@@ -367,20 +478,56 @@ class PhoneShell implements Shell {
   @override
   Future<String> deviceName() => phoneDeviceName();
 
-  /// The system's folder chooser, opened at [current]. A folder the
-  /// phone cannot write to by a path is not taken, and a sheet says so.
+  /// The system's folder chooser, opened at [current], for a folder that
+  /// files are saved into. A folder that has no path, or into which the
+  /// phone lets the app save nothing by its path ([canSaveInto]), is not
+  /// taken, and a sheet says so.
   @override
   Future<String?> chooseFolder(String current, Strings s) async {
-    final picked = await phoneChannel.invokeMapMethod<String, Object?>(
-      'pickFolder',
-      {'docId': folderDocId(current)},
-    );
+    final path = await _pickFolder(current, read: false);
+    if (path == null) return null;
+    if (path.isNotEmpty && _savable(path)) return path;
+    await _sayUnusable(s, s.folderNotSavableText);
+    return null;
+  }
+
+  /// The system's folder chooser, opened at [current]: the path of the
+  /// folder that was picked, the empty string for one that has none (a
+  /// folder in a cloud), `null` when none was picked. With [keep] the app
+  /// may read the folder from now on, also after the phone restarts.
+  /// Without [read] the phone keeps no leave to read it at all: files are
+  /// only saved there, by the folder's path.
+  Future<String?> _pickFolder(
+    String current, {
+    bool keep = false,
+    bool read = true,
+  }) async {
+    final Map<String, Object?>? picked;
+    try {
+      picked = await phoneChannel.invokeMapMethod<String, Object?>(
+        'pickFolder',
+        {
+          'docId': folderDocId(current),
+          if (keep) 'keep': true,
+          if (!read) 'read': false,
+        },
+      );
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
     if (picked == null) return null;
-    final path = pickedFolder(
-      authority: picked['authority'] as String? ?? '',
-      docId: picked['docId'] as String? ?? '',
-    );
-    if (path != null) return path;
+    return pickedFolder(
+          authority: picked['authority'] as String? ?? '',
+          docId: picked['docId'] as String? ?? '',
+        ) ??
+        '';
+  }
+
+  /// Says that the folder that was picked can't be used, and why
+  /// ([text]); waits until that was read.
+  Future<void> _sayUnusable(Strings s, String text) async {
     final context = navigator.currentContext;
     if (context != null && context.mounted) {
       await showPanel<void>(
@@ -397,7 +544,7 @@ class PhoneShell implements Shell {
             ),
           ],
           child: Text(
-            s.folderUnusableText,
+            text,
             style: TextStyle(
               fontSize: 15,
               height: 1.45,
@@ -407,7 +554,6 @@ class PhoneShell implements Shell {
         ),
       );
     }
-    return null;
   }
 
   @override
@@ -479,16 +625,65 @@ class PhoneShell implements Shell {
   @override
   bool get revealsFiles => true;
 
+  /// Of a document that was picked the phone is asked by its address.
   @override
-  Future<Uint8List?> smallPicture(String path, int side) =>
-      pictureFrom(phoneChannel, path, side);
+  Future<Uint8List?> smallPicture(String path, int side) async {
+    final address = _documents[path];
+    if (address == null) return pictureFrom(phoneChannel, path, side);
+    try {
+      return await phoneChannel.invokeMethod<Uint8List>('smallPicture', {
+        'uri': address,
+        'side': side,
+      });
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Whether only the phone can make a picture of the file at [path],
+  /// also of a photo: a document that was picked, a file in a folder
+  /// that was picked, or any other file that is there and that the app
+  /// cannot open by its path (another app made it: a photo in a folder
+  /// auto-sync copies from, in a record of Activity).
+  bool pictureByPhone(String path) =>
+      _documents.containsKey(path) ||
+      _throughFolder.contains(path) ||
+      _shut(path);
+
+  /// Whether the file at [path] is there and the app cannot open it by
+  /// its path. Looked at once for each path: a list asks about each of
+  /// its rows whenever it is drawn.
+  bool _shut(String path) {
+    final known = _shutOrNot[path];
+    if (known != null) return known;
+    final shut = File(path).existsSync() && !_readable(path);
+    _shutOrNot[path] = shut;
+    _forget();
+    return shut;
+  }
 
   @override
   bool get opensFiles => true;
 
-  /// The app the phone has for such a file, or its question which one.
+  /// The app the phone has for such a file, or its question which one. A
+  /// document that was picked is opened at its address.
   @override
-  Future<bool> openFile(String path) => _withFile('openFile', path);
+  Future<bool> openFile(String path) async {
+    final address = _documents[path];
+    if (address == null) return _withFile('openFile', path);
+    try {
+      return await phoneChannel.invokeMethod<bool>('openFile', {
+            'uri': address,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 
   /// Only a phone that receives in the background has anything to notify
   /// about.
@@ -539,28 +734,172 @@ class PhoneShell implements Shell {
   @override
   bool get sendsMedia => true;
 
-  /// The system's folder chooser. A folder the phone cannot read by a
-  /// path (one in a cloud) gives no files.
+  /// The system's folder chooser. The phone's own part lists what lies
+  /// in the folder and reads it, with the leave the user gave by
+  /// choosing it: the app cannot, without access to all files. A folder
+  /// that has no path (one in a cloud) gives no files.
   @override
   Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {
-    final picked = await phoneChannel.invokeMapMethod<String, Object?>(
-      'pickFolder',
-      {'docId': null},
-    );
-    if (picked == null) return null;
-    final path = pickedFolder(
-      authority: picked['authority'] as String? ?? '',
-      docId: picked['docId'] as String? ?? '',
-    );
-    return path == null ? const [] : filesUnder(Directory(path));
+    final path = await _pickFolder('');
+    if (path == null) return null;
+    return path.isEmpty ? const [] : filesIn(path);
   }
 
+  /// The files of the folder at [path] and of every folder inside it, as
+  /// [filesUnder] gives them: each with the folder it lies in, sorted by
+  /// where they lie, nothing hidden. A folder the phone does not list
+  /// gives none.
+  Future<List<PickedFile>> filesIn(String path) async {
+    final listed = await _list(path);
+    final top = syncFolderName(path);
+    if (listed == null || top.isEmpty || top.startsWith('.')) return const [];
+    final rows = [
+      for (final row in listed.rows)
+        if (!row.parts.any((part) => part.isEmpty || part.startsWith('.')))
+          row,
+    ]..sort(_byPlace);
+    return [
+      for (final row in rows)
+        PickedFile(
+          _through('$path/${row.rel}', row.bytes, row.modified),
+          // Not a copy, and nothing the app could read later by itself.
+          temporary: true,
+          folder: [top, ...row.parts.take(row.parts.length - 1)].join('/'),
+          modified: row.modified > 0
+              ? DateTime.fromMillisecondsSinceEpoch(row.modified)
+              : null,
+        ),
+    ];
+  }
+
+  /// As a folder's entries lie when each folder is gone through by name.
+  static int _byPlace(_Listed a, _Listed b) {
+    for (var i = 0; i < a.parts.length && i < b.parts.length; i++) {
+      final order = a.parts[i].compareTo(b.parts[i]);
+      if (order != 0) return order;
+    }
+    return a.parts.length.compareTo(b.parts.length);
+  }
+
+  /// The file at [path] that the phone lists with [bytes] and [modified]:
+  /// read through the folder the user picked.
+  File _through(String path, int bytes, int modified) {
+    _throughFolder.add(path);
+    _forget();
+    return ContentFile.at(
+      phoneChannel,
+      path,
+      bytes: bytes,
+      modified: modified > 0
+          ? DateTime.fromMillisecondsSinceEpoch(modified)
+          : null,
+    );
+  }
+
+  /// Lets the oldest of what is remembered go, once there is too much.
+  void _forget() {
+    while (_documents.length > _remembered) {
+      _documents.remove(_documents.keys.first);
+    }
+    while (_throughFolder.length > _remembered) {
+      _throughFolder.remove(_throughFolder.first);
+    }
+    while (_shutOrNot.length > _remembered) {
+      _shutOrNot.remove(_shutOrNot.keys.first);
+    }
+  }
+
+  /// What the phone's own part lists in the folder at [path]; `null`
+  /// when it does not answer.
+  Future<_Listing?> _list(String path) async {
+    final Map<String, Object?>? said;
+    try {
+      said = await phoneChannel.invokeMapMethod<String, Object?>('docList', {
+        'path': path,
+      });
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+    if (said == null) return null;
+    final problem = said['problem'];
+    if (problem != null) {
+      return _Listing(
+        const [],
+        problem: problem == 'gone' ? SourceProblem.gone : SourceProblem.noAccess,
+      );
+    }
+    final names = said['names'];
+    final bytes = said['bytes'];
+    final modified = said['modified'];
+    if (names is! List || bytes is! List || modified is! List) return null;
+    final rows = <_Listed>[];
+    for (var i = 0; i < names.length; i++) {
+      final name = names[i];
+      final size = i < bytes.length ? bytes[i] : null;
+      final at = i < modified.length ? modified[i] : null;
+      if (name is! String || size is! int) continue;
+      rows.add(_Listed(name, size, at is int ? at : 0));
+    }
+    return _Listing(rows, complete: said['complete'] != false);
+  }
+
+  /// Looks into the folder of an auto-sync rule, as [scanSyncFolder]
+  /// does where the app can read a folder by itself: the phone's own
+  /// part lists it. Without the user's leave for the folder nothing is
+  /// known of it ([SourceProblem.noAccess]): it is chosen again.
+  Future<ScanResult> scanFolder(
+    String path, {
+    Set<String> skip = const {},
+  }) async {
+    final listed = await _list(path);
+    if (listed == null) {
+      return const ScanResult({}, problem: SourceProblem.noAccess);
+    }
+    if (listed.problem != null) {
+      return ScanResult(const {}, problem: listed.problem);
+    }
+    var top = path;
+    while (top.length > 1 && top.endsWith('/')) {
+      top = top.substring(0, top.length - 1);
+    }
+    final files = <String, SyncFile>{};
+    for (final row in listed.rows) {
+      if (row.parts.length - 1 > kSyncMaxDepth) continue;
+      if (row.parts.any(syncLeavesOut)) continue;
+      if (skip.contains('$top/${row.rel}')) continue;
+      files[row.rel] = SyncFile(row.rel, row.bytes, row.modified);
+    }
+    return ScanResult(files, complete: listed.complete);
+  }
+
+  /// The file at [path] in the folder of an auto-sync rule: read by the
+  /// phone's own part, and asked about each time, as it is then.
+  File sourceFile(String path) => ContentFile.at(phoneChannel, path);
+
+  /// Tells the phone which folders the auto-sync rules copy from
+  /// ([kept]): it keeps the user's leave for those also after a restart.
+  /// For the folders they copied from before and no longer do ([gone])
+  /// it lets go of the leave it kept, unless one of [kept] needs it.
+  Future<void> keepFolders(
+    List<String> kept, {
+    List<String> gone = const [],
+  }) => _tell('docFolders', {'kept': kept, 'gone': gone});
+
   /// The system's folder chooser, for the folder an auto-sync rule
-  /// copies from: its path, which the phone reads by itself (the app has
-  /// access to all files). A folder without a path (one in a cloud) is
-  /// not taken, and a sheet says so, as for the receiving folder.
+  /// copies from: its path. The phone keeps the user's leave for it, so
+  /// that its own part can list and read the folder from now on, also
+  /// after a restart. A folder without a path (one in a cloud) is not
+  /// taken, and a sheet says so.
   @override
-  Future<String?> chooseFolderToSync(Strings s) => chooseFolder('', s);
+  Future<String?> chooseFolderToSync(Strings s) async {
+    final path = await _pickFolder('', keep: true);
+    if (path == null) return null;
+    if (path.isNotEmpty) return path;
+    await _sayUnusable(s, s.folderUnusableText);
+    return null;
+  }
 
   /// Nothing is dragged onto a phone's app.
   @override
@@ -574,19 +913,14 @@ class PhoneShell implements Shell {
   @override
   Future<List<PickedFile>> chooseMediaToSend(Strings s) => _pick('pickMedia');
 
+  /// Android lets an app see which files there are only with access to
+  /// all files, which the app does not ask for (the owner, 2026-12-22).
   @override
-  bool get listsRecent => true;
+  bool get listsRecent => false;
 
-  /// Out of the system's media store, which knows every file of the
-  /// shared storage; [received] is among them. More than are listed are
-  /// asked for, since some of them are left out.
   @override
-  Future<RecentFound> recentFiles(String received) async => recentOfRows(
-    await phoneChannel.invokeListMethod<Object?>('recentFiles', {
-          'most': kRecentMost * 3,
-        }) ??
-        const [],
-  );
+  Future<RecentFound> recentFiles(String received) async =>
+      const RecentFound([]);
 
   /// What the chooser behind [method] gave, each as a file that can be
   /// read: by its own path, or as a copy.
@@ -601,7 +935,7 @@ class PhoneShell implements Shell {
     }
     final files = <PickedFile>[];
     for (final document in picked) {
-      final file = await _fileOf(document);
+      final file = await _fileOf(document, atAddress: true);
       // One that can't be read at all is left out; the others are still
       // sent.
       if (file != null) files.add(file);
@@ -610,14 +944,21 @@ class PhoneShell implements Shell {
   }
 
   /// [document], as the phone's own part describes it, as a file that
-  /// can be read: by its own path, or as a copy (before one is made,
-  /// [onCopy] hears of it); `null` when it cannot be read at all. With
-  /// [within], its own path counts only when it lies under that folder
-  /// and names no way out of it.
+  /// can be read: by its own path; else, with [atAddress], at its address
+  /// when the phone says its size ([ContentFile]: nothing is copied);
+  /// else as a copy (before one is made, [onCopy] hears of it). `null`
+  /// when it cannot be read at all. With [within], its own path counts
+  /// only when it lies under that folder and names no way out of it.
+  ///
+  /// The app reads by a path only what it saved itself. What was picked
+  /// in a chooser stays readable at its address until the phone
+  /// restarts; what another app shared only while that app allows it,
+  /// so it is copied at once.
   Future<PickedFile?> _fileOf(
     Map<Object?, Object?> document, {
     String? within,
     void Function()? onCopy,
+    bool atAddress = false,
   }) async {
     String? field(String key) {
       final value = document[key];
@@ -634,7 +975,26 @@ class PhoneShell implements Shell {
         (within == null ||
             (path.startsWith(within) && !path.split('/').contains('..')));
     if (allowed && _readable(path)) return PickedFile(File(path));
-    // No path of its own (a cloud document, say): send a copy.
+    final at = document['modified'];
+    final day = at is int && at > 0
+        ? DateTime.fromMillisecondsSinceEpoch(at)
+        : null;
+    final address = field('uri');
+    final bytes = document['bytes'];
+    if (atAddress && address != null && bytes is int && bytes >= 0) {
+      final file = ContentFile.document(
+        phoneChannel,
+        address: address,
+        path: _documentPath(field('name') ?? 'file'),
+        bytes: bytes,
+        modified: day,
+      );
+      _documents[file.path] = address;
+      _forget();
+      // Not a copy, and nothing the app could read again later.
+      return PickedFile(file, temporary: true, modified: day);
+    }
+    // Nobody says how long it is (a cloud document, say): send a copy.
     onCopy?.call();
     try {
       final copy = await phoneChannel.invokeMethod<String>('copyToCache', {
@@ -644,14 +1004,7 @@ class PhoneShell implements Shell {
       if (copy == null) return null;
       // The copy is new; the day is that of what it was made from, where
       // the phone knows it.
-      final at = document['modified'];
-      return PickedFile(
-        File(copy),
-        temporary: true,
-        modified: at is int && at > 0
-            ? DateTime.fromMillisecondsSinceEpoch(at)
-            : null,
-      );
+      return PickedFile(File(copy), temporary: true, modified: day);
     } on PlatformException {
       return null;
     } on MissingPluginException {
@@ -666,6 +1019,16 @@ class PhoneShell implements Shell {
     } on FileSystemException {
       return false;
     }
+  }
+
+  /// What a document called [name] that has no path is called by here: a
+  /// place nothing lies at, in a folder of its own, so that two
+  /// documents of one name stay two.
+  String _documentPath(String name) {
+    final plain = name
+        .replaceAll(RegExp(r'[/\\\x00-\x1f]'), '_')
+        .trim();
+    return '$kDocumentsRoot/${++_document}/${plain.isEmpty ? 'file' : plain}';
   }
 
   @override
@@ -744,4 +1107,24 @@ class PhoneShell implements Shell {
     _noticed = notice != null && notice() ? notice : null;
     if (before != null && _noticed == null) _cancelNotice('text');
   }
+}
+
+
+/// One file as the phone's own part lists it in a folder: its place
+/// inside the folder ([rel], its [parts] joined with `/`), its size and
+/// when it was last changed, in milliseconds.
+class _Listed {
+  _Listed(this.rel, this.bytes, this.modified) : parts = rel.split('/');
+  final String rel;
+  final List<String> parts;
+  final int bytes;
+  final int modified;
+}
+
+/// What the phone's own part lists in a folder: its files, or why none.
+class _Listing {
+  const _Listing(this.rows, {this.problem, this.complete = true});
+  final List<_Listed> rows;
+  final SourceProblem? problem;
+  final bool complete;
 }

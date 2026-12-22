@@ -1,9 +1,10 @@
 /// The files that came to this device or were changed on it last, whatever
 /// kind they are: what the page **Recent files** lists (`recent_page.dart`).
 ///
-/// An Android phone asks the system's media store ([recentOfRows]); a
-/// computer looks into the user's own folders ([recentInFolders]). Nothing
-/// of it is kept.
+/// A computer looks into the user's own folders ([recentInFolders]).
+/// Nothing of it is kept. A phone has no such list: neither Android nor
+/// iOS shows an app which files there are (Android only with access to
+/// all of them, which the app does not ask for).
 library;
 
 import 'dart:io';
@@ -124,32 +125,6 @@ List<RecentFile> _newest(List<RecentFile> files, int most) {
     return byTime != 0 ? byTime : a.path.compareTo(b.path);
   });
   return files.length > most ? files.sublist(0, most) : files;
-}
-
-/// What an Android phone's media store says of its files ([rows]: `path`,
-/// `bytes`, and `added` and `modified` in milliseconds), as a list.
-RecentFound recentOfRows(
-  List<Object?> rows, {
-  DateTime? now,
-  int most = kRecentMost,
-}) {
-  final at = now ?? DateTime.now();
-  final files = <String, RecentFile>{};
-  // A file may say any number, also one that no calendar has.
-  DateTime? time(Object? ms) => ms is int && ms > 0 && ms <= 8640000000000000
-      ? DateTime.fromMillisecondsSinceEpoch(ms)
-      : null;
-  for (final row in rows) {
-    if (row is! Map) continue;
-    final path = row['path'];
-    final bytes = row['bytes'];
-    if (path is! String || bytes is! int || bytes <= 0) continue;
-    if (recentLeavesOut(path)) continue;
-    final when = recentTime(at, [time(row['added']), time(row['modified'])]);
-    if (when == null) continue;
-    files[path] = RecentFile(path: path, bytes: bytes, at: when);
-  }
-  return RecentFound(_newest(files.values.toList(), most));
 }
 
 /// The newest files of [folders] and all below them. It reads names,
