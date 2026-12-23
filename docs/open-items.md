@@ -4110,9 +4110,17 @@ window and a real Windows window with the fix.
   open port, none answered, from the Mac or through `adb forward`). The
   Mac's own part held: the batch was saved, written into Activity, and
   Finder showed the folder in the same second (the system's log). So
-  both reports are this entry. The owner was given the phone's switches
-  to try (App launch by hand, the app locked in the recent apps); the
-  outcome is not known yet.
+  both reports are this entry. **The phone's switch cures the freeze**
+  (measured the same evening, after the owner set Settings → Apps → App
+  launch → File Syncer to manage manually, all three switches on): with
+  the screen off and locked the app was not frozen (`cgroup.freeze` 0),
+  answered over the Wi-Fi four times in half a minute, and the phone's
+  power manager no longer lists it (`dumpsys pgservice`,
+  `ProxyJobList`). **Not seen yet:** a night without the phone ending
+  the app for memory, the app starting by itself after a restart of the
+  phone, and a screenshot that comes to the Mac with the phone locked.
+  The app and the README still do not tell a HONOR's owner of the
+  switch.
 - **The owner's Xiaomi phone is not found while its screen is locked**
   (owner's report, 2026-12-01). Not measured. Either Xiaomi stops the app
   like HONOR does, or it is the missing multicast lock below. The receiver

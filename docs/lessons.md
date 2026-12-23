@@ -211,7 +211,9 @@ and the bearer are, and no command here may print them.
   granted. An exemption from battery optimisation changed nothing. The
   suspected way out is the phone's own switch, which adb cannot read or
   set: Settings → Apps → App launch → File Syncer → manage manually, with
-  "Run in background" on. Not confirmed yet (see `docs/open-items.md`).
+  "Run in background" on. **Confirmed on 2026-12-23** (MagicOS 11,
+  Android 17): with it the app stays unfrozen and answers with the
+  screen off, and is gone from `ProxyJobList`.
   The same on 2026-12-07 with version 1.2.0 (MagicOS 11): frozen between
   4 and 8 seconds after Home. The phone's own power manager shows that
   it has the app in hand: `adb shell dumpsys pgservice` lists it under
