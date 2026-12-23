@@ -4099,6 +4099,20 @@ window and a real Windows window with the fix.
   yet no connection to the app at all while the screen was off; woken to
   the lock screen, it answered at once. The same with and without the
   multicast lock (wireless debugging held one of its own).
+  Reported by the owner on 2026-12-23 (test version 2.7.9): the Mac
+  does not see the HONOR, and screenshots of an auto-sync folder do not
+  come by themselves. Seen that evening: the phone had ended the app at
+  08:30 (`iAwareR[LowMem](fg-service)`, as on 2026-12-21 and
+  2026-12-22) and nothing started it again for fourteen hours; three
+  screenshots taken at 22:16 to 22:17 went only when the owner opened
+  the app at 22:18; with Settings in front a minute later the app was
+  frozen again (`cgroup.freeze` 1, thirteen connections waiting at the
+  open port, none answered, from the Mac or through `adb forward`). The
+  Mac's own part held: the batch was saved, written into Activity, and
+  Finder showed the folder in the same second (the system's log). So
+  both reports are this entry. The owner was given the phone's switches
+  to try (App launch by hand, the app locked in the recent apps); the
+  outcome is not known yet.
 - **The owner's Xiaomi phone is not found while its screen is locked**
   (owner's report, 2026-12-01). Not measured. Either Xiaomi stops the app
   like HONOR does, or it is the missing multicast lock below. The receiver

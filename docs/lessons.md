@@ -217,6 +217,13 @@ and the bearer are, and no command here may print them.
   it has the app in hand: `adb shell dumpsys pgservice` lists it under
   `ProxyJobList`. The frozen flag is read with the process's numbers
   from `adb shell 'ps -A -o PID,UID,NAME | grep screensync'`.
+- **Who ended the app, and when:** `adb shell dumpsys activity exit-info
+  dev.screensync.screensync` keeps the last sixteen ends with their
+  reasons. On the HONOR `iAwareR[LowMem](fg-service)` is the phone's own
+  memory manager ending the app, foreground service and all; nothing
+  starts it again. A frozen app shows in `adb shell netstat -ltn` too:
+  the listening port has a number in its second column, the connections
+  that wait and are never taken.
 - **How to see whether a phone's receiver is alive,** without the token:
   `adb forward tcp:18765 tcp:8765`, then `curl -m 3 -s -o /dev/null -w
   '%{http_code}' http://127.0.0.1:18765/x`. `404` means the receiver
@@ -1444,6 +1451,10 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   of. Ask for a number (`| grep -c …`) or for one named field, and keep
   identifiers inside the script that needs them.
 
+- **In zsh `log` is the shell's own command,** not macOS's: `log show …`
+  ends with "too many arguments". Write `/usr/bin/log show --start … --end
+  … --info --predicate 'process == "Finder"'`: that is how to see
+  afterwards whether Finder was asked to show a folder at a given second.
 - **zsh does not split variables into words.** `E="-s emulator-5584";
   adb $E shell` fails with "-s requires an argument". Use
   `export ANDROID_SERIAL=…` or a function: `a(){ adb -s <serial> "$@"; }`.
