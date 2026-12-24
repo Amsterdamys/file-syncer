@@ -4,6 +4,41 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-22. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Auto-sync on the HONOR copies nothing: Android lists every folder as empty there; not solved (2026-12-24)
+
+The owner took three screenshots on the HONOR (test version 2.7.9) at
+07:54; none reached the Mac, also not after the app was opened.
+
+**Seen on the HONOR** (MagicOS 11, Android 17, up for 15 days):
+
+- The app ran for ten hours, was not frozen, answered the Mac, showed
+  the Mac as Online, and held its leave for both folders. The rule
+  said **Active · Up to date · Last checked just now**, with the three
+  files in the folder.
+- A small picture put into the folder over `adb` did not go either: it
+  is not about who made the files.
+- **Android's own folder chooser shows the whole storage as empty**:
+  "No items" and "Can't use this folder" for the top of the phone, for
+  `Pictures` and for `Pictures/Screenshots`. The app asks the same
+  service (`com.android.externalstorage`) for a rule's folder, gets an
+  empty list without an error, and so finds nothing new.
+- The phone ended that service for memory at 23:11 and 23:13 the
+  evening before (`iAwareR[LowMem]`); the last file of the rule went at
+  22:27. Ending it once more (`am kill`) did not help: the new one
+  lists nothing as well.
+- Nothing was saved twice or lost: the files stay on the phone.
+
+**Not known:** why the service sees nothing, and whether a restart of
+the phone brings it back (the owner was asked to restart it). Whether
+it comes again afterwards.
+
+**Not built:** the app takes an empty list for the truth and says "Up
+to date". A folder that had files and suddenly has none could be shown
+as "cannot be read now" instead. Before 2.7.9 the app read the folder
+by its path and did not depend on this service: this is a cost of
+giving up the access to all files, and it weighs on the decision for
+Google Play.
+
 ## No access to all files on Android, no Recent files there: built, a test version on four devices, not published (2026-12-22)
 
 `docs/decisions.md`, "No access to all files on Android, and no Recent

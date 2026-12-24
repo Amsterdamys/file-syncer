@@ -385,6 +385,18 @@ and the bearer are, and no command here may print them.
 Seen on the emulator (Android 15) and on a Xiaomi (MIUI), with the
 permission for all files taken out of the app.
 
+- **An empty folder may be Android's fault, not the folder's.** On the
+  HONOR on 2026-12-24 a rule said "Up to date" while new files lay in
+  its folder: the system's service for folders
+  (`com.android.externalstorage`) listed every folder as empty, without
+  an error. The quick proof is the system's folder chooser itself
+  (**Folders** on Home opens it): "No items" at the top of the phone
+  means the service, not the app. `adb shell content query` on the
+  children of a folder proved nothing: it was empty on that HONOR and
+  gave an error on the Xiaomi, and what it gives on a healthy HONOR is
+  not known. `dumpsys activity exit-info
+  com.android.externalstorage` tells when the phone ended the service.
+
 - **What a path still does.** The app makes files of every kind, and
   folders, in `Download` and `Documents` and in the folders inside
   them. In `DCIM` and `Pictures` it makes only pictures and films: a
