@@ -34,7 +34,7 @@ reaches strangers with the next release: `docs/releasing.md`.
 | `docs/lessons.md` | What went wrong before and how it was solved: macOS, Android, Flutter, the network, the shell. Also the recipes for checking a build on real devices. |
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
 | `docs/releasing.md` | How a version is published, and the three keys that must never change or be lost. Read before building anything that is given to people. |
-| [Design handoff](designs/README.md) | The approved [mobile](designs/mobile/GUIDE.md) and [desktop](designs/desktop/GUIDE.md) designs, [implementation checklist](designs/FEATURES.md) and [markable screens](designs/review/index.html). |
+| [Designs](designs/README.md) | Where the current design (V03 Soft Colors, with the packages for Activity, auto-sync folders, the order of the devices, the check for duplicates and the tutorial) is kept, and the pictures of the apps as they are. |
 | [File Syncer video skill](.agents/skills/file-syncer-video/SKILL.md) | Use `$file-syncer-video` when reviewing, changing, translating or exporting the animated tutorial. It covers the approved direction, source files, render commands and playback checks. |
 | `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
 
@@ -91,13 +91,13 @@ reaches strangers with the next release: `docs/releasing.md`.
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
   and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
   check the Swift part by running the app).
-- `designs/mobile/` and `designs/desktop/`: approved editable interfaces. Start at
-  [the handoff](designs/README.md) for screen references and native checks.
-  `designs/redesign/` is the earlier Android and Mac study.
-  `designs/screenshots/` holds pictures of the apps as they are (taken
-  2026-12-14, what became 2.2.0; Home looks different since 2.6.0, with
-  **Recent files** and **By link**): `mobile/` the phone, `desktop/` the
-  Mac, with a page that says what each shows and how it was taken.
+- `designs/screenshots/` holds pictures of the apps as they are, with a
+  page that says what each shows and how it was taken.
+  `designs/redesign/assets/` holds the three drawings every icon is made
+  from. The current design (V03 Soft Colors, 14 and 15 December 2026)
+  is too large for git: [the designs' page](designs/README.md) says
+  where it is. The designs before it were removed on 2026-12-24; the
+  one of 11 December is in the history.
 - [`designs/video/`](designs/video/README.md) holds the editable tutorial,
   Full HD masters and offline player. [`app/assets/tutorial/`](app/assets/tutorial/manifest.json)
   holds the smaller playback copies. When changing a demonstrated flow, flag

@@ -4,8 +4,7 @@
 #   designs/redesign/assets/app-icon.svg        the app icon
 #   designs/redesign/assets/app-icon-ios.svg    the iPhone and iPad icon
 #   designs/redesign/assets/status-symbol.svg   the Mac's menu bar symbol
-# These three are the masters. designs/mobile/assets/app-icon.svg is a copy
-# of the first and must stay identical to it (the script stops if not).
+# These three are the masters.
 # It writes the Mac icon set, the Mac menu bar symbol, the Android launcher
 # pictures (Android 7 and older) and the Windows icon file, then runs
 # tool/make_ios_icon.sh for the iPhone and iPad. Run it from anywhere; it
@@ -20,10 +19,6 @@ set -eu
 cd "$(dirname "$0")/.."
 icon=designs/redesign/assets/app-icon.svg
 symbol=designs/redesign/assets/status-symbol.svg
-if ! cmp -s "$icon" designs/mobile/assets/app-icon.svg; then
-  echo "designs/mobile/assets/app-icon.svg differs from $icon" >&2
-  exit 1
-fi
 work=$(mktemp -d)
 # The folder goes also when the script is stopped (dash does not run the
 # EXIT trap for a signal).

@@ -11,9 +11,9 @@ was tried only in Apple's simulator so far;
 [it has to be built from the code](#5-an-iphone-or-ipad).
 
 <p>
-  <img src="designs/redesign/screens/phone-01-home.png" alt="The phone's main screen" width="230">
+  <img src="designs/screenshots/mobile/android-home.png" alt="The phone's main screen" width="230">
   &nbsp;&nbsp;
-  <img src="designs/redesign/screens/mac-01-window.png" alt="The Mac's window" width="330">
+  <img src="designs/screenshots/desktop/mac-home.png" alt="The Mac's window" width="330">
 </p>
 
 - **Files**: pick any files, look at the list, tap **Send**; they land

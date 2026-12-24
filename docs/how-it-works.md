@@ -406,8 +406,7 @@ running app to quit, replaces it and starts it again.
 Three drawings in `designs/redesign/assets/` are the masters: `app-icon.svg`
 (the app icon; its tile fills 928 of its 1024), `app-icon-ios.svg` (the
 iPhone and iPad icon) and `status-symbol.svg` (the Mac's menu bar symbol,
-drawn with `currentColor`). `designs/mobile/assets/app-icon.svg` is a copy
-of the first and must stay identical (the script stops if it is not).
+drawn with `currentColor`).
 `tool/make_icons.sh` draws every picture from them, from the repository root or any folder:
 
 - Mac `AppIcon.appiconset` (7 sizes, 16 to 1024): the drawing at 910/1024 of
