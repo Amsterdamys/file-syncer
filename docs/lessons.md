@@ -2365,6 +2365,38 @@ no room for a throwaway Mac build and no devices were played:
   tags of the pictures' page,** by the pattern of their names: keep
   both in step when the names change.
 
+What the pictures of 2026-12-24 needed, when all were painted (a
+small `Stage` and scenes that run as widget tests, the phone's bars
+drawn by the stage itself):
+
+- **A photo's small picture needs several turns of real clock and
+  frame.** `FileImage` reads its file in steps: one
+  `tester.runAsync` with a pump leaves the drawn sign. Five or six
+  rounds show the photo; the picture cache then carries over to the
+  later scenes of the same file. A film's picture comes from
+  `FakeShell.pictures` and is there at once.
+- **A language of `null` in the settings is the build Mac's own:**
+  name `'en'` in every scene.
+- **`tester.ensureVisible` scrolls its target to the top** even when it
+  is in sight, and every later picture is shifted: call it only for
+  what lies under the fold.
+- **An iPhone's texts ask for `CupertinoSystemText` and
+  `CupertinoSystemDisplay`:** load the Mac's `SFNS.ttf` under both
+  names, or every word is blocks.
+- **Pages that find the auto-sync engine need `AutoSyncScope` inside
+  `home:`,** with a `Navigator` of its own, when the stage builds the
+  `MaterialApp`.
+- **A device's picture comes from `app.sawDevice(peer, type: …)`,**
+  "12 min ago" from `FakeSend(app, now: app.now)`, the card **Missing a
+  device?** from `connection: quietTools()`, the Mac's drop box from
+  `fakeShell.drops`, and a Mac is a Mac only with
+  `Settings.deviceType` set to `DeviceType.pc`.
+- **Two scene files that write one picture name overwrite each other
+  silently:** paint each file into a folder of its own and compare the
+  names before merging.
+- **Ask how many pictures are wanted before painting.** Every state of
+  every page came to 972; the owner wanted one of each page, 38.
+
 What the pictures of 2026-12-14 needed, when all but eight were painted
 (two hundred of them, in a quarter of an hour of test runs):
 

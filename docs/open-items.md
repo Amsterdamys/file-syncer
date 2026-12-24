@@ -881,46 +881,49 @@ Known and left:
 - Text that runs right to left would have the arrows of Alt the wrong
   way round; no such language is offered.
 
-## The pictures of 2026-12-14 are nearly all painted
+## The pictures of 2026-12-24: one of each page, all painted
 
-`designs/screenshots/` holds 110 pictures of the phone and 117 of the
-Mac since 2026-12-14, of the branch `tutorial` (what was built after
-2.1.2, not published); its page says of each how it was made. Left
-behind:
+`designs/screenshots/` holds 19 pictures of the phone and 19 of the Mac
+since 2026-12-24, of the branch `tutorial` (test version 2.7.9); its
+page says what each shows. Left behind:
 
-- **No transfer, no review and no list of found devices is a real
-  capture.** 8 phone pictures are captures from the emulator (the page
-  that asks for access to files, the first start, the six digits and
-  the name with their keyboards, Home with no device, the settings,
-  Android's chooser with File Syncer in it, a shared text held on
-  Home); the other 102 and every Mac picture are painted from a
-  throwaway widget test with the fakes. A painted picture shows how a
-  screen looks in a state, not that the app gets there.
-- **The Mac pictures have no title bar,** and the menu bar's icon, its
-  menu and the notifications are not pictured. They need a throwaway
-  copy of the Mac app (`docs/lessons.md`, "Take pictures for
-  `designs/`").
-- **Not pictured on the phone:** the notifications, the pull down's
-  turning sign, a phone held sideways (but the film's page), the share
-  sheet of another app (only the plain chooser that `adb` brings up),
-  the update while it downloads.
-- **Windows, the iPhone and the iPad** have no pictures at all.
-- **Seen while painting, no defect:** in Russian the phone's **Stop
-  sending** button takes two lines ("Остановить отправку"); a tile
-  named "Windows laptop" takes two lines in the window at 810 wide.
-- **The tutorial film is the one thing that still shows the old app:**
-  the old Home, the old review, the old names; its first picture (on
-  the film's page in the pictures) still says "From phone to PC,
-  Android to Windows in 5 steps". The entries below say where.
-- **`designs/file-syncer-design-handoff.zip` still holds the pictures
-  of 1.5.9** and their old page. It was not packed again:
-  `python3 designs/package_handoff.py --check` stops at
-  `designs/FEATURES.md`, which points at `app/lib/src/text.dart`, a
-  file that is not there (seen again 2026-12-14, not looked into). The
-  script takes the pictures' names from the `<img>` tags of the
-  pictures' page, so it will pack the new set.
-- **The design guides no longer link the captures of 1.5.9** that they
-  compare the design with: those are in the history only.
+- **Every picture is painted,** none is a capture: a painted picture
+  shows how a page looks in a state, not that the app gets there. The
+  phone's status bar is drawn by the test, the Mac has no title bar.
+- **One state of each page, light, English.** The dark look, Russian,
+  Serbian, errors, questions and empty lists are not pictured, nor
+  Windows, the iPhone and the iPad.
+- **The tutorial film still shows the old app** (the entries below say
+  where).
+
+**Seen while every state was painted that day (972 pictures, not kept);
+nothing of it was changed:**
+
+- The Mac's guide says "Tap" in its part about Activity, "click"
+  everywhere else.
+- On the Mac at 810 wide: the sum at the foot of a review with two
+  devices and copies breaks between a number and its unit ("1.2" /
+  "GB to skip"); "Wi-Fi" breaks at its hyphen in the advice of Check
+  connection; in Russian the control **All / Sent / Received** of
+  Activity stands as three rows.
+- In the small Mac window the dashed frame "Or drag files and folders
+  into this window" is about 15 points wider than the tiles above it.
+- A file with a **Resend** button shows the drawn sign in place of its
+  own small picture (`_withAction` in `transfer_detail.dart` gives
+  `FileThumb` no source).
+- "update File Syncer there" begins in lower case where it stands alone
+  on a tile.
+- Settings → App: the note under **Activity history** touches the
+  **Logs** card.
+- The editor of an auto-sync folder shows a laptop sign beside every
+  device under **Copy to**, also beside a phone.
+- Settings' row **Auto-sync folders** names the first folder that is
+  not well, not the worst one; a rule whose device is away with files
+  waiting still says "All connected devices are up to date".
+- In Activity the line of one file repeats the whole transfer's count
+  ("2 failed"), and with the small pictures turned off a film gets the
+  photo's sign.
+- In Russian the phone's **Stop sending** button still takes two lines.
 
 ## A device that cannot be reached is offline at once: seen on no device (2026-12-14)
 
