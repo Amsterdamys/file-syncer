@@ -152,7 +152,10 @@ void main() {
         find.text('Auto-sync: 1 folder · Needs attention'),
         findsOneWidget,
       );
-      expect(colourOf(tester), Palette.light.warning);
+      // The warning that words on Home's wash are written in: deeper
+      // than the one of a card.
+      expect(colourOf(tester), Palette.light.warningOnWash);
+      expect(Palette.light.warningOnWash, isNot(Palette.light.warning));
     });
   }
 

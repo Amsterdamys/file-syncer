@@ -43,15 +43,42 @@ class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
     quitItem = quit
   }
 
-  /// Puts the menu bar menu, and the app menu's Settings…, into the app's
-  /// language. The rest of the app menu stays in English.
-  func setMenu(open: String, showFolder: String, settings: String, quit: String) {
+  /// Puts the menu bar menu, the app menu's Settings… and the rest of the
+  /// Mac's own menus into the app's language. `titles` has the words of
+  /// those menus, each item by the name of what it does (`hide:`), each
+  /// menu as `menu:` and the English title it was made with.
+  ///
+  /// Left to macOS, which names them itself: the app's own menu (the
+  /// app's name), what it puts into Services, Window and Help, and
+  /// Enter Full Screen, which it turns into Exit Full Screen.
+  func setMenu(open: String, showFolder: String, settings: String, quit: String,
+               titles: [String: String]) {
     openItem?.title = open
     showFolderItem?.title = showFolder
     quitItem?.title = quit
     for item in NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
     where item.action == #selector(openSettings(_:)) {
       item.title = settings
+    }
+    name(NSApp.mainMenu, titles)
+  }
+
+  private func name(_ menu: NSMenu?, _ titles: [String: String]) {
+    for item in menu?.items ?? [] {
+      if let submenu = item.submenu {
+        // The English title is kept on the item: it is what the menu is
+        // known by after its title has changed.
+        let made = item.representedObject as? String ?? item.title
+        if item.representedObject == nil { item.representedObject = made }
+        if let title = titles["menu:\(made)"] {
+          item.title = title
+          submenu.title = title
+        }
+        name(submenu, titles)
+      } else if let action = item.action,
+                let title = titles[NSStringFromSelector(action)] {
+        item.title = title
+      }
     }
   }
 
@@ -100,6 +127,12 @@ class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
   @IBAction func openSettings(_ sender: Any?) {
     showMainWindow()
     (mainFlutterWindow as? MainFlutterWindow)?.shell?.openSettings()
+  }
+
+  /// The Help menu's own item (⌘?): the window, with the app's guide.
+  @IBAction func openHelp(_ sender: Any?) {
+    showMainWindow()
+    (mainFlutterWindow as? MainFlutterWindow)?.shell?.openHelp()
   }
 
   // MARK: Notifications

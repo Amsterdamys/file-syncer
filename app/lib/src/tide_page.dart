@@ -1253,7 +1253,8 @@ class ViewSign extends StatelessWidget {
     this.over = false,
   });
 
-  /// How wide and high it answers a tap.
+  /// How wide and high it is drawn, and answers a pointer. A finger gets
+  /// 2 more on each side.
   static const double side = 44;
 
   final String label;
@@ -1268,33 +1269,39 @@ class ViewSign extends StatelessWidget {
       size: over ? 17 : 20,
       color: over ? Colors.white : p.accent,
     );
-    // Said once to a screen reader, as the button's name.
-    return Tooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: IconButton(
-        onPressed: onPressed,
-        icon: Semantics(
-          label: label,
-          child: !over
-              ? sign
-              : Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: Color(0x99000000),
-                    shape: BoxShape.circle,
+    // Drawn 44 square; on a phone a finger 2 beside it still presses it.
+    return HitSlack.onPhone(
+      context,
+      over: 2,
+      beside: 2,
+      // Said once to a screen reader, as the button's name.
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: IconButton(
+          onPressed: onPressed,
+          icon: Semantics(
+            label: label,
+            child: !over
+                ? sign
+                : Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0x99000000),
+                      shape: BoxShape.circle,
+                    ),
+                    child: sign,
                   ),
-                  child: sign,
-                ),
-        ),
-        style: IconButton.styleFrom(
-          fixedSize: const Size.square(side),
-          minimumSize: const Size.square(side),
-          padding: EdgeInsets.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.standard,
+          ),
+          style: IconButton.styleFrom(
+            fixedSize: const Size.square(side),
+            minimumSize: const Size.square(side),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+          ),
         ),
       ),
     );
@@ -1611,6 +1618,7 @@ class SortRow extends StatelessWidget {
           final each = [
             for (final by in choices) wide(wordOf(by), _word) + 26 + 20,
           ];
+          final phone = Device.phoneOf(context);
           final bar = each.fold(0.0, (all, one) => all + one) + 6;
           final beside = wide(label, labelStyle) + 14 + bar <= box.maxWidth;
           final inLine = bar <= box.maxWidth;
@@ -1627,6 +1635,10 @@ class SortRow extends StatelessWidget {
                   ? Symbol.arrowUp
                   : Symbol.arrowDown,
               value: chosen && by != ReviewSort.original ? saidOf(order) : null,
+              // 36 for a pointer. For a finger 42 in a line, where the 3
+              // of the frame over and under the buttons count as theirs:
+              // 48 in all; and 48 each where they stand under one another.
+              high: !phone ? 36 : (inLine ? 42 : 48),
               onTap: () => onChoose(by),
             );
           }
@@ -1638,9 +1650,13 @@ class SortRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(13),
             ),
             child: inLine
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [for (final by in choices) button(by)],
+                ? HitSlack.onPhone(
+                    context,
+                    over: 3,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [for (final by in choices) button(by)],
+                    ),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1690,6 +1706,7 @@ class _SortButton extends StatefulWidget {
     required this.chosen,
     required this.arrow,
     required this.value,
+    required this.high,
     required this.onTap,
   });
 
@@ -1698,6 +1715,9 @@ class _SortButton extends StatefulWidget {
   final bool chosen;
   final Symbol? arrow;
   final String? value;
+
+  /// How high it is at least.
+  final double high;
   final VoidCallback onTap;
 
   @override
@@ -1735,7 +1755,7 @@ class _SortButtonState extends State<_SortButton> {
           onFocusChange: (focused) => setState(() => _focused = focused),
           child: ExcludeSemantics(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 36),
+              constraints: BoxConstraints(minHeight: widget.high),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 13,

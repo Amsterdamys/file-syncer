@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/parts.dart';
@@ -513,6 +514,70 @@ void main() {
       expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
     });
   });
+  group('something that opens when pressed', () {
+    Future<List<String>> pump(WidgetTester tester) async {
+      final opened = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: Column(
+              children: [
+                TextButton(onPressed: () {}, child: const Text('before')),
+                Openable(
+                  radius: 13,
+                  onOpen: () => opened.add('row'),
+                  child: const SizedBox(
+                    key: ValueKey('row'),
+                    width: 200,
+                    height: 44,
+                    child: Text('Beach.jpg'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      return opened;
+    }
+
+    BoxDecoration ringOf(WidgetTester tester) =>
+        tester
+                .widget<DecoratedBox>(
+                  find.descendant(
+                    of: find.byType(Openable),
+                    matching: find.byType(DecoratedBox),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+
+    testWidgets('a tap opens it', (tester) async {
+      final opened = await pump(tester);
+      await tester.tap(find.text('Beach.jpg'));
+      expect(opened, ['row']);
+    });
+
+    testWidgets('Tab reaches it, a ring shows where the keyboard is, and '
+        'Enter and Space open it', (tester) async {
+      final opened = await pump(tester);
+      expect(ringOf(tester).border, isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        Focus.of(tester.element(find.byKey(const ValueKey('row')))).hasFocus,
+        isTrue,
+      );
+      final p = Palette.of(tester.element(find.byType(Openable)));
+      expect(ringOf(tester).border, Border.all(color: p.ink, width: 2));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(opened, ['row', 'row']);
+    });
+  });
+
   group('how far a page stands from the sides', () {
     Future<double> gutterAt(
       WidgetTester tester,

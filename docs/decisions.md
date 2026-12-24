@@ -541,6 +541,8 @@ this page disagree, this page is newer.
   cannot be dismissed by a tap beside them.** The question also ignores
   Back: only Save, Decline, its notification's buttons or the sender giving
   up close it. For a received text Back counts as Close.
+  *(Changed on 2026-12-24: Android's Back declines; see "The audit
+  before the stores".)*
 - **Builder's call: the status has a tone as well as a sentence** (ready,
   done, sending, receiving, warning, hint), which picks its sign and
   colour. A send counts as "done" only when everything arrived.
@@ -4737,3 +4739,75 @@ question. What was decided on the way:
   others became one word ("Остановить"). A rule that put buttons one
   under the other whenever a label needs two lines was tried and taken
   back: it broke pages that have little height.
+
+## The audit before the stores, and what it changed (2026-12-24)
+
+After the critique the code was read once more for what a system
+expects of an app: a screen reader, the keyboard, the system's way back,
+colours, sizes. Nine things were found; the owner said "fix them all".
+The look (V03 Soft Colors) was not in question. What was decided on the
+way:
+
+- **A page that a controller owns can be taken away by the system
+  itself.** Review, the page of what is sent and received, Share by
+  link, a received text and the page of an update refused every
+  attempt of the system to close them (`PopScope(canPop: false)`), so
+  that their controller would close them. That switched off the swipe
+  from the edge of an iPhone or iPad on exactly those pages, and the
+  look at the page behind while Android's Back gesture is held. They
+  now let the system take them away where leaving takes the page away
+  (`LeaveScope`), and tell the controller a frame later. Not where it
+  does not: a step inside the review (Back leads to the review), the
+  page that shows two directions (Back puts the one in front away),
+  the first 0.6 s of a page that opened by itself (`Steady`).
+- **The page is drawn as it was while it slides away** (`Leaving`). A
+  page of this kind shows nothing as soon as its controller has
+  nothing for it, and would slide away empty.
+- **A page the system took away while its controller still has
+  something for it is opened again** (`PopupHost`), after the frame in
+  which the controller hears of it: an arrival that began as the page
+  of a send was swiped away has its page.
+- **Android's Back declines incoming files.** This changes the
+  builder's call that the question ignores Back ("Pop-ups", above):
+  Back did nothing there, and looked like an app that hangs. It waits
+  out the 0.6 s of a page that opened by itself, as the buttons do. An
+  iPhone has no Back, and the question cannot be swiped away: it is
+  answered by its buttons. Escape on a computer still answers nothing.
+- **Android's Back is Cancel on "Preparing files".** The page stays
+  until who opened it takes it away, as with its button.
+- **On a dark screen a switch that is off is a dark track with a grey
+  rim and a grey knob, and the knob of one that is on is dark.** The
+  design's file has the accent and grey with a white knob in both
+  looks. On a dark screen those two tracks are equally light
+  (1.03 : 1) and the white knob has 2 : 1 on either, so only where the
+  knob stood told on from off. The light look is as designed.
+- **A warning in words on Home's wash is the deeper orange**
+  (`Palette.warningOnWash`, the ink of a waiting device's tile,
+  `#91440B`): the line of auto-sync that needs attention, and the note
+  about devices that are waited for. The warning of cards (`#A35409`)
+  has 3.7 : 1 two fifths into the wash, this one 4.7. The dark look
+  has one orange for both.
+- **Five more tap areas of a phone are 48 for a finger.** The tabs of
+  the settings and every two-way choice, the choices of Activity's
+  filter, the tabs Sending and Receiving and the sign that opens a file
+  in full size are drawn as before and answer 2 or 3 further out, into
+  the room and the gaps around them (`HitSlack`). The buttons that sort
+  a list could not: they are 42 high on a phone now (36 before, and on
+  a computer), which with the 3 of their frame over and under them is
+  48; under one another they are 48 each.
+- **A field of a phone has the grey rim at rest** in the two places
+  that drew their own: the six digits and the device's name. Both take
+  the keyboard as their page opens and then have the accent's rim, so
+  the change shows only when the keyboard is elsewhere. A computer's
+  fields keep the design's thin line.
+- **The row of a saved file and the picture of a record open with the
+  keyboard** (`Openable`): Tab stops on them, a ring shows it, Enter
+  and Space open. The picture is a button to a screen reader.
+- **The Mac's menus:** Window has **Close Window** (⌘W), which hides
+  the window as its red button does; Help has **File Syncer Help**
+  (⌘?), which opens the guide over Home or the settings; Edit lost
+  what does nothing in this app (Find, Spelling and Grammar,
+  Substitutions, Transformations, Speech, Paste and Match Style). The
+  menus are in the app's language (`Strings.macMenu`). macOS names a
+  few things itself, in its own language: the app's menu, what it adds
+  to Services, Window and Help, and Enter Full Screen.

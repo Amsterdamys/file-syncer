@@ -363,6 +363,10 @@ abstract class Shell {
   /// too: only a Mac has that menu. The window that shows Settings sets it,
   /// and reads it back so as to clear only its own.
   abstract void Function()? onOpenSettings;
+
+  /// Called when the app's Help is chosen in the Mac's Help menu: only a
+  /// Mac has that menu. Set and cleared as [onOpenSettings] is.
+  abstract void Function()? onOpenHelp;
 }
 
 /// Asks the native part behind [channel] for the small picture of the file
@@ -400,6 +404,8 @@ class ChannelShell implements Shell {
           onShowFolder?.call();
         case 'openSettings':
           onOpenSettings?.call();
+        case 'openHelp':
+          onOpenHelp?.call();
       }
     });
   }
@@ -433,6 +439,9 @@ class ChannelShell implements Shell {
 
   @override
   void Function()? onOpenSettings;
+
+  @override
+  void Function()? onOpenHelp;
 
   @override
   Future<String> deviceName() async {
@@ -472,8 +481,9 @@ class ChannelShell implements Shell {
   @override
   Future<void> shareText(String text) async {}
 
-  /// The menu bar icon's three lines, and the app menu's Settings…; the
-  /// rest of the app menu stays in English.
+  /// (Its menus get their words through [setMenu]: the menu bar icon's
+  /// three lines, the app menu's Settings…, and every other item of the
+  /// Mac's own menus.)
   @override
   Future<void> setAppearance(Appearance appearance) => _channel
       .invokeMethod<void>('setAppearance', {'appearance': appearance.name});
@@ -484,6 +494,8 @@ class ChannelShell implements Shell {
     'showFolder': s.menuShowFolder,
     'settings': s.menuSettings,
     'quit': s.menuQuit,
+    // The Mac's own menus, each item by what it does.
+    'titles': s.macMenu,
   });
 
   @override

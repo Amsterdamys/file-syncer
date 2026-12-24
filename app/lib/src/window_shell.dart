@@ -162,6 +162,9 @@ class WindowShell implements Shell {
   void Function()? onOpenSettings;
 
   @override
+  void Function()? onOpenHelp;
+
+  @override
   Future<String> deviceName() async {
     final name = _environment('COMPUTERNAME')?.trim() ?? '';
     return name.isNotEmpty ? name : Platform.localHostname;

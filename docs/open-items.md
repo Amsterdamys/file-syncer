@@ -4633,3 +4633,39 @@ Android `allowBackup="false"` with data-extraction rules, and the iOS
 exclusion of the Application Support folder from backup, were built and (iOS)
 looked at in the simulator, but not seen on a real device: no backup or
 restore was tried.
+
+## What the audit of 2026-12-24 changed: seen only in tests and pictures
+
+The nine findings of the audit were built that day (`docs/decisions.md`,
+"The audit before the stores, and what it changed"). Every change in
+Dart has tests. Not seen, or left:
+
+- **No swipe was made.** That Review, the transfers' page, Share by
+  link, a received text and the page of an update can be swiped back
+  from on an iPhone or iPad is shown by tests that ask the route
+  (`popGestureEnabled`) and send the system's Back. Nobody dragged a
+  page from the edge of a screen, and nobody held Android's Back
+  gesture to see the page behind.
+- **The page that is held while it goes** (`Leaving`, Flutter's
+  `SnapshotWidget`) was not looked at on a screen: whether the page
+  slides out with what it showed, on Android and on iOS, and what a
+  page with a film in it does (it is drawn as it is then, by design).
+- **Android's Back on the question about incoming files, and on
+  "Preparing files".** Tests only. Whether declining by Back feels
+  right, or is pressed by accident, the owner has not said.
+- **The Mac's menus were not seen in a running app.** The app was built
+  and the menus were read from the built app; ⌘W and ⌘? were never
+  pressed, the Russian and Serbian words were never seen in the menu
+  bar, and nobody checked that Undo, Redo and Delete of the Edit menu
+  do something in a text field. **Enter Full Screen** stays in macOS's
+  own language.
+- **The switch on a dark screen** was seen painted only.
+- **A computer's fields** for the six digits and the name keep the
+  thin line of the design (1.25 : 1 against the field): both have the
+  keyboard, and the accent's rim, whenever their page is open.
+- **The larger tap areas** (the settings' tabs, the filter's choices,
+  the tabs Sending and Receiving, the sign that opens a file, the
+  buttons that sort) were never under a finger.
+- **Tab to a saved file's row and to a record's picture** in a real
+  window, and what VoiceOver, Narrator and TalkBack say there.
+- **Nothing in Windows or on an iPhone or iPad was run.**

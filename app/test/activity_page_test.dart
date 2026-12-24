@@ -605,6 +605,38 @@ void main() {
       expect(find.text('One.pdf'), findsNothing);
     });
 
+    testWidgets('a choice of the filter is 44 high, and a finger up to 2 '
+        'over or under it still chooses it', (tester) async {
+      final handle = tester.ensureSemantics();
+      seed(history);
+      await pump(tester);
+      await tester.tap(find.byTooltip('Filter activity'));
+      await tester.pumpAndSettle();
+      bool chosen(String key) => tester
+          .getSemantics(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey(key)),
+                  matching: find.byType(Semantics),
+                )
+                .first,
+          )
+          .flagsCollection
+          .isSelected
+          .toBoolOrNull()!;
+      final text = tester.getRect(find.byKey(const ValueKey('filter-text')));
+      expect(text.height, 44);
+      expect(chosen('filter-text'), isFalse);
+      await tester.tapAt(Offset(text.center.dx, text.top - 1.5));
+      await tester.pumpAndSettle();
+      expect(chosen('filter-text'), isTrue);
+      final all = tester.getRect(find.byKey(const ValueKey('filter-all')));
+      await tester.tapAt(Offset(all.center.dx, all.bottom + 1.5));
+      await tester.pumpAndSettle();
+      expect(chosen('filter-all'), isTrue);
+      handle.dispose();
+    });
+
     testWidgets('Back from the filter gives the choices up; Reset puts '
         'them back to all', (tester) async {
       seed(history);

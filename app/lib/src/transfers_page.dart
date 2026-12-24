@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'arrival_page.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'parts.dart' show HitSlack;
 import 'popups.dart';
 import 'send_controller.dart';
 import 'send_page.dart';
@@ -161,16 +162,15 @@ class _TransfersPageState extends State<TransfersPage> {
         );
       }
       // Back and Escape do what Hide, or Done, does: not while the page
-      // settles.
+      // settles. With one direction on it the page goes by that, and the
+      // system may take it away itself; with two, the other stays.
       return Steady(
         mark: (out, incoming),
         builder: (context, late) {
           final leave = late(_leave);
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) leave();
-            },
+          return LeaveScope(
+            leaves: !both,
+            onLeave: leave,
             child: CallbackShortcuts(
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): leave,
@@ -265,29 +265,39 @@ class _Tabs extends StatelessWidget {
     label: label,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(kTidePagePad, 5, kTidePagePad, 4),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: kTidePageWidth - 2 * kTidePagePad,
-          ),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final (way, words) in [
-                  (Way.out, sending),
-                  (Way.incoming, arriving),
-                ])
-                  _Tab(
-                    key: ValueKey('tab-${way.name}'),
-                    way: way,
-                    words: words,
-                    chosen: way == front,
-                    onTap: () => onChoose(way),
-                  ),
-              ],
+      // A tab is drawn 42 high; on a phone a finger gets 48: 3 of the
+      // room over and under the tabs, and of the gap between two lines.
+      child: HitSlack.onPhone(
+        context,
+        over: 3,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: kTidePageWidth - 2 * kTidePagePad,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final (way, words) in [
+                    (Way.out, sending),
+                    (Way.incoming, arriving),
+                  ])
+                    HitSlack.onPhone(
+                      context,
+                      over: 3,
+                      child: _Tab(
+                        key: ValueKey('tab-${way.name}'),
+                        way: way,
+                        words: words,
+                        chosen: way == front,
+                        onTap: () => onChoose(way),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

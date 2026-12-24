@@ -117,6 +117,9 @@ void main() {
       await tester.tap(button('Cancel'));
       await tester.tap(find.byType(BarButton));
       await tester.binding.handlePopRoute();
+      // After Back the controller hears a frame later: the page is held
+      // as it was while it goes.
+      await tester.pump();
       expect(send.calls, ['closeShown', 'closeShown', 'closeShown']);
     });
   }
@@ -1208,4 +1211,89 @@ void main() {
       );
     });
   });
+
+  testWidgets('on a phone the review can be swiped back from; a step inside '
+      'it cannot, and Back there leads to the review', (tester) async {
+    await pump(tester);
+    await show(tester, mixed);
+    ModalRoute<Object?> route() =>
+        ModalRoute.of(tester.element(find.byType(SendPage)))!;
+    expect(route().popGestureEnabled, isTrue);
+    await tester.tap(find.text('5 files are already on MacBook Pro'));
+    await tester.pumpAndSettle();
+    expect(route().popGestureEnabled, isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(send.calls, isEmpty);
+    expect(route().popGestureEnabled, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(send.calls, ['closeShown']);
+    expect(find.byType(SendPage), findsNothing);
+  });
+
+  for (final phone in [true, false]) {
+    testWidgets(
+      'the buttons that sort a list on '
+      '${phone ? 'a phone: 42 high in their frame, and a finger in the '
+                'frame over or under one presses it, 48 in all' : 'a computer: 36 high, as drawn'}',
+      (tester) async {
+        await pump(tester, phone: phone);
+        await show(tester, mixed);
+        await tester.tap(find.text('3 new files'));
+        await tester.pumpAndSettle();
+        String said() => tester
+            .widget<Semantics>(find.byKey(const ValueKey('sort-announce')))
+            .properties
+            .label!;
+        final size = tester.getRect(find.byKey(const ValueKey('sort-size')));
+        expect(size.height, phone ? 42 : 36);
+        final before = said();
+        await tester.tapAt(Offset(size.center.dx, size.bottom + 2.5));
+        await tester.pumpAndSettle();
+        expect(said() != before, phone);
+      },
+    );
+  }
+
+  for (final phone in [true, false]) {
+    testWidgets(
+      'the sign that opens a file in full size is drawn 44 '
+      'square; on ${phone ? 'a phone a finger 2 beside it still presses it' : 'a computer it answers where it is drawn'}',
+      (tester) async {
+        var pressed = 0;
+        await tester.pumpWidget(
+          Device(
+            phone: phone,
+            child: MaterialApp(
+              theme: appTheme(Brightness.light),
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 100,
+                    height: 100,
+                    child: Center(
+                      child: ViewSign(
+                        label: 'View',
+                        onPressed: () => pressed++,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final box = tester.getRect(find.byType(IconButton));
+        expect(box.size, const Size.square(44));
+        await tester.tapAt(Offset(box.right + 1.5, box.center.dy));
+        await tester.tapAt(Offset(box.left - 1.5, box.center.dy));
+        await tester.tapAt(Offset(box.center.dx, box.top - 1.5));
+        await tester.tapAt(Offset(box.center.dx, box.bottom + 1.5));
+        expect(pressed, phone ? 4 : 0);
+        await tester.tapAt(Offset(box.right + 4, box.center.dy));
+        expect(pressed, phone ? 4 : 0);
+      },
+    );
+  }
 }

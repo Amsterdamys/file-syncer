@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import 'design.dart';
 import 'l10n.dart';
+import 'parts.dart' show Openable;
 import 'own_bar.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -1163,18 +1164,11 @@ class FileLine extends StatelessWidget {
     );
   }
 
-  /// [line], which a tap or a click opens when there is something to
-  /// open.
+  /// [line], which a tap, a click or the keyboard opens when there is
+  /// something to open.
   static Widget _tappable(VoidCallback? onOpen, Widget line) => onOpen == null
       ? line
-      : MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpen,
-            child: line,
-          ),
-        );
+      : Openable(onOpen: onOpen, radius: Tide.rowRadius, child: line);
 
   /// The line of a file with a button of its own in place of its state.
   /// The button stands beside the name where its word fits in 0.42 of the

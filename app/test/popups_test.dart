@@ -247,6 +247,25 @@ void main() {
     }
   }
 
+  testWidgets('a page that the system took away while its controller '
+      'still has something for it comes back', (tester) async {
+    await pumpHost(tester, app, send);
+    send.show(list());
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    // The controller of the tests keeps its list.
+    expect(send.calls, ['closeShown']);
+    expect(find.byType(SendPage), findsNothing);
+    send.show(list());
+    await tester.pumpAndSettle();
+    expect(find.byType(SendPage), findsOneWidget);
+    send.show(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(SendPage), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+  });
+
   testWidgets('long names and long words on a small phone, in Russian and '
       'Serbian: nothing runs over', (tester) async {
     for (final code in ['ru', 'sr']) {

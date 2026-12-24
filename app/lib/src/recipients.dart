@@ -1759,7 +1759,8 @@ class _RecipientListState extends State<RecipientList>
                 style: TextStyle(
                   fontSize: compact && panels > 0 ? 12 : 13,
                   height: 1.35,
-                  color: p.warning,
+                  // It stands on Home's wash.
+                  color: p.warningOnWash,
                 ),
               ),
             ),

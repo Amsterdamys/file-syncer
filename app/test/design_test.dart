@@ -270,7 +270,7 @@ void main() {
       // colour. Nothing green stands on it yet.
       expect(contrast(p.ink, p.page.first), greaterThanOrEqualTo(4.5));
       final inward = Color.lerp(p.page[0], p.page[1], 0.4)!;
-      for (final words in [p.muted, p.accent]) {
+      for (final words in [p.muted, p.accent, p.warningOnWash]) {
         expect(contrast(words, inward), greaterThanOrEqualTo(4.5));
         expect(contrast(words, p.page.last), greaterThanOrEqualTo(4.5));
       }

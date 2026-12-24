@@ -10,6 +10,7 @@ import 'activity_retry.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
+import 'parts.dart' show Openable;
 import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -549,8 +550,14 @@ class _Preview extends StatelessWidget {
               ),
       ),
     );
-    if (onTap == null) return picture;
-    return GestureDetector(onTap: onTap, child: picture);
+    final open = onTap;
+    if (open == null) return picture;
+    // A button to a screen reader, and within reach of the keyboard.
+    return Semantics(
+      button: true,
+      onTap: open,
+      child: Openable(onOpen: open, radius: 17, child: picture),
+    );
   }
 }
 

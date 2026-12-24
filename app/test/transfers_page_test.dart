@@ -593,4 +593,51 @@ void main() {
       }
     }
   });
+
+  testWidgets('on a phone the page of one direction can be swiped back '
+      'from; with two on it, Back puts away the one in front and the page '
+      'stays', (tester) async {
+    await pump(tester);
+    ModalRoute<Object?> route() =>
+        ModalRoute.of(tester.element(find.byType(TransfersPage)))!;
+    send.show(parallel(first: 'Pixel 8'));
+    await tester.pumpAndSettle();
+    // It opened by itself: not before it has settled.
+    expect(route().popGestureEnabled, isFalse);
+    await rest(tester);
+    expect(route().popGestureEnabled, isTrue);
+    app.arriving = receivingProgress;
+    app.show(receivingScene());
+    await rest(tester);
+    expect(route().popGestureEnabled, isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(app.calls, ['closeArrival']);
+    expect(find.byType(TransfersPage), findsOneWidget);
+    app.show(null);
+    await rest(tester);
+    expect(route().popGestureEnabled, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(send.calls, ['closeShown']);
+    expect(find.byType(TransfersPage), findsNothing);
+  });
+
+  testWidgets('on a phone a tab is drawn 42 high and a finger up to 3 over '
+      'or under it still chooses it', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    await both(tester, sending: parallel());
+    final tab = tester.getRect(find.byKey(const ValueKey('tab-out')));
+    expect(tab.height, 42);
+    expect(chosen(tester, 'tab-out'), isFalse);
+    await tester.tapAt(Offset(tab.center.dx, tab.top - 2.5));
+    await tester.pumpAndSettle();
+    expect(chosen(tester, 'tab-out'), isTrue);
+    final other = tester.getRect(find.byKey(const ValueKey('tab-incoming')));
+    await tester.tapAt(Offset(other.center.dx, other.bottom + 2.5));
+    await tester.pumpAndSettle();
+    expect(chosen(tester, 'tab-incoming'), isTrue);
+    handle.dispose();
+  });
 }

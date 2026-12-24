@@ -11,6 +11,7 @@ import 'duplicate_check.dart';
 import 'l10n.dart';
 import 'link_page.dart';
 import 'parts.dart';
+import 'popups.dart';
 import 'prefs_parts.dart';
 import 'review_sort.dart';
 import 'send_controller.dart';
@@ -223,11 +224,11 @@ class _SendPageState extends State<SendPage> {
         _ when device == null && view.check != null => _review(context, view),
         _ => _list(context, view, device),
       };
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _leave();
-        },
+      // From the review the system's way back leaves, as Cancel does; from
+      // a step inside it, it leads back to the review.
+      return LeaveScope(
+        leaves: _sub == _Sub.review,
+        onLeave: _leave,
         child: CallbackShortcuts(
           bindings: {const SingleActivator(LogicalKeyboardKey.escape): _leave},
           child: Focus(autofocus: true, skipTraversal: true, child: page),

@@ -518,6 +518,12 @@ abstract class Strings {
   String get menuSettings;
   String get menuQuit;
 
+  /// The words of the Mac's own menus at the top of the screen, each
+  /// item by what it does (the name of its action; a menu as `menu:` and
+  /// its English title). The native side puts them in
+  /// (`AppDelegate.setMenu`).
+  Map<String, String> get macMenu;
+
   /// Under Quit on Windows: closing the window only minimises the app.
   String get quitNote;
 
@@ -2190,6 +2196,31 @@ class _En extends Strings {
   String get menuShowFolder => 'Show folder';
   @override
   String get menuSettings => 'Settings…';
+  @override
+  Map<String, String> get macMenu => const {
+    'orderFrontStandardAboutPanel:': 'About File Syncer',
+    'menu:Services': 'Services',
+    'hide:': 'Hide File Syncer',
+    'hideOtherApplications:': 'Hide Others',
+    'unhideAllApplications:': 'Show All',
+    'terminate:': 'Quit File Syncer',
+    'menu:Edit': 'Edit',
+    'undo:': 'Undo',
+    'redo:': 'Redo',
+    'cut:': 'Cut',
+    'copy:': 'Copy',
+    'paste:': 'Paste',
+    'delete:': 'Delete',
+    'selectAll:': 'Select All',
+    'menu:View': 'View',
+    'menu:Window': 'Window',
+    'performMiniaturize:': 'Minimize',
+    'performZoom:': 'Zoom',
+    'performClose:': 'Close Window',
+    'arrangeInFront:': 'Bring All to Front',
+    'menu:Help': 'Help',
+    'openHelp:': 'File Syncer Help',
+  };
   @override
   String get menuQuit => 'Quit';
   @override
@@ -4563,6 +4594,31 @@ class _Ru extends Strings {
   String get menuShowFolder => 'Показать папку';
   @override
   String get menuSettings => 'Настройки…';
+  @override
+  Map<String, String> get macMenu => const {
+    'orderFrontStandardAboutPanel:': 'О программе File Syncer',
+    'menu:Services': 'Службы',
+    'hide:': 'Скрыть File Syncer',
+    'hideOtherApplications:': 'Скрыть остальные',
+    'unhideAllApplications:': 'Показать все',
+    'terminate:': 'Завершить File Syncer',
+    'menu:Edit': 'Правка',
+    'undo:': 'Отменить',
+    'redo:': 'Повторить',
+    'cut:': 'Вырезать',
+    'copy:': 'Скопировать',
+    'paste:': 'Вставить',
+    'delete:': 'Удалить',
+    'selectAll:': 'Выбрать все',
+    'menu:View': 'Вид',
+    'menu:Window': 'Окно',
+    'performMiniaturize:': 'Убрать в Dock',
+    'performZoom:': 'Изменить масштаб',
+    'performClose:': 'Закрыть окно',
+    'arrangeInFront:': 'Все окна — на передний план',
+    'menu:Help': 'Справка',
+    'openHelp:': 'Справка File Syncer',
+  };
   @override
   String get menuQuit => 'Завершить';
   @override
@@ -6973,6 +7029,31 @@ class _Sr extends Strings {
   String get menuShowFolder => 'Prikaži fasciklu';
   @override
   String get menuSettings => 'Podešavanja…';
+  @override
+  Map<String, String> get macMenu => const {
+    'orderFrontStandardAboutPanel:': 'O aplikaciji File Syncer',
+    'menu:Services': 'Usluge',
+    'hide:': 'Sakrij File Syncer',
+    'hideOtherApplications:': 'Sakrij ostale',
+    'unhideAllApplications:': 'Prikaži sve',
+    'terminate:': 'Izađi iz aplikacije File Syncer',
+    'menu:Edit': 'Uređivanje',
+    'undo:': 'Opozovi',
+    'redo:': 'Ponovi',
+    'cut:': 'Iseci',
+    'copy:': 'Kopiraj',
+    'paste:': 'Nalepi',
+    'delete:': 'Obriši',
+    'selectAll:': 'Izaberi sve',
+    'menu:View': 'Prikaz',
+    'menu:Window': 'Prozor',
+    'performMiniaturize:': 'Umanji',
+    'performZoom:': 'Zumiraj',
+    'performClose:': 'Zatvori prozor',
+    'arrangeInFront:': 'Sve u prvi plan',
+    'menu:Help': 'Pomoć',
+    'openHelp:': 'Pomoć za File Syncer',
+  };
   @override
   String get menuQuit => 'Izađi';
   @override

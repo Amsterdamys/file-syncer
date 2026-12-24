@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'design.dart';
 import 'l10n.dart';
+import 'parts.dart' show HitSlack;
 import 'settings.dart';
 import 'sheets.dart' show Device;
 import 'symbols.dart';
@@ -52,14 +53,20 @@ class Segmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    Widget segment(T key, String words) => _Segment(
-      key: ValueKey('segment-$key'),
-      words: words,
-      selected: key == value,
-      inCard: inCard,
-      onTap: () => onChanged(key),
+    // A segment is drawn 44 high; on a phone a finger gets 48: 2 of the
+    // frame over and under it, and of the gap to its neighbour.
+    Widget segment(T key, String words) => HitSlack.onPhone(
+      context,
+      over: 2,
+      child: _Segment(
+        key: ValueKey('segment-$key'),
+        words: words,
+        selected: key == value,
+        inCard: inCard,
+        onTap: () => onChanged(key),
+      ),
     );
-    final body = LayoutBuilder(
+    final lines = LayoutBuilder(
       builder: (context, box) {
         final count = options.length;
         final room = (box.maxWidth - 4 * (count - 1)) / count - 12;
@@ -89,6 +96,7 @@ class Segmented<T> extends StatelessWidget {
         );
       },
     );
+    final body = HitSlack.onPhone(context, over: 2, child: lines);
     return Semantics(
       container: true,
       label: label,
@@ -508,6 +516,14 @@ class PrefsSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final change = onChanged;
+    // On a light screen: the accent when on, grey when off, a white knob
+    // on both. On a dark one those two are equally light and the white
+    // knob is lost on either, so off is a dark track with a rim and a
+    // grey knob, and the knob of on is dark: the two differ in how light
+    // they are, not in their hue alone.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final track = value ? p.accent : (dark ? p.soft : p.muted);
+    final knob = value ? p.onAccent : (dark ? p.muted : Colors.white);
     return Semantics(
       toggled: value,
       label: label,
@@ -523,23 +539,35 @@ class PrefsSwitch extends StatelessWidget {
                   Expanded(child: Text(label, style: prefsLabel(p))),
                   const SizedBox(width: 12),
                   AnimatedContainer(
+                    key: const ValueKey('switch-track'),
                     duration: const Duration(milliseconds: 120),
                     width: 44,
                     height: 26,
-                    padding: const EdgeInsets.all(3),
                     alignment: value
                         ? Alignment.centerRight
                         : Alignment.centerLeft,
                     decoration: BoxDecoration(
-                      color: value ? p.accent : p.muted,
+                      color: track,
                       borderRadius: BorderRadius.circular(16),
+                      // The rim takes none of the knob's room: it is
+                      // drawn on the track's own edge.
+                      border: Border.all(
+                        color: !value && dark ? p.muted : track,
+                        width: 1.5,
+                        strokeAlign: BorderSide.strokeAlignInside,
+                      ),
                     ),
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
+                    // With the rim, 3 round the knob as before.
+                    child: Padding(
+                      padding: const EdgeInsets.all(1.5),
+                      child: Container(
+                        key: const ValueKey('switch-knob'),
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: knob,
+                        ),
                       ),
                     ),
                   ),

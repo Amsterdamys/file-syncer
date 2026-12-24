@@ -521,6 +521,11 @@ void main() {
       expect(send.calls, ['closeShown']);
       await tester.binding.handlePopRoute();
       await tester.pump();
+      expect(send.calls, ['closeShown', 'closeShown']);
+      // Back took the page away; the controller of the tests still has
+      // its send, and says so again.
+      await tester.pumpAndSettle();
+      await show(tester, parallel());
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
       expect(send.calls, ['closeShown', 'closeShown', 'closeShown']);

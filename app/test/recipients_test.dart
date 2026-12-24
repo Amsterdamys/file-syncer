@@ -478,6 +478,14 @@ void main() {
         find.text('Wait up to 10 min for offline devices.'),
         findsOneWidget,
       );
+      // In the warning that words on Home's wash are written in.
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('wait-note')))
+            .style!
+            .color,
+        Palette.light.warningOnWash,
+      );
     });
 
     testWidgets('a tile is one checkbox for a screen reader, with its name, '

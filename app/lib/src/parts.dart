@@ -572,41 +572,114 @@ class RenderTapRoom extends RenderShiftedBox {
 /// needs: a touch up to [over] above or below the line counts as one on
 /// its edge, so a link 40 high answers on 48 and the line takes no more
 /// room than it is drawn in. What stands further away, and what is not a
-/// button in the line, is not touched by it.
+/// button in the line, is not touched by it. With [beside], a touch that
+/// far to the left or right of it counts in the same way.
+///
+/// It reaches only as far as what stands around it takes a touch at all:
+/// into the padding and the gaps of the row, column or stack it is in.
 class HitSlack extends SingleChildRenderObjectWidget {
-  const HitSlack({super.key, required this.over, super.child});
+  const HitSlack({super.key, required this.over, this.beside = 0, super.child});
 
   final double over;
+  final double beside;
+
+  /// [child] with that much slack on a phone, where a finger presses; as
+  /// it is on a computer.
+  static Widget onPhone(
+    BuildContext context, {
+    required double over,
+    double beside = 0,
+    required Widget child,
+  }) => Device.phoneOf(context)
+      ? HitSlack(over: over, beside: beside, child: child)
+      : child;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => RenderHitSlack(over);
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderHitSlack(over, beside);
 
   @override
   void updateRenderObject(
     BuildContext context,
     covariant RenderHitSlack renderObject,
-  ) => renderObject.over = over;
+  ) => renderObject
+    ..over = over
+    ..beside = beside;
 }
 
 class RenderHitSlack extends RenderProxyBox {
-  RenderHitSlack(this.over);
+  RenderHitSlack(this.over, [this.beside = 0]);
 
-  /// Read at each touch: nothing is laid out or painted from it.
+  /// Read at each touch: nothing is laid out or painted from them.
   double over;
+  double beside;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     final child = this.child;
     if (child == null) return false;
-    if (position.dx < 0 || position.dx >= size.width) return false;
-    if (position.dy < -over || position.dy >= size.height + over) return false;
-    // Over or under the line: as on its nearest edge.
-    final high = size.height;
+    final (wide, high) = (size.width, size.height);
+    if (position.dx < -beside || position.dx >= wide + beside) return false;
+    if (position.dy < -over || position.dy >= high + over) return false;
+    // Over, under or beside it: as on its nearest edge.
+    final dx = wide <= 0 ? 0.0 : position.dx.clamp(0.0, wide - 0.01);
     final dy = high <= 0 ? 0.0 : position.dy.clamp(0.0, high - 0.01);
-    final at = Offset(position.dx, dy);
+    final at = Offset(dx, dy);
     if (!child.hitTest(result, position: at)) return false;
     // As any box that was hit: it stands in the path of the touch.
     result.add(BoxHitTestEntry(this, at));
     return true;
+  }
+}
+
+/// Something that opens when it is pressed and is no button of its own:
+/// the row of a saved file, a picture. A tap or a click opens it; so do
+/// Enter and Space once Tab has reached it, and a ring round it, [radius]
+/// at its corners, then shows where the keyboard is.
+class Openable extends StatefulWidget {
+  const Openable({
+    super.key,
+    required this.onOpen,
+    required this.radius,
+    required this.child,
+  });
+
+  final VoidCallback onOpen;
+  final double radius;
+  final Widget child;
+
+  @override
+  State<Openable> createState() => _OpenableState();
+}
+
+class _OpenableState extends State<Openable> {
+  bool _ring = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      // Who uses it says what it is to a screen reader.
+      includeFocusSemantics: false,
+      onShowFocusHighlight: (shown) => setState(() => _ring = shown),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => widget.onOpen(),
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onOpen,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            border: _ring ? Border.all(color: p.ink, width: 2) : null,
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
   }
 }

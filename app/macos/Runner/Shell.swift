@@ -27,6 +27,11 @@ final class Shell: NSObject {
     channel.invokeMethod("openSettings", arguments: nil)
   }
 
+  /// The Help menu's own item: the Dart side opens the guide.
+  func openHelp() {
+    channel.invokeMethod("openHelp", arguments: nil)
+  }
+
   /// Opens `folder` in Finder with the `names` that still exist selected;
   /// with none of them left, just opens the folder.
   static func reveal(folder: String, names: [String]) {
@@ -88,7 +93,8 @@ final class Shell: NSObject {
         open: args["open"] as? String ?? "Open File Syncer",
         showFolder: args["showFolder"] as? String ?? "Show folder",
         settings: args["settings"] as? String ?? "Settings…",
-        quit: args["quit"] as? String ?? "Quit")
+        quit: args["quit"] as? String ?? "Quit",
+        titles: args["titles"] as? [String: String] ?? [:])
       result(nil)
     case "setAppearance":
       // The title bar, the menus and the system's dialogs take the look

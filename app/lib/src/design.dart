@@ -277,6 +277,12 @@ class Palette extends ThemeExtension<Palette> {
     shade: Tide.cardShadowDark,
   );
 
+  /// A warning in words that stand on Home's wash ([page]) and not on a
+  /// card or the paper. On a light screen the wash is darker than both,
+  /// and [warning] falls under 4.5 : 1 on it; this one, the ink of a
+  /// waiting device's tile, does not.
+  Color get warningOnWash => warningTileInk;
+
   /// Where the three colours of [page] stand along its line. The design
   /// starts the first 6 % before the corner; the line here starts there.
   static const List<double> pageStops = [0, 0.5 / 1.06, 0.84 / 1.06];

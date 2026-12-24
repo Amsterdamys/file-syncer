@@ -408,6 +408,19 @@ void main() {
     expect(links.isOpen, isTrue);
   });
 
+  testWidgets('on a phone the page can be swiped back from: it goes, and '
+      'the link stays open', (tester) async {
+    await pumpHost(tester, app, send);
+    await share(tester, [put('a.txt')]);
+    final route = ModalRoute.of(tester.element(find.byType(LinkPage)))!;
+    expect(route.popGestureEnabled, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(LinkPage), findsNothing);
+    expect(links.isOpen, isTrue);
+    expect(links.shown, isFalse);
+  });
+
   for (final desktop in [false, true]) {
     testWidgets('the "i" in the bar explains it, on a '
         '${desktop ? 'computer' : 'phone'}: while the files are chosen and '

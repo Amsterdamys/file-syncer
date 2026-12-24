@@ -214,6 +214,23 @@ void main() {
     expect(opened, 1);
   });
 
+  test('Help from the menu reaches the handler', () async {
+    var opened = 0;
+    shell.onOpenHelp = () => opened++;
+    Future<void> choose() => messenger.handlePlatformMessage(
+      'screensync/shell',
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('openHelp'),
+      ),
+      (_) {},
+    );
+    await choose();
+    expect(opened, 1);
+    shell.onOpenHelp = null;
+    await choose();
+    expect(opened, 1);
+  });
+
   test('the menu gets the Settings item\'s words', () async {
     for (final (s, words) in [
       (en, 'Settings…'),
@@ -326,7 +343,52 @@ void main() {
       'showFolder': 'Показать папку',
       'settings': 'Настройки…',
       'quit': 'Завершить',
+      'titles': ru.macMenu,
     });
+  });
+
+  test('the Mac\'s own menus have their words in each language: every '
+      'item, and none left in English', () {
+    expect(
+      en.macMenu.keys,
+      containsAll(<String>[
+        'orderFrontStandardAboutPanel:',
+        'menu:Services',
+        'hide:',
+        'hideOtherApplications:',
+        'unhideAllApplications:',
+        'terminate:',
+        'menu:Edit',
+        'undo:',
+        'redo:',
+        'cut:',
+        'copy:',
+        'paste:',
+        'delete:',
+        'selectAll:',
+        'menu:View',
+        'menu:Window',
+        'performMiniaturize:',
+        'performZoom:',
+        'performClose:',
+        'arrangeInFront:',
+        'menu:Help',
+        'openHelp:',
+      ]),
+    );
+    expect(en.macMenu['performClose:'], 'Close Window');
+    expect(en.macMenu['openHelp:'], 'File Syncer Help');
+    for (final s in [ru, sr]) {
+      expect(
+        s.macMenu.keys.toSet(),
+        en.macMenu.keys.toSet(),
+        reason: '${s.lang}',
+      );
+      for (final MapEntry(:key, :value) in s.macMenu.entries) {
+        expect(value.trim(), isNotEmpty, reason: '${s.lang} $key');
+        expect(value, isNot(en.macMenu[key]), reason: '${s.lang} $key');
+      }
+    }
   });
 
   // The question and a received text are pages inside the window (the

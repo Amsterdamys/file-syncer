@@ -162,6 +162,9 @@ class _NamePageState extends State<_NamePage> {
     final s = widget.s;
     final p = Palette.of(context);
     void close() => Navigator.of(context).maybePop();
+    // While the keyboard is elsewhere: a rim that is seen on a phone's
+    // white field, as its other fields have ([fieldDecoration]).
+    final rest = Device.phoneOf(context) ? p.muted : p.line;
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -211,8 +214,8 @@ class _NamePageState extends State<_NamePage> {
                 decoration: fieldDecoration(context).copyWith(
                   fillColor: p.surface,
                   contentPadding: const EdgeInsets.all(15),
-                  border: border(p.line),
-                  enabledBorder: border(_refused ? p.danger : p.line),
+                  border: border(rest),
+                  enabledBorder: border(_refused ? p.danger : rest),
                   focusedBorder: border(_refused ? p.danger : p.accent, 2),
                 ),
               ),

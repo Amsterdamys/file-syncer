@@ -85,6 +85,9 @@ class IosShell implements Shell {
   void Function()? onOpenSettings;
 
   @override
+  void Function()? onOpenHelp;
+
+  @override
   Future<String> deviceName() async =>
       await phoneChannel.invokeMethod<String>('deviceName') ?? '';
 

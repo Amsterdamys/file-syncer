@@ -1368,6 +1368,10 @@ class _ActivityFilterPageState extends State<ActivityFilterPage> {
     builder: (context, _) {
       final s = widget.app.strings;
       void close() => Navigator.of(context).maybePop();
+      // A choice is drawn 44 high; on a phone a finger gets 48: 2 of the
+      // room over and under the choices, and of the gap between two lines.
+      Widget choices(Widget lines) =>
+          HitSlack.onPhone(context, over: 2, child: lines);
       return TidePage(
         barTitle: s.activity,
         title: s.filterActivity,
@@ -1394,39 +1398,43 @@ class _ActivityFilterPageState extends State<ActivityFilterPage> {
         ],
         body: [
           _FilterHeading(s.filterDevice),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _Choice(
-                key: const ValueKey('filter-peer-all'),
-                label: s.allDevices,
-                chosen: _peer == null,
-                onTap: () => setState(() => _peer = null),
-              ),
-              for (final peer in widget.peers)
+          choices(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
                 _Choice(
-                  key: ValueKey('filter-peer-${peer.id}'),
-                  label: peerName(s, peer),
-                  chosen: _peer == peer.id,
-                  onTap: () => setState(() => _peer = peer.id),
+                  key: const ValueKey('filter-peer-all'),
+                  label: s.allDevices,
+                  chosen: _peer == null,
+                  onTap: () => setState(() => _peer = null),
                 ),
-            ],
+                for (final peer in widget.peers)
+                  _Choice(
+                    key: ValueKey('filter-peer-${peer.id}'),
+                    label: peerName(s, peer),
+                    chosen: _peer == peer.id,
+                    onTap: () => setState(() => _peer = peer.id),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 18),
           _FilterHeading(s.filterShow),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final category in ActivityCategory.values)
-                _Choice(
-                  key: ValueKey('filter-${category.name}'),
-                  label: s.activityCategory(category),
-                  chosen: _category == category,
-                  onTap: () => setState(() => _category = category),
-                ),
-            ],
+          choices(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final category in ActivityCategory.values)
+                  _Choice(
+                    key: ValueKey('filter-${category.name}'),
+                    label: s.activityCategory(category),
+                    chosen: _category == category,
+                    onTap: () => setState(() => _category = category),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           Text(
@@ -1484,6 +1492,10 @@ class _Choice extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final radius = BorderRadius.circular(13);
+    return HitSlack.onPhone(context, over: 2, child: _tile(p, radius));
+  }
+
+  Widget _tile(Palette p, BorderRadius radius) {
     return Semantics(
       button: true,
       selected: chosen,

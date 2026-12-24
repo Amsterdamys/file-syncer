@@ -52,7 +52,7 @@ class HomeSyncLine extends StatelessWidget {
     final standing = syncStanding(sync.manager, s);
     final color = standing == null
         ? p.accent
-        : (standing.attention ? p.warning : p.muted);
+        : (standing.attention ? p.warningOnWash : p.muted);
     // On a phone a finger has 4 more over and under the link: over, in
     // the line above; under, in the line's own 4, which Home takes off
     // the air over **What to send**.

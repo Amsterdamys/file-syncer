@@ -114,6 +114,9 @@ class FakeShell implements Shell {
   void Function()? onOpenSettings;
 
   @override
+  void Function()? onOpenHelp;
+
+  @override
   void Function()? onShared;
 
   /// What another app handed over and the app has not taken yet.
@@ -136,6 +139,9 @@ class FakeShell implements Shell {
   /// The user chooses Settings… in the app menu, or presses ⌘, where the
   /// menu takes it first.
   void openSettings() => onOpenSettings?.call();
+
+  /// The user chooses the app's Help in the Mac's Help menu.
+  void openHelp() => onOpenHelp?.call();
 
   bool get askOpen => _ask != null && !_ask!.isCompleted;
 

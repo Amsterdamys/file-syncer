@@ -113,11 +113,8 @@ class _UpdatePopupState extends State<UpdatePopup> {
               ),
             ),
           );
-          return PopScope(
-            canPop: false,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) leave();
-            },
+          return LeaveScope(
+            onLeave: leave,
             child: CallbackShortcuts(
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): leave,

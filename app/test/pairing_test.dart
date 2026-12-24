@@ -116,6 +116,23 @@ void main() {
         await tester.pump();
       }
 
+      testWidgets(
+        'the field for the digits has a rim that is seen while '
+        'the keyboard is elsewhere: '
+        '${phone ? 'the grey of a phone\'s fields' : 'the line of a computer\'s'}',
+        (tester) async {
+          await open(tester);
+          final p = Palette.of(tester.element(find.byType(TextField)));
+          final rest =
+              tester
+                      .widget<TextField>(find.byType(TextField))
+                      .decoration!
+                      .enabledBorder!
+                  as OutlineInputBorder;
+          expect(rest.borderSide.color, phone ? p.muted : p.line);
+        },
+      );
+
       testWidgets('is a page in the frame: where the digits come from, the '
           'picture with the arrow at this device, the field and Join '
           'devices', (tester) async {
@@ -575,6 +592,23 @@ void main() {
         tester,
         (context) => result = showNameBox(context, s: en, name: name),
         phone: phone,
+      );
+
+      testWidgets(
+        'the field for the name has a rim that is seen while '
+        'the keyboard is elsewhere: '
+        '${phone ? 'the grey of a phone\'s fields' : 'the line of a computer\'s'}',
+        (tester) async {
+          await open(tester);
+          final p = Palette.of(tester.element(find.byType(TextField)));
+          final rest =
+              tester
+                      .widget<TextField>(find.byType(TextField))
+                      .decoration!
+                      .enabledBorder!
+                  as OutlineInputBorder;
+          expect(rest.borderSide.color, phone ? p.muted : p.line);
+        },
       );
 
       testWidgets('opens with the name the device has, says who sees it, '

@@ -476,6 +476,9 @@ class PhoneShell implements Shell {
   void Function()? onOpenSettings;
 
   @override
+  void Function()? onOpenHelp;
+
+  @override
   Future<String> deviceName() => phoneDeviceName();
 
   /// The system's folder chooser, opened at [current], for a folder that

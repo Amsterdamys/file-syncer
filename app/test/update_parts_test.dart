@@ -842,6 +842,23 @@ void main() {
         expect(updater.calls, ['cameToFront']);
       });
 
+      testWidgets('the pop-up of an update can be swiped back from, once '
+          'it has settled: that is Later', (tester) async {
+        await pumpHome(tester);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        ModalRoute<Object?> route() =>
+            ModalRoute.of(tester.element(find.byType(UpdatePopup)))!;
+        expect(route().popGestureEnabled, isFalse);
+        await tester.pump(kPopupSettle);
+        await tester.pump();
+        expect(route().popGestureEnabled, isTrue);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(updater.calls, contains('dismiss'));
+        expect(find.byType(UpdatePopup), findsNothing);
+      });
+
       testWidgets('the home screen shows the pop-up of an update', (
         tester,
       ) async {

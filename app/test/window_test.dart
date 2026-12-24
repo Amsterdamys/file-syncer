@@ -1160,6 +1160,26 @@ void main() {
       expect(drops.taking, isFalse);
     });
 
+    testWidgets('the Help of the menu opens the guide, over Home and over '
+        'the settings; not over a page that is in front', (tester) async {
+      await pump(tester);
+      app.fakeShell.openHelp();
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsOneWidget);
+      // The guide is in front: once is enough.
+      app.fakeShell.openHelp();
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsNothing);
+      app.fakeShell.openSettings();
+      await tester.pumpAndSettle();
+      app.fakeShell.openHelp();
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsOneWidget);
+    });
+
     testWidgets('the menu\'s Settings… opens the settings', (tester) async {
       await pump(tester);
       app.fakeShell.openSettings();

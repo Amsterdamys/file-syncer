@@ -16,16 +16,19 @@ import 'transfer_parts.dart';
 /// The page that stays while what was chosen, or shared, is copied for
 /// sending: a video of some length takes a while, and nothing else would
 /// show that the tap was heard. It cannot be left but by its one button,
-/// [onCancel], which gives the copying up; who opened the page takes it
-/// away.
+/// [onCancel], which gives the copying up, and by Android's Back, which
+/// does the same; who opened the page takes it away.
 Route<void> preparingRoute(
   BuildContext context,
   Strings s, {
   required VoidCallback onCancel,
 }) => pageRoute<void>(
   context,
-  builder: (context) => PopScope(
-    canPop: false,
+  // Android's Back is the page's one button; the page stays until who
+  // opened it takes it away.
+  builder: (context) => LeaveScope(
+    leaves: false,
+    onLeave: onCancel,
     child: StepScaffold(
       cancelLabel: s.cancel,
       onCancel: onCancel,
@@ -226,9 +229,10 @@ class _OpenText {
 /// (a folder was sent), each folder is a row with its files under it
 /// ([offerRows]); a sender from before that lists plain names.
 ///
-/// Nothing but its two buttons answers: Back and Escape do not, and the
-/// bar has no way back. It opens by itself, over whatever the user was
-/// doing, so the buttons wait a moment before they act ([Steady]).
+/// Its two buttons answer, and Android's Back, which declines; Escape does
+/// not, and the bar has no way back. It opens by itself, over whatever
+/// the user was doing, so the buttons and Back wait a moment before they
+/// act ([Steady]).
 class OfferPage extends StatelessWidget {
   const OfferPage({
     super.key,
@@ -287,11 +291,14 @@ class OfferPage extends StatelessWidget {
     // What the sender sends and did not list by name.
     final rest = request.count - request.files.length;
     final more = rest > 0 && rows.isNotEmpty;
-    return PopScope(
-      canPop: false,
-      child: Steady(
-        mark: request,
-        builder: (context, late) => TidePage(
+    return Steady(
+      mark: request,
+      // Android's Back declines, once the page has settled; the page stays
+      // until it is answered.
+      builder: (context, late) => LeaveScope(
+        leaves: false,
+        onLeave: late(() => onAnswer(false)),
+        child: TidePage(
           title: checked
               ? s.saveChecked(request.newCount, request.copies)
               : s.askTitle,
@@ -487,11 +494,8 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
       130.0,
       1e6,
     );
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) close();
-      },
+    return LeaveScope(
+      onLeave: close,
       child: TidePage(
         title: s.receivedTextTitle,
         onBack: close,

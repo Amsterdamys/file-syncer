@@ -709,6 +709,9 @@ class _JoinPageState extends State<_JoinPage> {
           borderSide: BorderSide(color: color, width: width),
         );
     final bad = _error != null;
+    // While the keyboard is elsewhere: a rim that is seen on a phone's
+    // white field, as its other fields have ([fieldDecoration]).
+    final rest = Device.phoneOf(context) ? p.muted : p.line;
     return TextField(
       controller: _text,
       focusNode: _focus,
@@ -731,8 +734,8 @@ class _JoinPageState extends State<_JoinPage> {
           horizontal: 14,
           vertical: 15,
         ),
-        border: border(p.line),
-        enabledBorder: border(bad ? p.danger : p.line),
+        border: border(rest),
+        enabledBorder: border(bad ? p.danger : rest),
         disabledBorder: border(p.line),
         focusedBorder: border(bad ? p.danger : p.accent, 2),
       ),

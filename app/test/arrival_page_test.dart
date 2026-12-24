@@ -179,6 +179,11 @@ void main() {
       await tester.pump();
       await tester.binding.handlePopRoute();
       await tester.pump();
+      expect(app.calls, ['closeArrival', 'closeArrival']);
+      // Back took the page away; the controller of the tests still has
+      // its arrival, and says so again.
+      await tester.pumpAndSettle();
+      await show(tester, receivingScene(), progress: receivingProgress);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
       expect(app.calls, ['closeArrival', 'closeArrival', 'closeArrival']);
@@ -295,6 +300,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('file-0')));
       await tester.pump();
       expect(app.fakeShell.opened, ['/storage/Download/File Syncer/Beach.jpg']);
+      // With the keyboard too: the row takes the focus, and Enter opens.
+      Focus.of(tester.element(find.byKey(const ValueKey('file-0'))))
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(app.fakeShell.opened, hasLength(2));
+      app.fakeShell.opened.removeLast();
 
       await show(tester, scene(saved: true));
       expect(thumb(1).source, '/storage/Download/File Syncer/Lake.jpg');

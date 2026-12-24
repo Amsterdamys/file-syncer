@@ -617,7 +617,8 @@ is not what the app is made for.
   skipped; your original files stay unchanged, and the buttons are
   **Decline** and **Accept**. (The check itself asks nobody and writes
   nothing.) Only **Save** (or **Accept**) or
-  **Decline** answers it. After **Save**
+  **Decline** answers it; on an Android phone the Back button declines
+  too. After **Save**
   the page
   with the bars opens. A text is never asked about, because it is only
   shown.
@@ -780,9 +781,12 @@ Screenshots are the usual case.
   and can be made as small as 420 × 540; the title bar has the colour of
   the app's bar. ⌘, does nothing while a page or box (a send, the text
   box) is open, so that it keeps the keyboard.
-- **In the background:** closing the window keeps the app running behind
+- **In the background:** closing the window (its red button, or ⌘W)
+  keeps the app running behind
   its menu bar icon. Open it again from the menu bar icon, Spotlight or
   `/Applications`. **Start at login** is a switch in the window.
+- **The menus** at the top of the screen are in the app's language.
+  **Help → File Syncer Help** (⌘?) opens the short guide.
 - **Received files** go to the folder shown in the window; at first that is
   `~/Documents/phone-screenshots`. A notification appears; clicking it
   selects the new files in Finder.

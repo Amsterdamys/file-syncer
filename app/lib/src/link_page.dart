@@ -10,6 +10,7 @@ import 'design.dart';
 import 'l10n.dart';
 import 'link_share.dart';
 import 'parts.dart';
+import 'popups.dart';
 import 'prefs_parts.dart';
 import 'recent_page.dart';
 import 'recipients.dart';
@@ -141,11 +142,8 @@ class _LinkPageState extends State<LinkPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) links.hide();
-    },
+  Widget build(BuildContext context) => LeaveScope(
+    onLeave: links.hide,
     child: ListenableBuilder(
       listenable: Listenable.merge([app, links]),
       builder: (context, _) {

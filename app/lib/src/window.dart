@@ -89,6 +89,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
   void initState() {
     super.initState();
     app.shell.onOpenSettings = _openSettings;
+    app.shell.onOpenHelp = _openHelp;
   }
 
   @override
@@ -97,6 +98,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
     if (app.shell.onOpenSettings == _openSettings) {
       app.shell.onOpenSettings = null;
     }
+    if (app.shell.onOpenHelp == _openHelp) app.shell.onOpenHelp = null;
     _settingsButton.dispose();
     _activityButton.dispose();
     _settingsScope.dispose();
@@ -117,6 +119,21 @@ class _DesktopWindowState extends State<DesktopWindow> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _settings) _settingsScope.requestFocus();
     });
+  }
+
+  /// Opens the guide, as the question mark of the settings does, from
+  /// the Mac's Help menu: over Home and over the settings. While a page
+  /// or a box is in front of the window (the guide itself among them) it
+  /// does nothing, as the menu's Settings… does there.
+  void _openHelp() {
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
+    HelpPage.open(
+      context,
+      app,
+      send: send,
+      home: widget.home,
+      toHome: _settings ? _closeSettings : null,
+    );
   }
 
   void _closeSettings() {

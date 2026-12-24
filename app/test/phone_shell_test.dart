@@ -703,25 +703,29 @@ void main() {
       expect(find.text('home'), findsOneWidget);
     });
 
-    testWidgets('the question can\'t be dismissed: not by a tap outside, a '
-        'pull or Back', (tester) async {
+    testWidgets('the question can\'t be dismissed by a tap outside or a '
+        'pull; Back declines', (tester) async {
       await pump(tester);
-      shell.ask(one, en);
+      var answered = false;
+      final answer = shell.ask(one, en)..then((_) => answered = true);
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       expect(find.text('Decline'), findsOneWidget);
-      // Nor by pulling it down, nor with Back.
+      // Nor by pulling it down.
       await tester.drag(
         find.text('Save incoming files?'),
         const Offset(0, 500),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Decline'), findsOneWidget);
+      expect(answered, isFalse);
+      await tester.pump(kPopupSettle);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Decline'), findsOneWidget);
-      await shell.closeAsk();
-      await tester.pumpAndSettle();
+      expect(answered, isTrue);
+      expect(await answer, isFalse);
+      expect(find.text('Decline'), findsNothing);
     });
 
     testWidgets('showText shows the text with its sender; each button '

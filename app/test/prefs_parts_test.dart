@@ -5,15 +5,24 @@ import 'package:screensync/src/prefs_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/symbols.dart';
 
+double contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final light = la > lb ? la : lb;
+  final dark = la > lb ? lb : la;
+  return (light + 0.05) / (dark + 0.05);
+}
+
 Widget on({
   required Widget child,
   bool phone = true,
   double width = 354,
   double scale = 1,
+  Brightness look = Brightness.light,
 }) => Device(
   phone: phone,
   child: MaterialApp(
-    theme: appTheme(Brightness.light),
+    theme: appTheme(look),
     home: MediaQuery(
       data: MediaQueryData(textScaler: TextScaler.linear(scale)),
       child: Scaffold(
@@ -177,6 +186,104 @@ void main() {
         greaterThan(tester.getBottomLeft(find.text('Language')).dy - 1),
       );
     });
+
+    for (final phone in [true, false]) {
+      testWidgets(
+        phone
+            ? 'on a phone a finger up to 2 over or under a segment still '
+                  'chooses it: 44 as drawn, 48 for the finger'
+            : 'on a computer a segment answers where it is drawn',
+        (tester) async {
+          final chosen = <String>[];
+          await tester.pumpWidget(
+            on(
+              phone: phone,
+              width: 520,
+              child: Segmented<String>(
+                label: 'Settings sections',
+                value: 'b',
+                options: const {'a': 'Setup', 'b': 'Receiving', 'c': 'App'},
+                onChanged: chosen.add,
+              ),
+            ),
+          );
+          final box = tester.getRect(
+            find.ancestor(
+              of: find.text('Setup'),
+              matching: find.byType(InkWell),
+            ),
+          );
+          expect(box.height, 44);
+          await tester.tapAt(Offset(box.center.dx, box.top - 1.5));
+          await tester.tapAt(Offset(box.center.dx, box.bottom + 1.5));
+          expect(chosen, phone ? ['a', 'a'] : isEmpty);
+        },
+      );
+    }
+
+    for (final look in Brightness.values) {
+      testWidgets('in the ${look.name} look a switch that is on and one '
+          'that is off are told apart, and the knob stands out on both', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          on(
+            look: look,
+            child: PrefsCard(
+              children: [
+                PrefsSwitch(label: 'On', value: true, onChanged: (_) {}),
+                PrefsSwitch(label: 'Off', value: false, onChanged: (_) {}),
+              ],
+            ),
+          ),
+        );
+        final p = Palette.of(tester.element(find.byType(PrefsCard)));
+        Finder part(String label, String key) => find.descendant(
+          of: find.widgetWithText(PrefsSwitch, label),
+          matching: find.byKey(ValueKey(key)),
+        );
+        BoxDecoration trackOf(String label) =>
+            tester
+                    .widget<AnimatedContainer>(part(label, 'switch-track'))
+                    .decoration!
+                as BoxDecoration;
+        Color knobOf(String label) =>
+            (tester.widget<Container>(part(label, 'switch-knob')).decoration!
+                    as BoxDecoration)
+                .color!;
+        // What sets the track off from the card: its rim, or itself.
+        Color edgeOf(String label) =>
+            trackOf(label).border?.top.color ?? trackOf(label).color!;
+        for (final label in ['On', 'Off']) {
+          // As large as the design draws them, rim or no rim.
+          expect(
+            tester.getSize(part(label, 'switch-track')),
+            const Size(44, 26),
+          );
+          expect(
+            tester.getSize(part(label, 'switch-knob')),
+            const Size.square(20),
+          );
+          expect(
+            contrast(knobOf(label), trackOf(label).color!),
+            greaterThanOrEqualTo(3),
+            reason: '$label: the knob on its track',
+          );
+          expect(
+            contrast(edgeOf(label), p.surface),
+            greaterThanOrEqualTo(3),
+            reason: '$label: the track on the card',
+          );
+        }
+        if (look == Brightness.dark) {
+          // Not by hue alone, which the dark look has little of.
+          expect(
+            contrast(trackOf('On').color!, trackOf('Off').color!),
+            greaterThanOrEqualTo(3),
+          );
+        }
+      });
+    }
 
     testWidgets('a switch says its name and how it stands, and all of its '
         'line flips it', (tester) async {

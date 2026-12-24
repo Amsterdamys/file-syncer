@@ -250,22 +250,29 @@ void main() {
       await answer;
     });
 
-    testWidgets('on $where the question cannot be backed away: Back and '
-        'Escape neither save nor decline', (tester) async {
+    testWidgets('on $where Back answers the question as Decline does, once '
+        'the page has settled; Escape answers nothing', (tester) async {
       await pump(tester, phone: phone, size: size);
       var answered = false;
       final answer = ask(en)..then((_) => answered = true);
       await tester.pumpAndSettle();
-      await tester.pump(kPopupSettle);
+      // It opened by itself: a Back that was on its way to what stood
+      // there is not an answer.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(answered, isFalse);
+      await tester.pump(kPopupSettle);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(answered, isFalse);
       expect(find.text('Save incoming files?'), findsOneWidget);
-      inApp.answer(false);
+      final route = ModalRoute.of(tester.element(find.byType(OfferPage)))!;
+      expect(route.popGestureEnabled, isFalse);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(answered, isTrue);
       expect(await answer, isFalse);
+      expect(find.text('home'), findsOneWidget);
     });
   }
 
@@ -1010,5 +1017,44 @@ void main() {
     expect(await ask(en), isFalse);
     await showText(en);
     expect(copies, 0);
+  });
+
+  testWidgets('on a phone a received text can be swiped back from, once it '
+      'has settled', (tester) async {
+    await pump(tester, phone: true, size: const Size(396, 840));
+    final shown = showText(en);
+    await tester.pumpAndSettle();
+    ModalRoute<Object?> route() =>
+        ModalRoute.of(tester.element(find.byType(ReceivedTextPage)))!;
+    expect(route().popGestureEnabled, isFalse);
+    await tester.pump(kPopupSettle);
+    await tester.pump();
+    expect(route().popGestureEnabled, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await shown;
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('the page that stays while files are made ready: Back is its '
+      'Cancel, and it cannot be swiped away', (tester) async {
+    await pump(tester, phone: true, size: const Size(396, 840));
+    var cancelled = 0;
+    final context = navigator.currentContext!;
+    unawaited(
+      navigator.currentState!.push(
+        preparingRoute(context, en, onCancel: () => cancelled++),
+      ),
+    );
+    // Its sign turns for as long as it is there: it never comes to rest.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final route = ModalRoute.of(tester.element(find.text(en.preparingTitle)))!;
+    expect(route.popGestureEnabled, isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(cancelled, 1);
+    expect(find.text(en.preparingTitle), findsOneWidget);
   });
 }
