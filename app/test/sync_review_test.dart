@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/popups.dart';
+import 'package:screensync/src/prefs_parts.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/sync_parts.dart';
 
 import 'fit.dart' as fit;
 import 'review_samples.dart';
@@ -62,7 +64,14 @@ void main() {
         'is sent, and Back returns to the list', (tester) async {
       final bench = await review(tester, system);
       expect(find.text('Auto-sync this folder'), findsOneWidget);
-      expect(find.text('Choose what to copy automatically.'), findsOneWidget);
+      // A quiet link under the lists, not a card of the files' weight;
+      // what it is for is said to a pointer that rests on it.
+      expect(tester.widget(key('review-auto-sync')), isA<PrefsLink>());
+      expect(find.byType(SyncOpenRow), findsNothing);
+      expect(
+        find.byTooltip('Choose what to copy automatically.'),
+        findsOneWidget,
+      );
       await tap(tester, key('review-auto-sync'));
       expect(key('sync-review'), findsOneWidget);
       expect(bench.manager.calls, contains('measure $shots'));
@@ -126,7 +135,7 @@ void main() {
             of: key('review-auto-sync'),
             matching: find.byType(Text),
           );
-          expect(row, findsNWidgets(2));
+          expect(row, findsOneWidget);
           for (final text in tester.widgetList<Text>(row)) {
             expect(text.data, isNotEmpty);
           }

@@ -4651,3 +4651,89 @@ follows is the builder's call.
 - **Not done, by the owner's word ("Hold on yet"):** the app still
   updates itself from GitHub, which a version for Google Play must not,
   and there is no privacy policy.
+
+## The critique before the stores, and what it changed (2026-12-24)
+
+The app as it is (2.7.9) was read as a stranger from a store would meet
+it, from one picture of every page and the code. It found eighteen
+things. The owner said "Fix all findings", and to the question about
+Home "Yes, a line on Home". The look (V03 Soft Colors) was not in
+question. What was decided on the way:
+
+- **The first screen says that one device only is the first.** Two
+  devices that both chose **Set up my first device** have two keys and
+  never see each other, and nothing told the user so. The text now says
+  to install the app on each device and to connect them once; **Set up
+  my first device** says "Choose this on one device only: your first.",
+  and **Join my devices** asks "File Syncer is already on another
+  device? Enter its code here." The step's two buttons and their order
+  stay.
+- **Home with no device asks for the second device.** It said "No
+  devices nearby" and "Open File Syncer on the same Wi-Fi.", which
+  promises that a device comes by itself; it comes only after it was
+  added. Home now says **No devices yet**, "Add your other device here.
+  It takes six digits, once.", with **Add another device** as the main
+  button, and under it one line for a device that was added and is not
+  seen. Where nothing can be added from the list, the old words stay.
+- **Home has a line that opens Auto-sync folders.** The owner named
+  auto-sync that day as the first thing that tells File Syncer from the
+  others, and the only way to it was through the settings. This changes
+  what the builder had decided on 2026-12-15 while the owner was away
+  ("Auto-sync is a row on Setup and a row on Receiving"): the rows and
+  Home's four cards stay, and the line is one more way in. It stands
+  under the devices, says **Set up auto-sync** in the accent while
+  there is no folder, and then how the folders stand, quietly, or in
+  the colour of a warning. Not on an iPhone or iPad, which copy no
+  folder of their own, not while no device is listed, and on a phone
+  not under a panel of what runs. It takes 44 of a phone's height, and
+  the devices give none of it: with the line Home has less air above
+  (10 for 23) and under (13 for 22), and none between the line and
+  **What to send** but the line's own. The first try took 11 from the
+  devices, and on a phone as large as a Pixel 8 with six devices the
+  second row then went away while a tile was moved, because the line
+  about the order grows a little then: two rows fit there with 5 to 10
+  to spare. On a computer the line costs no row in any window that was
+  measured.
+- **The first section of the settings is Devices, not Setup.** What it
+  holds is the devices: adding, joining, this device's name and type,
+  its folders to copy, the key. "Setup" read as something done once.
+  In the code it stays `SettingsTab.setup`.
+- **One thing has one name.** The guide's link is **Add another
+  device**, as the button it opens. The way back from Activity and from
+  the guide says **Back to home** (it said "Back to Send"; the screen
+  is Home everywhere else). "Needs attention" is one phrase in Russian
+  and in Serbian.
+- **A computer is "Computer", not "PC".** This changes the words fixed
+  on 2026-12-11 ("Phone", "Tablet", "PC"): a Mac's owner does not call
+  it a PC. What travels between devices stays `pc`.
+- **Offline is a ring, online a dot.** They differed by colour alone,
+  red and green, which is the pair most people who do not tell colours
+  apart confuse. The guide's text names both.
+- **A finger gets 48 on a phone, and nothing moved for it.** The bar's
+  buttons are drawn 44 square as before and answer on 48 by 48; the
+  links of Home are drawn 40 high and answer 4 further up and down; a
+  link of the settings is 48 high. A computer's sizes are as they were.
+  (Making Home's links 48 high was tried first: it cost a row of
+  devices.)
+- **Join devices is the main button only once six digits are typed.**
+  It stays on before that, and answers "Enter all six digits." as it
+  did: a button that is off says nothing.
+- **A received text's main button is Copy.** It was **Close**, with
+  **Copy** and **Save as file** as two equal buttons above. Copy is why
+  a text is sent. **Save as file** stays above, alone.
+- **The card of an open link leads with the code,** then the address:
+  the code is what is read aloud or typed, the address is copied.
+- **The review offers Share by link and Auto-sync this folder as two
+  quiet links in one line,** not as two cards as large as the list of
+  files; what each does is its tooltip, and its own page says it.
+- **Check connection says what "Not added" means,** with **Add another
+  device** under the list.
+- **Logs has its own heading,** "If something goes wrong"; a folder of
+  auto-sync has **Stop sync**, not a bare **Stop**; **Search again** is
+  drawn in the accent as the links around it.
+- **Two buttons keep their two lines in Russian:** "Отправить 3 новых
+  файла" on the review and "Закрыть ссылку" beside "Отправить ссылку и
+  код" on a link's page. Shorter words would lose "new" and "link". Two
+  others became one word ("Остановить"). A rule that put buttons one
+  under the other whenever a label needs two lines was tried and taken
+  back: it broke pages that have little height.

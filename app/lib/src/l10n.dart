@@ -703,6 +703,12 @@ abstract class Strings {
 
   /// Under "No devices found".
   String get noDevicesHelp;
+
+  /// Home with no device, on a device that can add one: that none is
+  /// added yet, how one is added, and what to do when one was.
+  String get noDevicesYet;
+  String get noDevicesYetHelp;
+  String get alreadyAddedHelp;
   String get searchAgain;
 
   /// The home list of devices: how many are ticked, what stands under a
@@ -868,6 +874,10 @@ abstract class Strings {
   String get checkNobody;
   String get checkYours;
   String get checkNotAdded;
+
+  /// Under the list, while it has a device that is "Not added": what the
+  /// words mean, before the link that adds a device.
+  String get checkNotAddedHelp;
   String get checkKindNotSetUp;
   String get checkVersion1;
   String get copyReport;
@@ -1170,9 +1180,6 @@ abstract class Strings {
   /// Under it; a computer is clicked, a phone tapped.
   String helpReviewText({required bool desktop});
 
-  /// The link of the guide that opens Add another device.
-  String get setUpAnother;
-
   /// The quiet line under the devices before the first move: what a
   /// finger does ([touch]) or a mouse. It is a button too: it starts
   /// choosing two devices by tapping.
@@ -1252,6 +1259,12 @@ abstract class Strings {
   /// only a Mac and an Android phone have the system's notification.
   List<String> syncHowReceiving({required bool phone});
   String get syncRowHint;
+
+  /// The line of Home that opens **Auto-sync folders**: with no folder
+  /// yet, and with [standing], how the folders stand ("3 folders · Up to
+  /// date").
+  String get syncHomeSetUp;
+  String syncHomeLine(String standing);
   String get syncReceiveOnly;
   String syncFolders(int count);
   String get syncActive;
@@ -1350,7 +1363,6 @@ abstract class Strings {
   String get syncAskAgainText;
   String get syncPause;
   String get syncResume;
-  String get syncStop;
   String get syncTryAgain;
   String get syncChooseAgain;
   String get syncAskAgain;
@@ -1565,6 +1577,9 @@ abstract class Strings {
   /// whoever looks for the cause of a problem.
   String get logs;
   String get logsNote;
+
+  /// The heading over Logs in the settings: help, not privacy.
+  String get troubleTitle;
   String get logsText;
   String get copyLastHour;
   String get copyLastDay;
@@ -2281,13 +2296,14 @@ class _En extends Strings {
   @override
   String get firstDevice => 'Set up my first device';
   @override
-  String get firstDeviceHint => 'Start here if you’re new to File Syncer.';
+  String get firstDeviceHint => 'Choose this on one device only: your first.';
   @override
-  String get joinMineHint => 'Enter a code from a device you already use.';
+  String get joinMineHint =>
+      'File Syncer is already on another device? Enter its code here.';
   @override
   String get circleSetupText =>
-      'Open File Syncer on both devices and connect them to the same '
-      'Wi-Fi.';
+      'Install File Syncer on each of your devices and use the same '
+      'Wi-Fi. You connect them once, with six digits.';
   @override
   String get addDevice => 'Add another device';
   @override
@@ -2326,7 +2342,7 @@ class _En extends Strings {
       'Wrong tries can come from someone else on this Wi-Fi.';
   @override
   String get joinText =>
-      'On a device you already use, open Settings → Setup → Add '
+      'On a device you already use, open Settings → Devices → Add '
       'another device. It will show six digits.';
   @override
   String get joinLooking => 'Looking for your other device…';
@@ -2378,7 +2394,7 @@ class _En extends Strings {
   @override
   String get nameBlank => 'Enter a name first.';
   @override
-  String get tabSetup => 'Setup';
+  String get tabSetup => 'Devices';
   @override
   String get tabReceiving => 'Receiving';
   @override
@@ -2420,6 +2436,14 @@ class _En extends Strings {
 
   @override
   String get noDevicesHelp => 'Open File Syncer on the same Wi-Fi.';
+  @override
+  String get noDevicesYet => 'No devices yet';
+  @override
+  String get noDevicesYetHelp =>
+      'Add your other device here. It takes six digits, once.';
+  @override
+  String get alreadyAddedHelp =>
+      'Already added? Open File Syncer on it, on the same Wi-Fi.';
   @override
   String get searchAgain => 'Search again';
   @override
@@ -2649,6 +2673,10 @@ class _En extends Strings {
   @override
   String get checkNotAdded => 'Not added';
   @override
+  String get checkNotAddedHelp =>
+      'Not added: File Syncer is on that device, but it is not connected '
+      'to yours. If it is yours, add it here.';
+  @override
   String get checkKindNotSetUp => 'Not set up';
   @override
   String get checkVersion1 => 'Version 1: update File Syncer there';
@@ -2770,7 +2798,7 @@ class _En extends Strings {
   @override
   String get typeTablet => 'Tablet';
   @override
-  String get typePc => 'PC';
+  String get typePc => 'Computer';
   @override
   String get typeUnknown => 'Device';
   @override
@@ -2995,14 +3023,14 @@ class _En extends Strings {
 
   @override
   String get helpConnectText =>
-      'Use the same Wi-Fi. Open $settings → $tabSetup on both devices. Choose $addDevice on the first and $joinMine on the new one.';
+      'Use the same Wi-Fi. On the first device, open $settings → $tabSetup → $addDevice. On the new one, choose $joinMine on its first screen.';
 
   @override
   String get helpChooseTitle => 'Choose who gets a copy';
 
   @override
   String get helpChooseText =>
-      'Under $sendTo, select one or more devices. A green dot means a device is online.';
+      'Under $sendTo, select one or more devices. A green dot means a device is online, a red ring that it is offline.';
 
   @override
   String get helpPickTitle => 'Pick what to send';
@@ -3025,9 +3053,6 @@ class _En extends Strings {
   String helpReviewText({required bool desktop}) => desktop
       ? 'Check the names, then click ${sendToCount(1)}. Click $hide to keep working. Click the progress bar on Home to return.'
       : 'Check the names, then tap ${sendToCount(1)}. Tap $hide to keep working. Tap the progress bar on Home to return.';
-
-  @override
-  String get setUpAnother => 'Set up another device';
 
   @override
   String reorderHint({required bool touch}) =>
@@ -3128,6 +3153,10 @@ class _En extends Strings {
   String get syncTitle => 'Auto-sync folders';
   @override
   String get syncRowHint => 'Copy new files to your devices automatically.';
+  @override
+  String get syncHomeSetUp => 'Set up auto-sync';
+  @override
+  String syncHomeLine(String standing) => 'Auto-sync: $standing';
   @override
   String get syncReceiveOnly =>
       'This ${apple ?? 'device'} can receive auto-sync folders, but it cannot be a source.';
@@ -3356,8 +3385,6 @@ class _En extends Strings {
   @override
   String get syncResume => 'Resume';
   @override
-  String get syncStop => 'Stop';
-  @override
   String get syncTryAgain => 'Try again';
   @override
   String get syncChooseAgain => 'Choose folder again';
@@ -3413,7 +3440,7 @@ class _En extends Strings {
       'No device has asked to auto-sync a folder to this one yet.';
   @override
   String get syncIncomingEmptyText =>
-      'Set it up on the device that has the folder: Settings, Setup, Auto-sync folders.';
+      'Set it up on the device that has the folder: Settings, Devices, Auto-sync folders.';
   @override
   String get syncAllowTitle => 'Allow auto-sync?';
   @override
@@ -3533,9 +3560,9 @@ class _En extends Strings {
   @override
   String get activity => 'Activity';
   @override
-  String get backToSend => 'Back to Send';
+  String get backToSend => 'Back to home';
   @override
-  String get activityBackWord => 'Send';
+  String get activityBackWord => 'Home';
   @override
   String get activitySearchHint => 'File, folder or device';
   @override
@@ -3812,6 +3839,8 @@ class _En extends Strings {
   @override
   String get logsNote =>
       'Copy what the app wrote down, to send to whoever helps you with a problem.';
+  @override
+  String get troubleTitle => 'If something goes wrong';
   @override
   String get logsText =>
       'The log holds what the app did in the last week: searches, devices found and lost, sends and arrivals. It names your devices and their addresses on your network. It holds no texts, keys or codes.';
@@ -4159,9 +4188,9 @@ class _Ru extends Strings {
   String stoppedThere(String target, int sent, int total) =>
       'Остановлено на $target. Отправлено $sent из $total.';
   @override
-  String get stopSending => 'Остановить отправку';
+  String get stopSending => 'Остановить';
   @override
-  String get stopReceiving => 'Остановить получение';
+  String get stopReceiving => 'Остановить';
   @override
   String get filesSaved => 'Файлы сохранены';
   @override
@@ -4644,14 +4673,14 @@ class _Ru extends Strings {
   String get firstDevice => 'Настроить первое устройство';
   @override
   String get firstDeviceHint =>
-      'Начните здесь, если File Syncer у вас впервые.';
+      'Выберите это только на одном устройстве: на первом.';
   @override
   String get joinMineHint =>
-      'Введите код с устройства, которым уже пользуетесь.';
+      'File Syncer уже есть на другом устройстве? Введите его код здесь.';
   @override
   String get circleSetupText =>
-      'Откройте File Syncer на обоих устройствах и подключите их к '
-      'одной сети Wi-Fi.';
+      'Установите File Syncer на каждое своё устройство и подключите их '
+      'к одной сети Wi-Fi. Соединить их нужно один раз, шестью цифрами.';
   @override
   String get addDevice => 'Добавить ещё устройство';
   @override
@@ -4796,6 +4825,14 @@ class _Ru extends Strings {
 
   @override
   String get noDevicesHelp => 'Откройте File Syncer в той же сети Wi-Fi.';
+  @override
+  String get noDevicesYet => 'Пока нет устройств';
+  @override
+  String get noDevicesYetHelp =>
+      'Добавьте здесь своё второе устройство. Шесть цифр вводятся один раз.';
+  @override
+  String get alreadyAddedHelp =>
+      'Уже добавили? Откройте на нём File Syncer в той же сети Wi-Fi.';
   @override
   String get searchAgain => 'Искать снова';
   @override
@@ -5023,6 +5060,10 @@ class _Ru extends Strings {
   @override
   String get checkNotAdded => 'Не добавлено';
   @override
+  String get checkNotAddedHelp =>
+      'Не добавлено: File Syncer на этом устройстве есть, но оно не '
+      'соединено с вашими. Если оно ваше, добавьте его здесь.';
+  @override
   String get checkKindNotSetUp => 'Не настроено';
   @override
   String get checkVersion1 => 'Версия 1: обновите там File Syncer';
@@ -5148,7 +5189,7 @@ class _Ru extends Strings {
   @override
   String get typeTablet => 'Планшет';
   @override
-  String get typePc => 'ПК';
+  String get typePc => 'Компьютер';
   @override
   String get typeUnknown => 'Устройство';
   @override
@@ -5327,7 +5368,7 @@ class _Ru extends Strings {
   String resendingTo(String name) => 'Повторная отправка на $name';
 
   @override
-  String get needsAttention => 'Требует внимания';
+  String get needsAttention => 'Нужно внимание';
 
   @override
   String resendLost(String names) =>
@@ -5376,18 +5417,18 @@ class _Ru extends Strings {
   String get help => 'Справка';
 
   @override
-  String get helpConnectTitle => 'Подключите свои устройства';
+  String get helpConnectTitle => 'Соедините устройства';
 
   @override
   String get helpConnectText =>
-      'Подключите оба устройства к одной сети Wi-Fi. Откройте «$settings» → «$tabSetup» на обоих. На первом выберите «$addDevice», на новом «$joinMine».';
+      'Подключите оба устройства к одной сети Wi-Fi. На первом откройте «$settings» → «$tabSetup» → «$addDevice». На новом выберите «$joinMine» на первом экране.';
 
   @override
   String get helpChooseTitle => 'Выберите, кому отправить';
 
   @override
   String get helpChooseText =>
-      'В разделе «$sendTo» отметьте одно или несколько устройств. Зелёная точка означает, что устройство в сети.';
+      'В разделе «$sendTo» отметьте одно или несколько устройств. Зелёная точка означает, что устройство в сети, красное кольцо, что его нет.';
 
   @override
   String get helpPickTitle => 'Выберите, что отправить';
@@ -5409,9 +5450,6 @@ class _Ru extends Strings {
   @override
   String helpReviewText({required bool desktop}) =>
       'Проверьте названия и нажмите «${sendToCount(1)}». Нажмите «$hide», чтобы продолжить работу. Чтобы вернуться, нажмите на полосу передачи на главном экране.';
-
-  @override
-  String get setUpAnother => 'Настроить ещё одно устройство';
 
   @override
   String reorderHint({required bool touch}) => touch
@@ -5514,6 +5552,10 @@ class _Ru extends Strings {
   String get syncTitle => 'Автокопирование папок';
   @override
   String get syncRowHint => 'Новые файлы сами копируются на ваши устройства.';
+  @override
+  String get syncHomeSetUp => 'Настроить автокопирование';
+  @override
+  String syncHomeLine(String standing) => 'Автокопирование: $standing';
   @override
   String get syncReceiveOnly =>
       '${apple ?? 'Это устройство'} может получать папки автокопирования, но не может быть их источником.';
@@ -5749,8 +5791,6 @@ class _Ru extends Strings {
   @override
   String get syncResume => 'Возобновить';
   @override
-  String get syncStop => 'Остановить';
-  @override
   String get syncTryAgain => 'Повторить';
   @override
   String get syncChooseAgain => 'Выбрать папку заново';
@@ -5928,9 +5968,9 @@ class _Ru extends Strings {
   @override
   String get activity => 'История передач';
   @override
-  String get backToSend => 'Назад к отправке';
+  String get backToSend => 'На главный экран';
   @override
-  String get activityBackWord => 'Отправка';
+  String get activityBackWord => 'Главная';
   @override
   String get activitySearchHint => 'Файл, папка или устройство';
   @override
@@ -6206,6 +6246,8 @@ class _Ru extends Strings {
   @override
   String get logsNote =>
       'Скопируйте записи приложения, чтобы отправить их тому, кто помогает с проблемой.';
+  @override
+  String get troubleTitle => 'Если что-то не работает';
   @override
   String get logsText =>
       'В журнале записано, что приложение делало за последнюю неделю: поиск, найденные и пропавшие устройства, отправка и приём. В нём есть названия ваших устройств и их адреса в вашей сети. В нём нет текстов, ключей и кодов.';
@@ -7040,13 +7082,14 @@ class _Sr extends Strings {
   String get firstDevice => 'Podesi moj prvi uređaj';
   @override
   String get firstDeviceHint =>
-      'Počnite ovde ako prvi put koristite File Syncer.';
+      'Izaberite ovo samo na jednom uređaju: na prvom.';
   @override
-  String get joinMineHint => 'Unesite kod sa uređaja koji već koristite.';
+  String get joinMineHint =>
+      'File Syncer je već na drugom uređaju? Unesite njegov kod ovde.';
   @override
   String get circleSetupText =>
-      'Otvorite File Syncer na oba uređaja i povežite ih na istu '
-      'Wi-Fi mrežu.';
+      'Instalirajte File Syncer na svaki svoj uređaj i koristite isti '
+      'Wi-Fi. Povezujete ih jednom, pomoću šest cifara.';
   @override
   String get addDevice => 'Dodaj još jedan uređaj';
   @override
@@ -7184,6 +7227,15 @@ class _Sr extends Strings {
 
   @override
   String get noDevicesHelp => 'Otvorite File Syncer na istoj Wi-Fi mreži.';
+  @override
+  String get noDevicesYet => 'Još nema uređaja';
+  @override
+  String get noDevicesYetHelp =>
+      'Dodajte ovde svoj drugi uređaj. Šest cifara se unosi jednom.';
+  @override
+  String get alreadyAddedHelp =>
+      'Već ste ga dodali? Otvorite File Syncer na njemu, na istoj Wi-Fi '
+      'mreži.';
   @override
   String get searchAgain => 'Pretraži ponovo';
   @override
@@ -7413,6 +7465,10 @@ class _Sr extends Strings {
   String get checkYours => 'Vaš';
   @override
   String get checkNotAdded => 'Nije dodat';
+  @override
+  String get checkNotAddedHelp =>
+      'Nije dodat: File Syncer je na tom uređaju, ali on nije povezan sa '
+      'vašima. Ako je vaš, dodajte ga ovde.';
   @override
   String get checkKindNotSetUp => 'Nije podešen';
   @override
@@ -7716,7 +7772,7 @@ class _Sr extends Strings {
   String resendingTo(String name) => 'Ponovno slanje na $name';
 
   @override
-  String get needsAttention => 'Potrebna pažnja';
+  String get needsAttention => 'Traži pažnju';
 
   @override
   String resendLost(String names) =>
@@ -7770,14 +7826,14 @@ class _Sr extends Strings {
 
   @override
   String get helpConnectText =>
-      'Povežite oba uređaja na isti Wi-Fi. Otvorite $settings → $tabSetup na oba. Na prvom izaberite „$addDevice“, a na novom „$joinMine“.';
+      'Povežite oba uređaja na isti Wi-Fi. Na prvom otvorite $settings → $tabSetup → $addDevice. Na novom izaberite „$joinMine“ na prvom ekranu.';
 
   @override
   String get helpChooseTitle => 'Izaberite ko dobija kopiju';
 
   @override
   String get helpChooseText =>
-      'U delu „$sendTo“ izaberite jedan ili više uređaja. Zelena tačka znači da je uređaj na mreži.';
+      'U delu „$sendTo“ izaberite jedan ili više uređaja. Zelena tačka znači da je uređaj na mreži, a crveni prsten da nije.';
 
   @override
   String get helpPickTitle => 'Izaberite šta šaljete';
@@ -7799,9 +7855,6 @@ class _Sr extends Strings {
   @override
   String helpReviewText({required bool desktop}) =>
       'Proverite nazive, pa pritisnite „${sendToCount(1)}“. Pritisnite „$hide“ da nastavite rad. Za povratak pritisnite traku prenosa na početnom ekranu.';
-
-  @override
-  String get setUpAnother => 'Podesi još jedan uređaj';
 
   @override
   String reorderHint({required bool touch}) => touch
@@ -7904,6 +7957,10 @@ class _Sr extends Strings {
   String get syncTitle => 'Automatsko kopiranje fascikli';
   @override
   String get syncRowHint => 'Novi fajlovi se sami kopiraju na vaše uređaje.';
+  @override
+  String get syncHomeSetUp => 'Podesite automatsko kopiranje';
+  @override
+  String syncHomeLine(String standing) => 'Automatsko kopiranje: $standing';
   @override
   String get syncReceiveOnly =>
       '${apple ?? 'Ovaj uređaj'} može da prima fascikle za automatsko kopiranje, ali ne može da bude izvor.';
@@ -8139,8 +8196,6 @@ class _Sr extends Strings {
   @override
   String get syncResume => 'Nastavi';
   @override
-  String get syncStop => 'Zaustavi';
-  @override
   String get syncTryAgain => 'Pokušaj ponovo';
   @override
   String get syncChooseAgain => 'Izaberi fasciklu ponovo';
@@ -8320,9 +8375,9 @@ class _Sr extends Strings {
   @override
   String get activity => 'Istorija prenosa';
   @override
-  String get backToSend => 'Nazad na slanje';
+  String get backToSend => 'Na početni ekran';
   @override
-  String get activityBackWord => 'Slanje';
+  String get activityBackWord => 'Početna';
   @override
   String get activitySearchHint => 'Fajl, fascikla ili uređaj';
   @override
@@ -8593,6 +8648,8 @@ class _Sr extends Strings {
   @override
   String get logsNote =>
       'Kopirajte zapise aplikacije da ih pošaljete onome ko vam pomaže oko problema.';
+  @override
+  String get troubleTitle => 'Ako nešto ne radi';
   @override
   String get logsText =>
       'Dnevnik sadrži šta je aplikacija radila tokom poslednje nedelje: pretrage, pronađene i izgubljene uređaje, slanja i prijeme. U njemu su nazivi vaših uređaja i njihove adrese u vašoj mreži. Nema tekstova, ključeva ni kodova.';

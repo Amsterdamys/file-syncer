@@ -196,7 +196,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: row, matching: find.text(phone ? 'Phone' : 'PC')),
+          find.descendant(
+            of: row,
+            matching: find.text(phone ? 'Phone' : 'Computer'),
+          ),
           findsOneWidget,
         );
 
@@ -250,7 +253,7 @@ void main() {
         expect(
           tester.getSemantics(tiles[phone ? 0 : 2]),
           isSemantics(
-            label: phone ? 'Phone' : 'PC',
+            label: phone ? 'Phone' : 'Computer',
             isButton: true,
             isSelected: true,
             hasSelectedState: true,
@@ -270,7 +273,7 @@ void main() {
         expect(
           find.descendant(
             of: preview,
-            matching: find.text(phone ? 'Phone' : 'PC'),
+            matching: find.text(phone ? 'Phone' : 'Computer'),
           ),
           findsOneWidget,
         );
@@ -382,7 +385,7 @@ void main() {
         final tabs = tester.widget<Segmented<SettingsTab>>(
           key('settings-tabs'),
         );
-        expect(tabs.options.values.toList(), ['Setup', 'Receiving', 'App']);
+        expect(tabs.options.values.toList(), ['Devices', 'Receiving', 'App']);
         expect(tabs.inCard, isFalse);
         expect(chosen(tester), SettingsTab.setup);
         expect(find.text('Connect your devices'), findsOneWidget);

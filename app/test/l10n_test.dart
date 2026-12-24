@@ -296,11 +296,11 @@ void main() {
         'by type', () {
       expect(
         [for (final type in DeviceType.values) en.typeName(type)],
-        ['Phone', 'Tablet', 'PC', 'Device'],
+        ['Phone', 'Tablet', 'Computer', 'Device'],
       );
       expect(
         [for (final type in DeviceType.values) ru.typeName(type)],
-        ['Телефон', 'Планшет', 'ПК', 'Устройство'],
+        ['Телефон', 'Планшет', 'Компьютер', 'Устройство'],
       );
       expect(
         [for (final type in DeviceType.values) sr.typeName(type)],
@@ -797,10 +797,10 @@ void main() {
 
     test('its buttons', () {
       expect(en.stopSending, 'Stop sending');
-      expect(ru.stopSending, 'Остановить отправку');
+      expect(ru.stopSending, 'Остановить');
       expect(sr.stopSending, 'Zaustavi slanje');
       expect(en.stopReceiving, 'Stop receiving');
-      expect(ru.stopReceiving, 'Остановить получение');
+      expect(ru.stopReceiving, 'Остановить');
       expect(sr.stopReceiving, 'Zaustavi prijem');
       expect(en.leaveOut('photo.jpg'), 'Don’t send photo.jpg');
       expect(ru.leaveOut('photo.jpg'), 'Не отправлять photo.jpg');
@@ -909,13 +909,16 @@ void main() {
       expect(en.codeSetupTitle, 'Connect your devices');
       expect(
         en.circleSetupText,
-        'Open File Syncer on both devices and connect them to the same '
-        'Wi-Fi.',
+        'Install File Syncer on each of your devices and use the same '
+        'Wi-Fi. You connect them once, with six digits.',
       );
       expect(en.firstDevice, 'Set up my first device');
-      expect(en.firstDeviceHint, 'Start here if you’re new to File Syncer.');
+      expect(en.firstDeviceHint, 'Choose this on one device only: your first.');
       expect(en.joinMine, 'Join my devices');
-      expect(en.joinMineHint, 'Enter a code from a device you already use.');
+      expect(
+        en.joinMineHint,
+        'File Syncer is already on another device? Enter its code here.',
+      );
       expect(en.addDevice, 'Add another device');
       expect(
         en.addingText,
@@ -945,8 +948,8 @@ void main() {
       );
       expect(
         en.joinText,
-        'On a device you already use, open Settings → Setup → Add another '
-        'device. It will show six digits.',
+        'On a device you already use, open Settings → Devices → Add '
+        'another device. It will show six digits.',
       );
       expect(en.sixDigitCode, 'Enter that code here');
       expect(en.joinButton, 'Join devices');
@@ -972,10 +975,40 @@ void main() {
       expect(en.newKeyText, 'Add your other devices again, one at a time.');
     });
 
+    test('the first start says in every language that one device only is '
+        'the first, and that the others join it with a code', () {
+      expect(
+        ru.circleSetupText,
+        'Установите File Syncer на каждое своё устройство и подключите их '
+        'к одной сети Wi-Fi. Соединить их нужно один раз, шестью цифрами.',
+      );
+      expect(
+        sr.circleSetupText,
+        'Instalirajte File Syncer na svaki svoj uređaj i koristite isti '
+        'Wi-Fi. Povezujete ih jednom, pomoću šest cifara.',
+      );
+      expect(
+        ru.firstDeviceHint,
+        'Выберите это только на одном устройстве: на первом.',
+      );
+      expect(
+        sr.firstDeviceHint,
+        'Izaberite ovo samo na jednom uređaju: na prvom.',
+      );
+      expect(
+        ru.joinMineHint,
+        'File Syncer уже есть на другом устройстве? Введите его код здесь.',
+      );
+      expect(
+        sr.joinMineHint,
+        'File Syncer je već na drugom uređaju? Unesite njegov kod ovde.',
+      );
+    });
+
     test('the settings, as the design has them', () {
       expect(
         (en.tabSetup, en.tabReceiving, en.tabApp),
-        ('Setup', 'Receiving', 'App'),
+        ('Devices', 'Receiving', 'App'),
       );
       expect(en.rename, 'Rename');
       expect(en.renameTitle, 'Rename this device');
@@ -1075,6 +1108,131 @@ void main() {
       expect(en.joinMine, isNot('Join other devices'));
       expect(en.addDevice, isNot('Add a device'));
       expect(en.rename, isNot('Change'));
+    });
+  });
+  group('one thing has one name (the critique of 2026-12-24)', () {
+    test('the first section of the settings is Devices in every language, '
+        'and the sentences that send the user there say so', () {
+      expect(
+        (en.tabSetup, ru.tabSetup, sr.tabSetup),
+        ('Devices', 'Устройства', 'Uređaji'),
+      );
+      expect(
+        en.joinText,
+        'On a device you already use, open Settings → Devices → Add '
+        'another device. It will show six digits.',
+      );
+      expect(
+        en.syncIncomingEmptyText,
+        'Set it up on the device that has the folder: Settings, Devices, '
+        'Auto-sync folders.',
+      );
+    });
+
+    test('the page a user sends from is Home, also on the way back from '
+        'Activity', () {
+      expect(
+        (en.activityBackWord, ru.activityBackWord, sr.activityBackWord),
+        ('Home', 'Главная', 'Početna'),
+      );
+      for (final s in [en, ru, sr]) {
+        expect(s.backToSend, s.backToHome, reason: '${s.lang}');
+      }
+    });
+
+    test('Home with no device says that none is added yet, how one is, '
+        'and what to do when one was', () {
+      expect(
+        (en.noDevicesYet, ru.noDevicesYet, sr.noDevicesYet),
+        ('No devices yet', 'Пока нет устройств', 'Još nema uređaja'),
+      );
+      expect(
+        en.noDevicesYetHelp,
+        'Add your other device here. It takes six digits, once.',
+      );
+      expect(
+        ru.noDevicesYetHelp,
+        'Добавьте здесь своё второе устройство. Шесть цифр вводятся один раз.',
+      );
+      expect(
+        sr.noDevicesYetHelp,
+        'Dodajte ovde svoj drugi uređaj. Šest cifara se unosi jednom.',
+      );
+      expect(
+        en.alreadyAddedHelp,
+        'Already added? Open File Syncer on it, on the same Wi-Fi.',
+      );
+      expect(
+        ru.alreadyAddedHelp,
+        'Уже добавили? Откройте на нём File Syncer в той же сети Wi-Fi.',
+      );
+      expect(
+        sr.alreadyAddedHelp,
+        'Već ste ga dodali? Otvorite File Syncer na njemu, na istoj Wi-Fi '
+        'mreži.',
+      );
+    });
+
+    test('the line of Home that opens Auto-sync folders', () {
+      expect(
+        (en.syncHomeSetUp, ru.syncHomeSetUp, sr.syncHomeSetUp),
+        (
+          'Set up auto-sync',
+          'Настроить автокопирование',
+          'Podesite automatsko kopiranje',
+        ),
+      );
+      expect(en.syncHomeLine('2 folders'), 'Auto-sync: 2 folders');
+      expect(ru.syncHomeLine('2 папки'), 'Автокопирование: 2 папки');
+      expect(sr.syncHomeLine('2 fascikle'), 'Automatsko kopiranje: 2 fascikle');
+    });
+
+    test('"Needs attention" is one phrase in each language', () {
+      for (final s in [en, ru, sr]) {
+        expect(s.syncNeedsAttention, s.needsAttention, reason: '${s.lang}');
+      }
+      expect(ru.needsAttention, 'Нужно внимание');
+      expect(sr.needsAttention, 'Traži pažnju');
+    });
+
+    test('the guide connects devices with the words of the first start', () {
+      for (final s in [en, ru, sr]) {
+        expect(s.helpConnectTitle, s.codeSetupTitle, reason: '${s.lang}');
+      }
+    });
+
+    test('the guide says where each of the two buttons is: the settings of '
+        'the first device, the first screen of the new one', () {
+      expect(
+        en.helpConnectText,
+        'Use the same Wi-Fi. On the first device, open Settings → Devices → '
+        'Add another device. On the new one, choose Join my devices on its '
+        'first screen.',
+      );
+      expect(
+        ru.helpConnectText,
+        'Подключите оба устройства к одной сети Wi-Fi. На первом откройте '
+        '«Настройки» → «Устройства» → «Добавить ещё устройство». На новом '
+        'выберите «Присоединиться к моим устройствам» на первом экране.',
+      );
+      expect(
+        sr.helpConnectText,
+        'Povežite oba uređaja na isti Wi-Fi. Na prvom otvorite Podešavanja '
+        '→ Uređaji → Dodaj još jedan uređaj. Na novom izaberite „Pridruži se '
+        'mojim uređajima“ na prvom ekranu.',
+      );
+    });
+
+    test('a computer is a computer, also a Mac', () {
+      expect(en.typeName(DeviceType.pc), 'Computer');
+      expect(ru.typeName(DeviceType.pc), 'Компьютер');
+      expect(sr.typeName(DeviceType.pc), 'Računar');
+    });
+
+    test('in Russian the button that stops a transfer is one word: the '
+        'page over it says which', () {
+      expect(ru.stopSending, 'Остановить');
+      expect(ru.stopReceiving, 'Остановить');
     });
   });
 }

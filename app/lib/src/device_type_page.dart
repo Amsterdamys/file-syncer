@@ -184,13 +184,27 @@ class DeviceTypeSection extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(
-                                  s.typeName(type),
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    height: 1.38,
-                                    color: p.muted,
-                                  ),
+                                // A long word ("Компьютер") at a large
+                                // text size on a small phone: drawn
+                                // smaller, never cut in two.
+                                LayoutBuilder(
+                                  builder: (context, box) {
+                                    final style = TextStyle(
+                                      fontSize: 14,
+                                      height: 1.38,
+                                      color: p.muted,
+                                    );
+                                    return Text(
+                                      s.typeName(type),
+                                      textScaler: wholeWordScaler(
+                                        context,
+                                        s.typeName(type),
+                                        style,
+                                        box.maxWidth,
+                                      ),
+                                      style: style,
+                                    );
+                                  },
                                 ),
                               ],
                             ),
@@ -252,11 +266,26 @@ class _TypeTileState extends State<_TypeTile> {
         _focused &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     final picture = DeviceArt(widget.type, width: widget.beside ? 78 : 54);
-    final words = Text(
-      widget.words,
-      textAlign: widget.beside ? TextAlign.center : TextAlign.start,
-      style: widget.style(chosen ? p.glyph : p.ink),
-    );
+    // One under the other at a large text size on a small phone, a long
+    // word ("Компьютер") may still be wider than its room beside the
+    // picture: it is drawn smaller then, never cut in two.
+    final wordStyle = widget.style(chosen ? p.glyph : p.ink);
+    // (Side by side the tiles are measured for their height, and every
+    // word is known to fit: `DeviceTypeSection`.)
+    final Widget words = widget.beside
+        ? Text(widget.words, textAlign: TextAlign.center, style: wordStyle)
+        : LayoutBuilder(
+            builder: (context, box) => Text(
+              widget.words,
+              textScaler: wholeWordScaler(
+                context,
+                widget.words,
+                wordStyle,
+                box.maxWidth,
+              ),
+              style: wordStyle,
+            ),
+          );
     final tick = Container(
       key: const ValueKey('type-tick'),
       width: 17,

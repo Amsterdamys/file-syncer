@@ -88,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ActivityScreen), findsOneWidget);
     // Back is the guide again.
-    await tester.tap(find.byTooltip('Back to Send'));
+    await tester.tap(find.byTooltip('Back to home'));
     await tester.pumpAndSettle();
     expect(find.byType(ActivityScreen), findsNothing);
     expect(find.byType(HelpPage), findsOneWidget);
@@ -103,7 +103,7 @@ void main() {
 
     testWidgets('on $where: "Help" in the bar with the way back, the '
         'heading, four numbered steps in their order, Watch how it works '
-        'and Set up another device', (tester) async {
+        'and Add another device, named as everywhere', (tester) async {
       await pump(tester, phone: phone, size: size);
       expect(find.byType(HelpPage), findsOneWidget);
       expect(find.text('Help'), findsOneWidget);
@@ -131,21 +131,28 @@ void main() {
       expect(tops, [...tops]..sort());
       expect(
         find.text(
-          'Use the same Wi-Fi. Open Settings → Setup on both devices. '
-          'Choose Add another device on the first and Join my devices on '
-          'the new one.',
+          'Use the same Wi-Fi. On the first device, open Settings → '
+          'Devices → Add another device. On the new one, choose Join my '
+          'devices on its first screen.',
         ),
         findsOneWidget,
       );
       expect(
         find.text(
           'Under Send to, select one or more devices. A green dot means a '
-          'device is online.',
+          'device is online, a red ring that it is offline.',
         ),
         findsOneWidget,
       );
       expect(find.text('Watch how it works'), findsOneWidget);
-      expect(find.text('Set up another device'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(another),
+          matching: find.text('Add another device'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Set up another device'), findsNothing);
       // Nothing plays, and nothing was asked of the app.
       expect(player.calls, isEmpty);
       expect(app.calls, isEmpty);
@@ -166,7 +173,7 @@ void main() {
       expect(find.byType(HelpPage), findsOneWidget);
     });
 
-    testWidgets('on $where: Set up another device opens Add another '
+    testWidgets('on $where: its Add another device opens Add another '
         'device', (tester) async {
       await pump(tester, phone: phone, size: size);
       await tester.ensureVisible(find.byKey(another));
@@ -378,6 +385,8 @@ void main() {
       expect(s.helpConnectText, contains(s.joinMine));
       expect(s.helpConnectText, contains(s.tabSetup));
       expect(s.helpChooseText, contains(s.sendTo));
+      // The ring of a device that is not there is named beside the dot.
+      expect(s.helpChooseText, contains(s == ru ? 'кольцо' : 'prsten'));
       expect(s.helpReviewText(desktop: false), contains(s.hide));
       final cards = s.names([s.recentTitle, s.sendFiles, s.sendMedia]);
       final picks = s.helpPickText(cards, media: true, recent: true);
@@ -390,8 +399,6 @@ void main() {
     }
     expect(ru.help, 'Справка');
     expect(sr.help, 'Pomoć');
-    expect(ru.setUpAnother, 'Настроить ещё одно устройство');
-    expect(sr.setUpAnother, 'Podesi još jedan uređaj');
   });
 
   for (final (where, phone, size) in [

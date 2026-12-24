@@ -571,6 +571,7 @@ class _ActivityScreenState extends State<ActivityScreen>
       symbol: Symbol.arrowLeft,
       label: _wide ? s.activityBackWord : s.backToSend,
       showLabel: _wide,
+      edge: BarEdge.start,
       onPressed: _leave,
     );
     return SizedBox(
@@ -598,7 +599,8 @@ class _ActivityScreenState extends State<ActivityScreen>
                 )
               else
                 back,
-              const SizedBox(width: 12),
+              // A phone's arrow answers on 48 and is drawn 44.
+              SizedBox(width: _wide ? 12 : BarButton.gap(context, 12)),
               Expanded(
                 child: Semantics(
                   header: true,
@@ -710,11 +712,12 @@ class _ActivityScreenState extends State<ActivityScreen>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: BarButton.gap(context, 8)),
                   BarButton(
                     key: const ValueKey('activity-filter'),
                     symbol: Symbol.sliders,
                     label: s.filterActivity,
+                    edge: BarEdge.end,
                     onPressed: _chooseFilter,
                   ),
                 ],

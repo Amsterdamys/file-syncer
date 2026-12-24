@@ -208,6 +208,81 @@ void main() {
       });
     }
 
+    for (final (edge, name) in [
+      (BarEdge.start, 'start'),
+      (BarEdge.end, 'end'),
+    ]) {
+      testWidgets('on a phone a button at the $name of a bar answers a '
+          'finger on 48 by 48, and is drawn 44 square at that edge: the '
+          'room it gains lies in the gap beside it', (tester) async {
+        var taps = 0;
+        await tester.pumpWidget(
+          Device(
+            phone: true,
+            child: MaterialApp(
+              theme: appTheme(Brightness.light),
+              home: Scaffold(
+                body: Center(
+                  child: BarButton(
+                    symbol: Symbol.settings,
+                    label: 'Settings',
+                    edge: edge,
+                    onPressed: () => taps++,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final whole = tester.getRect(find.byType(BarButton));
+        expect(whole.size, const Size(48, 48));
+        final drawn = tester.getRect(
+          find.descendant(
+            of: find.byType(BarButton),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        );
+        expect(drawn.size, const Size(44, 44));
+        expect(drawn.center.dy, whole.center.dy);
+        if (edge == BarEdge.start) {
+          expect(drawn.left, whole.left);
+        } else {
+          expect(drawn.right, whole.right);
+        }
+        // A finger in the gained room, outside what is drawn.
+        final beside = edge == BarEdge.start
+            ? Offset(whole.right - 1, whole.center.dy)
+            : Offset(whole.left + 1, whole.center.dy);
+        await tester.tapAt(beside);
+        expect(taps, 1);
+        await tester.tapAt(Offset(whole.center.dx, whole.top + 1));
+        expect(taps, 2);
+      });
+    }
+
+    testWidgets('in a computer\'s window an edge changes nothing: a pointer '
+        'needs no more room', (tester) async {
+      await tester.pumpWidget(
+        Device(
+          phone: false,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light, desktop: true),
+            home: Scaffold(
+              body: Center(
+                child: BarButton(
+                  symbol: Symbol.settings,
+                  label: 'Settings',
+                  edge: BarEdge.end,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(BarButton)), const Size(36, 36));
+    });
+
     testWidgets('on a computer it is 36 high, rounded 12, and can show its '
         'words beside the symbol', (tester) async {
       var taps = 0;

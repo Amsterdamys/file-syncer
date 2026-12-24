@@ -913,8 +913,6 @@ nothing of it was changed:**
   `FileThumb` no source).
 - "update File Syncer there" begins in lower case where it stands alone
   on a tile.
-- Settings → App: the note under **Activity history** touches the
-  **Logs** card.
 - The editor of an auto-sync folder shows a laptop sign beside every
   device under **Copy to**, also beside a phone.
 - Settings' row **Auto-sync folders** names the first folder that is
@@ -923,7 +921,51 @@ nothing of it was changed:**
 - In Activity the line of one file repeats the whole transfer's count
   ("2 failed"), and with the small pictures turned off a film gets the
   photo's sign.
-- In Russian the phone's **Stop sending** button still takes two lines.
+
+Two of that list were put right with the critique of the same day
+(the next entry): the **Logs** card has its own heading, and Russian's
+**Stop sending** is one line.
+
+## What the critique of 2026-12-24 changed: seen only in tests and pictures
+
+The eighteen findings of the critique were built that day
+(`docs/decisions.md`, "The critique before the stores, and what it
+changed"). Every change has tests, and the changed pages were painted
+again for `designs/screenshots/`. Not seen, or left:
+
+- **The larger tap areas were never under a finger.** That a bar's
+  button answers on 48 by 48 and a link of Home 4 over and under what
+  is drawn is shown by tests that tap at a point. Whether a thumb now
+  hits them more easily, and whether a tap meant for the tile above
+  **Search again** or for the line over a link ever lands on the link,
+  is to be tried on a phone.
+- **Home's new line and its height.** The devices keep the room they
+  had (tested at four heights of a phone 411 wide, and painted for a
+  phone as large as a Pixel 8 with six devices, also while a tile is
+  moved); Home pays with air above and under. On a phone under 640
+  high the cards are lower with the line (as under two panels). Under
+  a panel of what runs the line is not shown on a phone; a computer
+  shows it there too. With larger text nobody has looked at how many
+  rows show.
+- **The pages of auto-sync say "Settings" in their bar** also when they
+  were opened from Home's line (and from the review's link, as
+  before): the arrow leads back to Home.
+- **The red ring** was seen only painted, light and dark. Whether it
+  reads as "offline" at the size of a tile on a real screen, nobody has
+  said.
+- **Two buttons keep two lines in Russian,** on purpose: "Отправить 3
+  новых файла" on the review and "Закрыть ссылку" beside "Отправить
+  ссылку и код" on a link's page.
+- **Home with no device says "No devices yet"** also on a device whose
+  devices were all removed or that reset its encryption. That is true
+  there too, but "your other device" may then be several.
+- **The tutorial film and its step titles** still say what the app
+  said before: the first screen's old texts, "Setup" as the settings'
+  first section, a dot for offline.
+- **The iPhone and the iPad** have none of this installed, and no
+  picture; the line of auto-sync is not there by design.
+- **Nothing in Windows was run.** The changes are Dart only and the
+  Mac's tests cover the computer's pages.
 
 ## A device that cannot be reached is offline at once: seen on no device (2026-12-14)
 

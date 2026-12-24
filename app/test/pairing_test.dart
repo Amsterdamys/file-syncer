@@ -123,7 +123,10 @@ void main() {
         expect(title(tester), 'Join my devices');
         expect(bar(tester), isNull, reason: 'the app\'s name');
         expect(find.text(en.joinText), findsOneWidget);
-        expect(en.joinText, contains('Settings → Setup → Add another device'));
+        expect(
+          en.joinText,
+          contains('Settings → Devices → Add another device'),
+        );
         final path = tester.widget<CodePath>(find.byType(CodePath));
         expect(path.join, isTrue);
         expect(path.computer, !phone);
@@ -155,6 +158,22 @@ void main() {
         await tester.pumpAndSettle();
         expect(joiner.typed.map(cleanCode), ['001205']);
         expect(title(tester), 'Connected');
+      });
+
+      testWidgets('Join devices is the main button only once six digits '
+          'are typed: before that it is a plain one, which still answers', (
+        tester,
+      ) async {
+        AppButtonKind kind() => tester.widget<TxButton>(key('join-go')).kind;
+        await open(tester);
+        expect(kind(), AppButtonKind.base);
+        expect(on(tester, 'join-go'), isTrue);
+        await type(tester, '41820');
+        expect(kind(), AppButtonKind.base);
+        await type(tester, '418205');
+        expect(kind(), AppButtonKind.primary);
+        await type(tester, '4182');
+        expect(kind(), AppButtonKind.base);
       });
 
       testWidgets('with fewer than six digits Join devices says so under the '

@@ -520,16 +520,7 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
           ),
           const SizedBox(height: 12),
           ButtonRow(
-            gap: 10,
             actions: [
-              TideAction(
-                key: const ValueKey('text-copy'),
-                label: s.copy,
-                symbol: Symbol.copy,
-                back: p.textCard,
-                front: p.textInk,
-                onPressed: _copy,
-              ),
               TideAction(
                 key: const ValueKey('text-save'),
                 label: s.saveAsFile,
@@ -542,7 +533,18 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
           ),
           StatusNote(_note, bad: _bad),
         ],
-        actions: [TideAction(label: s.close, primary: true, onPressed: close)],
+        // Copy is what a text is opened for: the main button, beside Close.
+        lead: 0.65,
+        actions: [
+          TideAction(label: s.close, onPressed: close),
+          TideAction(
+            key: const ValueKey('text-copy'),
+            label: s.copy,
+            symbol: Symbol.copy,
+            primary: true,
+            onPressed: _copy,
+          ),
+        ],
       ),
     );
   }

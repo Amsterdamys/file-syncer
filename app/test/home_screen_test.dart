@@ -155,6 +155,28 @@ void main() {
     asked = 0;
   });
 
+  testWidgets('Search again is drawn as the links around it, in the accent '
+      'colour, and quietly only while a search runs', (tester) async {
+    Color? words(String text) =>
+        DefaultTextStyle.of(tester.element(find.text(text))).style.color;
+    await pump(tester);
+    final p = Palette.of(tester.element(find.text(en.searchAgain)));
+    expect(words(en.searchAgain), p.accent);
+    send.searchHold = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('search-again')));
+    await tester.pump();
+    // A button's colour changes over a moment.
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      words(en.searchingShort),
+      p.muted,
+      reason: 'a search that runs cannot be asked for again',
+    );
+    send.searchHold!.complete();
+    await tester.pumpAndSettle();
+    expect(words(en.searchAgain), p.accent);
+  });
+
   testWidgets('home has the devices with their ticks under Send to, then '
       'What to send with its four cards, in that order; a send that went '
       'well leaves nothing on it', (tester) async {
@@ -950,7 +972,7 @@ void main() {
     expect(actions(tester).onText, isNull);
     expect(find.text('Choose a recipient to start sending.'), findsNothing);
     expect(find.byType(HomePanel), findsNothing);
-    expect(find.text('No devices nearby'), findsOneWidget);
+    expect(find.text('No devices yet'), findsOneWidget);
   });
 
   testWidgets('with no devices, Add another device on the card opens the '
@@ -1557,7 +1579,7 @@ void main() {
     testWidgets('with no device found, on the empty card', (tester) async {
       await pump(tester);
       send.calls.clear();
-      await pull(tester, find.text('No devices nearby'));
+      await pull(tester, find.text('No devices yet'));
       await tester.pumpAndSettle();
       expect(send.calls, ['search']);
     });
@@ -1686,7 +1708,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsOneWidget);
       expect(find.text('No activity yet'), findsNothing, reason: 'no database');
-      await tester.tap(find.byTooltip('Back to Send'));
+      await tester.tap(find.byTooltip('Back to home'));
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsNothing);
       expect(tester.state(find.byType(RecipientList)), same(home));
@@ -1700,7 +1722,7 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsOneWidget);
-      await tester.tap(find.byTooltip('Back to Send'));
+      await tester.tap(find.byTooltip('Back to home'));
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsNothing);
       expect(
@@ -2038,13 +2060,13 @@ void main() {
           first,
           Symbol.plus,
           'Set up my first device',
-          'Start here if you’re new to File Syncer.',
+          'Choose this on one device only: your first.',
         ),
         (
           join,
           Symbol.keypad,
           'Join my devices',
-          'Enter a code from a device you already use.',
+          'File Syncer is already on another device? Enter its code here.',
         ),
       ]) {
         expect(

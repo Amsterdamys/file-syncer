@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'census.dart';
+import 'circle_screens.dart';
 import 'connection_check.dart';
 import 'controller.dart';
 import 'design.dart';
@@ -229,7 +230,32 @@ class _ConnectionPageState extends State<ConnectionPage> {
                 final network = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
-                  children: [PrefsHeading(s.checkOnNetwork), _network(s, p)],
+                  children: [
+                    PrefsHeading(s.checkOnNetwork),
+                    _network(s, p),
+                    // A device that is heard but is none of the user's:
+                    // what the words mean, and the way to add it. Only a
+                    // device that is set up has others to add.
+                    if (widget.app.hasKey &&
+                        _check.heard.any(
+                          (device) => device.kind == HeardKind.notAdded,
+                        )) ...[
+                      PrefsNote(s.checkNotAddedHelp),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: PrefsLink(
+                          key: const ValueKey('check-add'),
+                          symbol: Symbol.plus,
+                          label: s.addDevice,
+                          onPressed: () => showAddDevice(
+                            context,
+                            widget.app,
+                            fromSettings: widget.fromSettings,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 );
                 // Beside each other where the window is wide, and the
                 // letters are not so large that the pictures' names would

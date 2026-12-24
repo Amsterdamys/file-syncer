@@ -9,6 +9,7 @@ import 'fit_column.dart';
 import 'l10n.dart';
 import 'link_page.dart';
 import 'parts.dart';
+import 'home_sync_line.dart';
 import 'recipients.dart';
 import 'send_controller.dart';
 import 'symbols.dart';
@@ -335,6 +336,7 @@ class _DeskHomeState extends State<DeskHome> {
             desktop: true,
             panels: panelCount,
             onAddDevice: widget.onAddDevice,
+            under: HomeSyncLine.of(context, app, send, compact: !wide),
           );
           final actions = _ActionsBox(
             key: _actionsKey,

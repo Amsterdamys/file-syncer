@@ -754,6 +754,15 @@ void main() {
       expect(bench.manager.calls, contains('resume $ruleA'));
     });
 
+    testWidgets('the button that stops says what it stops, as the '
+        'question after it does', (tester) async {
+      await details(tester, ruleView());
+      expect(
+        find.descendant(of: key('sync-stop'), matching: find.text('Stop sync')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('Stop asks first: Cancel stops nothing; Stop sync ends '
         'the rule and says that saved files stay', (tester) async {
       final bench = await details(tester, ruleView());

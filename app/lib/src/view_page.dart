@@ -225,9 +225,10 @@ class _ViewPageState extends State<ViewPage> {
         BarButton(
           symbol: Symbol.arrowLeft,
           label: MaterialLocalizations.of(context).backButtonTooltip,
+          edge: BarEdge.start,
           onPressed: _close,
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: BarButton.gap(context, 12)),
         Expanded(
           child: Semantics(
             header: true,

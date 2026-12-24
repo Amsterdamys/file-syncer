@@ -935,7 +935,8 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
               ),
             TideAction(
               key: const ValueKey('sync-stop'),
-              label: s.syncStop,
+              // As the question it opens names it: "Stop sync".
+              label: s.syncStopAction,
               stops: true,
               symbol: Symbol.stop,
               onPressed: () => _stop(rule),

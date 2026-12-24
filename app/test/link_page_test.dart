@@ -137,6 +137,26 @@ void main() {
         size: desktop ? const Size(810, 1000) : const Size(390, 1100),
       );
 
+      testWidgets('the card of an open link leads with the code; the '
+          'address stands under it, small and quiet, with its button to '
+          'copy it', (tester) async {
+        await host(tester);
+        await share(tester, [put('Beach.jpg', bytes: 4200000)]);
+        final code = tester.getRect(find.text(spaced(links.link!.code)));
+        final until = tester.getRect(find.text('Works until 13:05'));
+        final address = tester.getRect(key('link-address'));
+        expect(address.top, greaterThan(code.bottom));
+        expect(address.top, greaterThan(until.bottom));
+        final style = tester.widget<Text>(key('link-address')).style!;
+        final p = Palette.of(tester.element(key('link-address')));
+        expect(style.fontSize, 13);
+        expect(style.color, p.muted);
+        expect(
+          tester.getRect(key('link-copy')).center.dy,
+          moreOrLessEquals(address.center.dy, epsilon: 2),
+        );
+      });
+
       testWidgets('an open link: the link and its code, until when, the '
           'files, and nobody yet', (tester) async {
         await host(tester);

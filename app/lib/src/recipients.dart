@@ -18,8 +18,10 @@ import 'l10n.dart';
 import 'own_bar.dart';
 import 'prefs_parts.dart';
 import 'send_controller.dart';
+import 'parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'transfer_parts.dart';
 
 /// The last four characters of a device's id, upper-case: what tells two
 /// devices of one name apart.
@@ -454,6 +456,7 @@ class RecipientList extends StatefulWidget {
     this.desktop = false,
     this.panels = 0,
     this.onAddDevice,
+    this.under,
   });
 
   final SendController send;
@@ -465,6 +468,10 @@ class RecipientList extends StatefulWidget {
 
   /// Opens **Add another device**, from the card that stands for no devices.
   final VoidCallback? onAddDevice;
+
+  /// What stands under the devices, where there are any: Home's line of
+  /// auto-sync.
+  final Widget? under;
 
   /// The room the grid keeps above and below its tiles inside what
   /// scrolls, for what a tile draws around itself.
@@ -1361,7 +1368,9 @@ class _RecipientListState extends State<RecipientList>
     final find = HomeLink(
       key: const ValueKey('search-again'),
       label: searching ? s.searchingShort : s.searchAgain,
-      color: p.muted,
+      // A link as the others on the page; quiet only while it cannot be
+      // pressed.
+      color: searching ? p.muted : p.accent,
       hover: p.accent,
       fontSize: 13.5,
       weight: FontWeight.w500,
@@ -1389,7 +1398,7 @@ class _RecipientListState extends State<RecipientList>
       // higher by what it is short.
       return FitColumn(
         children: [
-          beside(header),
+          beside(HomeLink.slackOf(context, header)),
           headerGap,
           // While the first search runs, nothing is known yet: the card
           // would say what may not be so.
@@ -1715,25 +1724,28 @@ class _RecipientListState extends State<RecipientList>
       flex: 2,
       minFlex: viewport(1),
       children: [
-        beside(header),
+        beside(HomeLink.slackOf(context, header)),
         headerGap,
         grid,
         SizedBox(height: compact || panels > 0 ? 3 : 6),
         beside(
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 32 : 40),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: [
-                ?range,
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Semantics(liveRegion: true, child: totals),
-                ),
-                find,
-              ],
+          HomeLink.slackOf(
+            context,
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: compact ? 32 : 40),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  ?range,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Semantics(liveRegion: true, child: totals),
+                  ),
+                  find,
+                ],
+              ),
             ),
           ),
         ),
@@ -1753,6 +1765,7 @@ class _RecipientListState extends State<RecipientList>
             ),
           ),
         if (orderLine != null) beside(orderLine),
+        if (widget.under case final under?) beside(under),
       ],
     );
   }
@@ -1884,9 +1897,72 @@ class _RecipientListState extends State<RecipientList>
     );
   }
 
-  /// What stands for no devices, as the design's `.noPeers`: what to do,
-  /// and the way to add one.
-  Widget _empty(BuildContext context, Palette p) => CustomPaint(
+  /// What stands for no devices, as the design's `.noPeers`. On Home,
+  /// where a device can be added: that none is added yet and how one is,
+  /// with **Add another device** as the main button, and a line for a
+  /// device that was added and is not seen. (A device knows every device
+  /// it was added with, so a list without any means that none was; "No
+  /// devices nearby" promised that one would come by itself.) Where
+  /// nothing can be added, only that none is near.
+  Widget _empty(BuildContext context, Palette p) {
+    final add = widget.onAddDevice;
+    return add == null ? _noneNear(context, p) : _noneYet(context, p, add);
+  }
+
+  Widget _noneYet(BuildContext context, Palette p, VoidCallback add) =>
+      CustomPaint(
+        foregroundPainter: _DashedBorder(color: p.line, radius: 19),
+        child: Container(
+          key: const ValueKey('no-devices'),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(19),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                s.noDevicesYet,
+                textAlign: TextAlign.center,
+                textScaler: headingScaler(context),
+                style: TextStyle(
+                  fontSize: 20,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                  color: p.ink,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                s.noDevicesYetHelp,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, height: 1.4, color: p.muted),
+              ),
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: TxButton(
+                  key: const ValueKey('add-device'),
+                  label: s.addDevice,
+                  symbol: Symbol.plus,
+                  kind: AppButtonKind.primary,
+                  onPressed: add,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                s.alreadyAddedHelp,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, height: 1.4, color: p.muted),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _noneNear(BuildContext context, Palette p) => CustomPaint(
     foregroundPainter: _DashedBorder(color: p.line, radius: 19),
     child: Container(
       key: const ValueKey('no-devices'),
@@ -1920,17 +1996,6 @@ class _RecipientListState extends State<RecipientList>
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 14, height: 1.4, color: p.muted),
           ),
-          if (widget.onAddDevice != null) ...[
-            const SizedBox(height: 4),
-            HomeLink(
-              key: const ValueKey('add-device'),
-              label: s.addDevice,
-              color: p.accent,
-              fontSize: 15,
-              leading: SymbolIcon(Symbol.plus, size: 17, color: p.accent),
-              onPressed: widget.onAddDevice,
-            ),
-          ],
         ],
       ),
     ),
@@ -2040,6 +2105,24 @@ class HomeLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    // 40 high as it is drawn; under a finger it answers 4 further up and
+    // down, where what holds it lets a touch through (`slackOf`).
+    if (Device.phoneOf(context)) {
+      return HitSlack(over: slack, child: _button(context, p));
+    }
+    return _button(context, p);
+  }
+
+  /// What a finger is given over and under a link, and over and under a
+  /// line that holds one: with the link's 40, Android's 48.
+  static const double slack = 4;
+
+  /// [line], which holds links, so that on a phone a touch just over or
+  /// under it reaches them.
+  static Widget slackOf(BuildContext context, Widget line) =>
+      Device.phoneOf(context) ? HitSlack(over: slack, child: line) : line;
+
+  Widget _button(BuildContext context, Palette p) {
     return Semantics(
       liveRegion: live,
       child: TextButton(
@@ -2350,19 +2433,31 @@ class _RecipientTileState extends State<RecipientTile> {
   }
 
   /// The dot that says whether the device is there, [side] wide, with
-  /// the soft ring a phone's has.
-  Widget _dot(Color color, double side, {bool ring = false}) => Container(
+  /// the soft ring a phone's has. A device that is not there has a
+  /// [hollow] one, a ring: the two are told apart without their colours.
+  Widget _dot(
+    Color color,
+    double side, {
+    bool ring = false,
+    bool hollow = false,
+  }) => Container(
     key: const ValueKey('tile-dot'),
     width: side,
     height: side,
     decoration: BoxDecoration(
-      color: color,
+      color: hollow ? null : color,
       shape: BoxShape.circle,
+      border: hollow
+          ? Border.all(color: color, width: side < 8 ? 1.5 : 2)
+          : null,
       boxShadow: ring
           ? [BoxShadow(color: color.withValues(alpha: 0.1), spreadRadius: 3)]
           : null,
     ),
   );
+
+  /// Whether the device is known not to be there: its dot is a ring.
+  bool get _away => !widget.choice.online && !widget.choice.outdated;
 
   /// The tick of a chosen tile, [side] wide.
   Widget _mark(Palette p, double side) => Container(
@@ -2460,7 +2555,9 @@ class _RecipientTileState extends State<RecipientTile> {
           start: style.corner,
           width: style.mark,
           height: style.mark,
-          child: Center(child: _dot(dotColor, style.dot, ring: true)),
+          child: Center(
+            child: _dot(dotColor, style.dot, ring: true, hollow: _away),
+          ),
         ),
         if (choice.chosen)
           PositionedDirectional(
@@ -2502,7 +2599,7 @@ class _RecipientTileState extends State<RecipientTile> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (!choice.outdated) ...[
-              _dot(dotColor, style.dot),
+              _dot(dotColor, style.dot, hollow: _away),
               const SizedBox(width: TileStyle.dotGap),
             ],
             Flexible(

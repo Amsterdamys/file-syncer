@@ -340,6 +340,58 @@ void main() {
     await leave(tester);
   });
 
+  testWidgets('a device that is heard but not added: the list says what '
+      'that means and offers Add another device, which opens its page', (
+    tester,
+  ) async {
+    await pump(tester);
+    air.add(sight('mac-0002', 'MacBook Pro', tag: mine));
+    await tester.pump();
+    await tester.pump(kCheckSettles);
+    final add = find.byKey(const ValueKey('check-add'));
+    expect(add, findsNothing, reason: 'every device heard is the user\'s');
+    expect(find.text(en.checkNotAddedHelp), findsNothing);
+    air.add(sight('ipad-0003', 'iPad', tag: 'ffffffffffffffff'));
+    await tester.pump();
+    await tester.pump(kCheckSettles);
+    expect(
+      en.checkNotAddedHelp,
+      'Not added: File Syncer is on that device, but it is not connected '
+      'to yours. If it is yours, add it here.',
+    );
+    expect(
+      ru.checkNotAddedHelp,
+      'Не добавлено: File Syncer на этом устройстве есть, но оно не '
+      'соединено с вашими. Если оно ваше, добавьте его здесь.',
+    );
+    expect(
+      sr.checkNotAddedHelp,
+      'Nije dodat: File Syncer je na tom uređaju, ali on nije povezan sa '
+      'vašima. Ako je vaš, dodajte ga ovde.',
+    );
+    for (final s in [en, ru, sr]) {
+      expect(s.checkNotAddedHelp, startsWith(s.checkNotAdded));
+    }
+    expect(find.text(en.checkNotAddedHelp), findsOneWidget);
+    expect(
+      find.descendant(of: add, matching: find.text(en.addDevice)),
+      findsOneWidget,
+    );
+    expect(
+      tester.getRect(add).top,
+      greaterThan(
+        tester.getRect(find.byKey(const ValueKey('heard-ipad-0003'))).bottom,
+      ),
+    );
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text(en.addingText), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await leave(tester);
+  });
+
   testWidgets('Copy report asks first, on a page that says what the report '
       'holds; Cancel, or the way back, leaves the clipboard alone', (
     tester,

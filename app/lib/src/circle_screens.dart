@@ -840,10 +840,14 @@ class _JoinPageState extends State<_JoinPage> {
                   warning: true,
                 ),
               const SizedBox(height: 6),
+              // The main button once the six digits are there; before
+              // that a plain one, which answers with what is missing.
               _pageButton(
                 s.joinButton,
                 key: const ValueKey('join-go'),
-                kind: AppButtonKind.primary,
+                kind: cleanCode(_text.text) == null
+                    ? AppButtonKind.base
+                    : AppButtonKind.primary,
                 onPressed: _looking ? null : _join,
               ),
               _pageButton(

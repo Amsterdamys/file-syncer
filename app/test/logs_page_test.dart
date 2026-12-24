@@ -110,11 +110,33 @@ void main() {
     );
   }
 
-  testWidgets('without a log there is no Logs in Settings', (tester) async {
+  testWidgets('Logs has a heading of its own, under Privacy and not in '
+      'it: it is help, and holds nothing private to manage', (tester) async {
+    await pumpSettings(tester);
+    final heading = find.text(en.troubleTitle);
+    expect(en.troubleTitle, 'If something goes wrong');
+    expect(ru.troubleTitle, 'Если что-то не работает');
+    expect(sr.troubleTitle, 'Ako nešto ne radi');
+    expect(heading, findsOneWidget);
+    final top = tester.getRect(heading).top;
+    expect(top, greaterThan(tester.getRect(find.text(en.privacy)).bottom));
+    expect(
+      top,
+      greaterThan(tester.getRect(find.text(en.activityHistoryNote)).bottom),
+    );
+    expect(
+      tester.getRect(find.byKey(const ValueKey('app-logs'))).top,
+      greaterThan(tester.getRect(heading).bottom),
+    );
+  });
+
+  testWidgets('without a log there is no Logs in Settings, nor its '
+      'heading', (tester) async {
     app.journal!.close();
     app.journal = null;
     await pumpSettings(tester);
     expect(find.byKey(const ValueKey('app-logs')), findsNothing);
+    expect(find.text(en.troubleTitle), findsNothing);
   });
 
   testWidgets('each button copies the lines of its time, under the head, '

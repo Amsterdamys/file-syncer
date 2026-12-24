@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'settings.dart';
+import 'sheets.dart' show Device;
 import 'symbols.dart';
 
 // What the settings of the design "Tide" and the pages they open are made
@@ -587,7 +588,10 @@ class PrefsLink extends StatelessWidget {
           foregroundColor: WidgetStatePropertyAll(color),
           backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
           overlayColor: WidgetStatePropertyAll(color.withValues(alpha: 0.08)),
-          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+          // A finger gets Android's 48; a pointer needs less.
+          minimumSize: WidgetStatePropertyAll(
+            Size(0, Device.phoneOf(context) ? 48 : 44),
+          ),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           ),

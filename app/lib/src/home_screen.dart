@@ -19,6 +19,7 @@ import 'parts.dart';
 import 'phone_settings.dart';
 import 'phone_shell.dart';
 import 'popups.dart';
+import 'home_sync_line.dart';
 import 'recipients.dart';
 import 'send_controller.dart';
 import 'shared_panel.dart';
@@ -267,7 +268,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             inset: pad,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: 8,
+              // Each button answers on 48 and is drawn 44: 8 between them.
+              spacing: BarButton.gap(context, 8),
               children: [
                 AppearanceButton(app: widget.app),
                 MastheadButton(
@@ -334,7 +336,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // the cards are in view at once. With the card of recent files there
     // is one more to fit: as under two.
     final low = !sideways && height < _lowBelow;
-    final tight = low ? math.max(panelCount, recent ? 2 : 1) : panelCount;
+    // The line of auto-sync stands under the devices, where there are
+    // any, and not under a panel: there Home has no room to give, and
+    // what runs comes first.
+    final syncLine = panelCount > 0
+        ? null
+        : HomeSyncLine.of(context, widget.app, send);
+    final lined = syncLine != null && send.recipients.isNotEmpty;
+    // On a low screen the line is one more thing to fit, as the card of
+    // recent files is: the cards are as under two panels.
+    final tight = low
+        ? math.max(panelCount, recent || lined ? 2 : 1)
+        : panelCount;
     final panels = HomePanels(
       app: widget.app,
       send: send,
@@ -348,6 +361,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // low as under a panel.
       panels: low && recent ? math.max(panelCount, 1) : panelCount,
       onAddDevice: () => showAddDevice(context, widget.app),
+      under: syncLine,
     );
     final shell = widget.app.shell;
     final links = widget.app.links;
@@ -387,12 +401,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // The design's `.home`: less air under panels, and with the card of
     // recent files, so that a second row of devices keeps its room on a
     // phone of the usual size.
-    final (top, between, foot) = switch (tight) {
-      0 when !recent => (23.0, 22.0, 22.0),
+    // The line of auto-sync is 44 more under the devices (40, and 4 for
+    // a finger under it), and the devices give none of it: a phone as
+    // large as a Pixel 8 shows two rows of three with 5 to 10 to spare,
+    // and the line about their order grows by as much while a tile is
+    // moved (with less, the second row went away under the finger). So
+    // with the line there is the air of a Home under two panels above
+    // and under, and none between the line and the heading but the
+    // line's own: 13 + 22 + 9 = 44.
+    final (top, air, foot) = switch (tight) {
+      0 when !recent && !lined => (23.0, 22.0, 22.0),
+      0 when !recent => (10.0, 22.0, 13.0),
       0 => (16.0, 16.0, 16.0),
       1 => (16.0, 16.0, 14.0),
       _ => (10.0, 10.0, 13.0),
     };
+    final between = lined ? 0.0 : air;
     final Widget content;
     if (sideways) {
       // The cards stand beside the devices, and the page scrolls.

@@ -148,6 +148,35 @@ SyncMark ruleMark(SyncRuleView rule, Strings s) {
   return SyncMark(s.syncActive, SyncTone.good, Symbol.check);
 }
 
+/// How the folders of auto-sync stand as a whole, in a few words: how
+/// many there are and the worst of their marks, or that something needs
+/// a look. Nothing with no folder. The row of the settings and the line
+/// of Home say it.
+({String words, bool attention})? syncStanding(SyncManager manager, Strings s) {
+  final rules = manager.rules;
+  if (rules.isEmpty) return null;
+  final marks = [for (final rule in rules) ruleMark(rule, s)];
+  final worst =
+      marks.where((mark) => mark.tone == SyncTone.bad).firstOrNull ??
+      marks.where((mark) => mark.tone == SyncTone.warn).firstOrNull ??
+      marks.where((mark) => mark.tone == SyncTone.good).firstOrNull ??
+      marks.first;
+  final attention =
+      manager.lostRules ||
+      manager.suspended ||
+      rules.any(
+        (rule) =>
+            rule.state == SyncRuleState.sourceGone ||
+            rule.state == SyncRuleState.sourceNoAccess,
+      );
+  return (
+    words:
+        '${s.syncFolders(rules.length)} · '
+        '${attention ? s.syncNeedsAttention : worst.label}',
+    attention: attention,
+  );
+}
+
 /// The mark of one device of a rule.
 SyncMark destMark(SyncDestinationView device, Strings s) =>
     switch (device.state) {

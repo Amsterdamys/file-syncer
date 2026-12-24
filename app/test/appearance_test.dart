@@ -245,7 +245,14 @@ void main() {
       final gear = find.byTooltip(en.settings);
       expect(tester.getRect(button).right, lessThan(tester.getRect(help).left));
       expect(tester.getRect(help).right, lessThan(tester.getRect(gear).left));
-      expect(tester.getSize(button), const Size(44, 44));
+      // Drawn 44 square, as its neighbours, and 8 from the next one; a
+      // finger has 48 by 48 of it.
+      expect(tester.getSize(button), const Size(48, 48));
+      Rect drawn(Finder of) => tester.getRect(
+        find.descendant(of: of, matching: find.bySubtype<ButtonStyleButton>()),
+      );
+      expect(drawn(button).size, const Size(44, 44));
+      expect(tester.getRect(help).left - drawn(button).right, 8);
 
       expect(signOf(tester), Symbol.moon);
       expect(find.byTooltip('Switch to dark mode'), findsOneWidget);

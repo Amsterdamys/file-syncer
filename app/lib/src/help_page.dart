@@ -110,7 +110,7 @@ class HelpPage extends StatelessWidget {
             const SizedBox(height: 9),
             TxButton(
               key: const ValueKey('help-setup'),
-              label: s.setUpAnother,
+              label: s.addDevice,
               kind: AppButtonKind.quiet,
               onPressed: () => showAddDevice(context, app),
             ),

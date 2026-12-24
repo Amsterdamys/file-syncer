@@ -438,6 +438,14 @@ class LinkTicket extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          CodeTicket(code, label: codeLabel, expires: until),
+          Divider(
+            height: 1,
+            thickness: 1,
+            indent: 16,
+            endIndent: 16,
+            color: p.line,
+          ),
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start: 16,
@@ -447,7 +455,7 @@ class LinkTicket extends StatelessWidget {
             ),
             child: Row(
               children: [
-                SymbolIcon(Symbol.link, size: 18, color: p.accent),
+                SymbolIcon(Symbol.link, size: 16, color: p.muted),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -456,11 +464,13 @@ class LinkTicket extends StatelessWidget {
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
+                    // The code is what is read out; the address is
+                    // copied, so it stands under it, small and quiet.
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 13,
                       height: 1.3,
-                      fontWeight: FontWeight.w600,
-                      color: p.ink,
+                      fontWeight: FontWeight.w500,
+                      color: p.muted,
                     ),
                   ),
                 ),
@@ -479,14 +489,6 @@ class LinkTicket extends StatelessWidget {
               ],
             ),
           ),
-          Divider(
-            height: 1,
-            thickness: 1,
-            indent: 16,
-            endIndent: 16,
-            color: p.line,
-          ),
-          CodeTicket(code, label: codeLabel, expires: until),
         ],
       ),
     );

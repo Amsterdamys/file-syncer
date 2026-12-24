@@ -211,6 +211,25 @@ void main() {
       handle.dispose();
     });
 
+    for (final (phone, high) in [(true, 48.0), (false, 44.0)]) {
+      testWidgets(
+        'a link is at least $high high ${phone ? 'on a phone, '
+                  'for a finger' : 'in a computer\'s window'}',
+        (tester) async {
+          await tester.pumpWidget(
+            on(
+              phone: phone,
+              child: PrefsLink(label: 'Rename', onPressed: () {}),
+            ),
+          );
+          expect(
+            tester.getSize(find.widgetWithText(TextButton, 'Rename')).height,
+            high,
+          );
+        },
+      );
+    }
+
     testWidgets('a link is the accent\'s words, 44 high for a finger; a quiet '
         'one is muted; one without an action is off', (tester) async {
       var taps = 0;

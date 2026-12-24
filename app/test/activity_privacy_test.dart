@@ -140,7 +140,7 @@ void main() {
       expect(find.text('No activity yet'), findsOneWidget);
       expect(find.byType(ActivityPrivacyPage), findsNothing);
       expect(app.settings.activityThumbnails, isFalse);
-      await tester.tap(find.byTooltip('Back to Send'));
+      await tester.tap(find.byTooltip('Back to home'));
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsNothing);
       expect(find.byType(PhoneSettings), findsOneWidget);

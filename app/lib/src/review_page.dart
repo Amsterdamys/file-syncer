@@ -408,41 +408,46 @@ class _SendPageState extends State<SendPage> {
             padding: const EdgeInsets.only(top: 2),
             child: Text(s.checkingHint, style: quiet),
           ),
-        // Or to somebody who is none of the user's devices.
-        if (app.links != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: SyncOpenRow(
-              key: const ValueKey('review-by-link'),
-              symbol: Symbol.link,
-              title: s.linkTitle,
-              sub: s.linkFor,
-              onTap: () => giveToLink(context, app, send.takeDraft),
-            ),
-          ),
-        // A list that is one whole folder can be copied by itself from
-        // now on. It opens the editor; the list stays as it is, unsent.
-        if (send.draftFolder case final folder?)
-          if (AutoSyncScope.maybeOf(context)?.manager.canSend ?? false)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: SyncOpenRow(
-                key: const ValueKey('review-auto-sync'),
-                symbol: Symbol.refresh,
-                title: s.syncThisFolder,
-                sub: s.syncThisFolderHint,
-                onTap: () => setUpFolder(
-                  context,
-                  app,
-                  send,
-                  initialPath: folder,
-                  suggested: [
-                    for (final target in send.draftTargets)
-                      SyncTarget(target.id, target.name),
-                  ],
+        // What is not this send stands as one quiet line of links under
+        // the lists, not as cards of the files' weight: the list to
+        // somebody who is none of the user's devices, and a list that is
+        // one whole folder copied by itself from now on (it opens the
+        // editor; the list stays as it is, unsent).
+        Wrap(
+          spacing: 18,
+          children: [
+            if (app.links != null)
+              Tooltip(
+                message: s.linkFor,
+                child: PrefsLink(
+                  key: const ValueKey('review-by-link'),
+                  symbol: Symbol.link,
+                  label: s.linkTitle,
+                  onPressed: () => giveToLink(context, app, send.takeDraft),
                 ),
               ),
-            ),
+            if (send.draftFolder case final folder?)
+              if (AutoSyncScope.maybeOf(context)?.manager.canSend ?? false)
+                Tooltip(
+                  message: s.syncThisFolderHint,
+                  child: PrefsLink(
+                    key: const ValueKey('review-auto-sync'),
+                    symbol: Symbol.refresh,
+                    label: s.syncThisFolder,
+                    onPressed: () => setUpFolder(
+                      context,
+                      app,
+                      send,
+                      initialPath: folder,
+                      suggested: [
+                        for (final target in send.draftTargets)
+                          SyncTarget(target.id, target.name),
+                      ],
+                    ),
+                  ),
+                ),
+          ],
+        ),
       ],
       footNote: Semantics(
         key: const ValueKey('review-said'),

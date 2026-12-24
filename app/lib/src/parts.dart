@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'controller.dart';
 import 'design.dart';
@@ -171,9 +174,10 @@ class Masthead extends StatelessWidget {
         BarButton(
           symbol: Symbol.arrowLeft,
           label: backLabel ?? '',
+          edge: BarEdge.start,
           onPressed: onBack,
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: BarButton.gap(context, 12)),
         Expanded(
           child: Text(
             title ?? 'File Syncer',
@@ -293,6 +297,12 @@ class _NameBar extends StatelessWidget {
 /// square on a phone; lower in a computer's window, where [showLabel] puts
 /// the [label] beside the symbol ("Settings"). Otherwise the label is what
 /// it tells a screen reader and shows when pointed at.
+///
+/// On a phone a button that says at which [edge] of its bar it stands
+/// answers a finger on 48 by 48, Android's least: it is still drawn 44
+/// square, at that edge, and the room it gains lies in the gap beside it
+/// (which is 4 narrower for it: [BarButton.gap]), so nothing on the screen
+/// moves.
 class BarButton extends StatelessWidget {
   const BarButton({
     super.key,
@@ -301,7 +311,20 @@ class BarButton extends StatelessWidget {
     required this.onPressed,
     this.showLabel = false,
     this.focusNode,
+    this.edge,
   });
+
+  /// At which end of a phone's bar it stands; without it, it is 44 square
+  /// and no more.
+  final BarEdge? edge;
+
+  /// The least a finger is given on a phone.
+  static const double finger = 48;
+
+  /// The gap of [wide] beside a button with an [edge]: on a phone what
+  /// the button gained is taken off it.
+  static double gap(BuildContext context, double wide) =>
+      Device.phoneOf(context) ? wide - (finger - Tide.barButton) : wide;
 
   final Symbol symbol;
   final String label;
@@ -357,6 +380,25 @@ class BarButton extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.standard,
     );
+    final edge = this.edge;
+    if (phone && !showLabel && edge != null) {
+      return TapRoom(
+        least: const Size.square(finger),
+        alignment: edge == BarEdge.start
+            ? AlignmentDirectional.centerStart
+            : AlignmentDirectional.centerEnd,
+        child: _drawn(p, radius, icon, style),
+      );
+    }
+    return _drawn(p, radius, icon, style);
+  }
+
+  Widget _drawn(
+    Palette p,
+    BorderRadius radius,
+    Widget icon,
+    ButtonStyle style,
+  ) {
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: radius, boxShadow: p.shade),
       child: showLabel
@@ -402,6 +444,7 @@ class AppearanceButton extends StatelessWidget {
       key: const ValueKey('bar-appearance'),
       symbol: dark ? Symbol.sun : Symbol.moon,
       label: dark ? s.switchToLight : s.switchToDark,
+      edge: BarEdge.end,
       onPressed: () =>
           app.setAppearance(dark ? Appearance.light : Appearance.dark),
     );
@@ -416,5 +459,154 @@ class MastheadButton extends BarButton {
     required super.label,
     required super.onPressed,
     super.focusNode,
+  }) : super(edge: BarEdge.end);
+}
+
+/// At which end of a phone's bar a [BarButton] stands.
+enum BarEdge { start, end }
+
+/// Room for a finger round something that is drawn smaller: at least
+/// [least] in size, with the child at [alignment] in it, and a touch
+/// anywhere in it counts as one in the child's middle. Where the child is
+/// larger than [least], it changes nothing.
+class TapRoom extends SingleChildRenderObjectWidget {
+  const TapRoom({
+    super.key,
+    required this.least,
+    this.alignment = Alignment.center,
+    super.child,
   });
+
+  final Size least;
+  final AlignmentGeometry alignment;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderTapRoom(least, alignment.resolve(Directionality.maybeOf(context)));
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderTapRoom renderObject,
+  ) => renderObject
+    ..least = least
+    ..alignment = alignment.resolve(Directionality.maybeOf(context));
+}
+
+class RenderTapRoom extends RenderShiftedBox {
+  RenderTapRoom(this._least, this._alignment) : super(null);
+
+  Size _least;
+  set least(Size value) {
+    if (value == _least) return;
+    _least = value;
+    markNeedsLayout();
+  }
+
+  Alignment _alignment;
+  set alignment(Alignment value) {
+    if (value == _alignment) return;
+    _alignment = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      math.max(child?.getMinIntrinsicWidth(height) ?? 0, _least.width);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      math.max(child?.getMaxIntrinsicWidth(height) ?? 0, _least.width);
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      math.max(child?.getMinIntrinsicHeight(width) ?? 0, _least.height);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      math.max(child?.getMaxIntrinsicHeight(width) ?? 0, _least.height);
+
+  Size _sized(BoxConstraints constraints, Size child) => constraints.constrain(
+    Size(
+      math.max(_least.width, child.width),
+      math.max(_least.height, child.height),
+    ),
+  );
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => _sized(
+    constraints,
+    child?.getDryLayout(constraints.loosen()) ?? Size.zero,
+  );
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      size = _sized(constraints, Size.zero);
+      return;
+    }
+    child.layout(constraints.loosen(), parentUsesSize: true);
+    size = _sized(constraints, child.size);
+    (child.parentData! as BoxParentData).offset = _alignment.alongOffset(
+      size - child.size as Offset,
+    );
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTest(result, position: position)) return true;
+    final child = this.child;
+    if (child == null || !size.contains(position)) return false;
+    // Beside what is drawn: as a touch in its middle.
+    final middle = child.size.center(Offset.zero);
+    return result.addWithRawTransform(
+      transform: MatrixUtils.forceToPoint(middle),
+      position: middle,
+      hitTest: (result, position) => child.hitTest(result, position: middle),
+    );
+  }
+}
+
+/// A line with something to press in it that is lower than a finger
+/// needs: a touch up to [over] above or below the line counts as one on
+/// its edge, so a link 40 high answers on 48 and the line takes no more
+/// room than it is drawn in. What stands further away, and what is not a
+/// button in the line, is not touched by it.
+class HitSlack extends SingleChildRenderObjectWidget {
+  const HitSlack({super.key, required this.over, super.child});
+
+  final double over;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => RenderHitSlack(over);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderHitSlack renderObject,
+  ) => renderObject.over = over;
+}
+
+class RenderHitSlack extends RenderProxyBox {
+  RenderHitSlack(this.over);
+
+  /// Read at each touch: nothing is laid out or painted from it.
+  double over;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final child = this.child;
+    if (child == null) return false;
+    if (position.dx < 0 || position.dx >= size.width) return false;
+    if (position.dy < -over || position.dy >= size.height + over) return false;
+    // Over or under the line: as on its nearest edge.
+    final high = size.height;
+    final dy = high <= 0 ? 0.0 : position.dy.clamp(0.0, high - 0.01);
+    final at = Offset(position.dx, dy);
+    if (!child.hitTest(result, position: at)) return false;
+    // As any box that was hit: it stands in the path of the touch.
+    result.add(BoxHitTestEntry(this, at));
+    return true;
+  }
 }

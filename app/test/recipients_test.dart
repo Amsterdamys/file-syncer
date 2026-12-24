@@ -12,10 +12,12 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/device_art.dart';
 import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
@@ -366,21 +368,48 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('no devices ($where): the card says what to do, Add another '
-        'device opens the way to add one, and Search again searches', (
-      tester,
-    ) async {
+    testWidgets('no devices ($where): the card says that none is added yet '
+        'and how one is added, not that devices come by themselves; Add '
+        'another device is its main button, a line under it is for a device '
+        'that was added, and Search again searches', (tester) async {
       added = 0;
       await pump(tester, list(desktop: desktop), desktop: desktop);
       expect(find.byKey(const ValueKey('no-devices')), findsOneWidget);
-      expect(find.text('No devices nearby'), findsOneWidget);
-      expect(find.text('Open File Syncer on the same Wi-Fi.'), findsOneWidget);
+      expect(find.text('No devices yet'), findsOneWidget);
+      expect(
+        find.text('Add your other device here. It takes six digits, once.'),
+        findsOneWidget,
+      );
+      expect(find.text('No devices nearby'), findsNothing);
+      expect(find.text('Open File Syncer on the same Wi-Fi.'), findsNothing);
+      final add = find.widgetWithText(TxButton, 'Add another device');
+      expect(tester.widget<TxButton>(add).kind, AppButtonKind.primary);
+      final already = find.text(
+        'Already added? Open File Syncer on it, on the same Wi-Fi.',
+      );
+      expect(
+        tester.getRect(already).top,
+        greaterThan(tester.getRect(add).bottom),
+      );
       expect(find.text('Select all'), findsNothing);
-      await tester.tap(find.text('Add another device'));
+      await tester.tap(add);
       expect(added, 1);
       await tester.tap(find.text('Search again'));
       await tester.pumpAndSettle();
       expect(send.calls, ['search']);
+    });
+
+    testWidgets('no devices and no way to add one here ($where): the card '
+        'says only that none is near', (tester) async {
+      await pump(
+        tester,
+        RecipientList(send: send, s: en, desktop: desktop),
+        desktop: desktop,
+      );
+      expect(find.text('No devices nearby'), findsOneWidget);
+      expect(find.text('Open File Syncer on the same Wi-Fi.'), findsOneWidget);
+      expect(find.text('No devices yet'), findsNothing);
+      expect(find.text('Add another device'), findsNothing);
     });
 
     testWidgets('no devices yet and the first search still runs ($where): '
@@ -518,16 +547,17 @@ void main() {
         'there ($where)', (tester) async {
       send.rows = [row('win', 'Windows laptop', found: false)];
       await pump(tester, list(desktop: desktop), desktop: desktop);
-      // A computer says it in a word, a phone with its red dot.
+      // A computer says it in a word as well; on both the mark is a red
+      // ring, hollow, so that it is told from the green dot without its
+      // colour.
       expect(find.text('Offline'), desktop ? findsOneWidget : findsNothing);
-      expect(
-        (tester
-                    .widget<Container>(find.byKey(const ValueKey('tile-dot')))
-                    .decoration!
-                as BoxDecoration)
-            .color,
-        Palette.light.offlineDot,
-      );
+      final mark =
+          tester
+                  .widget<Container>(find.byKey(const ValueKey('tile-dot')))
+                  .decoration!
+              as BoxDecoration;
+      expect(mark.color, isNull);
+      expect((mark.border! as Border).top.color, Palette.light.offlineDot);
       expect(find.byKey(const ValueKey('tile-seen')), findsNothing);
       expect(find.textContaining('ago'), findsNothing);
     });
@@ -674,6 +704,74 @@ void main() {
       expect(send.opened, 2);
     });
   }
+
+  group('a line of Home with a link in it', () {
+    Future<List<String>> pumpLine(WidgetTester tester) async {
+      final taps = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: Column(
+              children: [
+                GestureDetector(
+                  onTap: () => taps.add('above'),
+                  child: Container(height: 100, color: Colors.white),
+                ),
+                const SizedBox(height: 10),
+                HitSlack(
+                  over: 4,
+                  child: Row(
+                    children: [
+                      const Spacer(),
+                      HomeLink(
+                        label: 'Select all',
+                        color: Palette.light.accent,
+                        onPressed: () => taps.add('link'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: () => taps.add('under'),
+                  child: Container(height: 100, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      return taps;
+    }
+
+    testWidgets('the link is 40 high as the design draws it, and a finger '
+        'up to 4 over or under it still presses it: 48 in all, without '
+        'the line taking more room', (tester) async {
+      final taps = await pumpLine(tester);
+      final link = tester.getRect(find.byType(TextButton));
+      expect(link.height, 40);
+      expect(tester.getSize(find.byType(HitSlack).first).height, 40);
+      await tester.tapAt(Offset(link.center.dx, link.bottom + 3));
+      await tester.tapAt(Offset(link.center.dx, link.top - 3));
+      expect(taps, ['link', 'link']);
+    });
+
+    testWidgets('further away than that it is not pressed, and what stands '
+        'over and under the line still answers for itself', (tester) async {
+      final taps = await pumpLine(tester);
+      final link = tester.getRect(find.byType(TextButton));
+      await tester.tapAt(Offset(link.center.dx, link.bottom + 6));
+      await tester.tapAt(Offset(link.center.dx, link.top - 6));
+      expect(taps, isEmpty);
+      await tester.tapAt(Offset(link.center.dx, link.top - 14));
+      await tester.tapAt(Offset(link.center.dx, link.bottom + 14));
+      expect(taps, ['above', 'under']);
+      // Beside the link, the line itself presses nothing.
+      await tester.tapAt(Offset(10, link.bottom + 3));
+      expect(taps, ['above', 'under']);
+    });
+  });
 
   group('a phone', () {
     testWidgets('one or two devices share the row; from three there are '
@@ -949,14 +1047,26 @@ void main() {
         row('desk', 'Desk', found: false),
       ];
       await pump(tester, list());
+      BoxDecoration dotOf(String id) =>
+          tester.widget<Container>(inTile(id, 'tile-dot')).decoration!
+              as BoxDecoration;
+      // Its colour, whether it is a dot or a ring.
       Color dot(String id) =>
-          (tester.widget<Container>(inTile(id, 'tile-dot')).decoration!
-                  as BoxDecoration)
-              .color!;
+          dotOf(id).color ?? (dotOf(id).border! as Border).top.color;
       expect(dot('mac'), Palette.light.onlineDot);
       expect(dot('pad'), Palette.light.onlineDot);
       expect(dot('win'), Palette.light.offlineDot);
       expect(dot('desk'), Palette.light.offlineDot);
+      // Not by colour alone: a device that is there has a filled dot, one
+      // that is not has a ring.
+      for (final id in ['mac', 'pad']) {
+        expect(dotOf(id).color, isNotNull, reason: id);
+        expect(dotOf(id).border, isNull, reason: id);
+      }
+      for (final id in ['win', 'desk']) {
+        expect(dotOf(id).color, isNull, reason: id);
+        expect((dotOf(id).border! as Border).top.width, 2, reason: id);
+      }
       expect(inTile('mac', 'tile-mark'), findsOneWidget);
       expect(inTile('win', 'tile-mark'), findsOneWidget);
       expect(inTile('pad', 'tile-mark'), findsNothing);
@@ -1289,7 +1399,7 @@ void main() {
       expect(
         tester.getSemantics(checkbox('mac')),
         matchesSemantics(
-          label: 'MacBook Pro, PC, Online',
+          label: 'MacBook Pro, Computer, Online',
           hasCheckedState: true,
           isChecked: true,
           hasTapAction: true,
@@ -1424,7 +1534,15 @@ void main() {
                   as BoxDecoration)
               .color!;
       expect(colour('mac', 'tile-dot'), Palette.dark.onlineDot);
-      expect(colour('win', 'tile-dot'), Palette.dark.offlineDot);
+      expect(
+        ((tester.widget<Container>(inTile('win', 'tile-dot')).decoration!
+                        as BoxDecoration)
+                    .border!
+                as Border)
+            .top
+            .color,
+        Palette.dark.offlineDot,
+      );
       expect(colour('mac', 'tile-mark'), Palette.dark.selection);
     });
   });
@@ -1519,10 +1637,12 @@ void main() {
             )
             .style!
             .color!;
+        BoxDecoration dotOf(String id) =>
+            tester.widget<Container>(inTile(id, 'tile-dot')).decoration!
+                as BoxDecoration;
+        // Its colour, whether it is a dot or a ring.
         Color dot(String id) =>
-            (tester.widget<Container>(inTile(id, 'tile-dot')).decoration!
-                    as BoxDecoration)
-                .color!;
+            dotOf(id).color ?? (dotOf(id).border! as Border).top.color;
         expect(wordColour('px', 'Online'), Palette.light.online);
         expect(wordColour('win', 'Offline'), Palette.light.offline);
         expect(dot('px'), Palette.light.onlineDot);

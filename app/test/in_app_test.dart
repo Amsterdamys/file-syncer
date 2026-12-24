@@ -701,15 +701,28 @@ void main() {
         find.widgetWithText(SelectableText, 'Meet at the lake at 10.'),
         findsOneWidget,
       );
-      final copy = tester.widget<TxButton>(
-        find.widgetWithText(TxButton, 'Copy'),
+      // Copy is what a text is opened for: the main button, in the foot
+      // beside Close.
+      final foot = find.byKey(const ValueKey('tide-foot'));
+      final copyButton = find.descendant(
+        of: foot,
+        matching: find.widgetWithText(TxButton, 'Copy'),
       );
-      expect(copy.back, Palette.light.textCard);
-      expect(find.widgetWithText(TxButton, 'Save as file'), findsOneWidget);
-      final close = tester.widget<TxButton>(
-        find.widgetWithText(TxButton, 'Close'),
+      expect(copyButton, findsOneWidget);
+      expect(tester.widget<TxButton>(copyButton).kind, AppButtonKind.primary);
+      final save = tester.widget<TxButton>(
+        find.widgetWithText(TxButton, 'Save as file'),
       );
-      expect(close.kind, AppButtonKind.primary);
+      expect(save.back, Palette.light.textCard);
+      final closeButton = find.descendant(
+        of: foot,
+        matching: find.widgetWithText(TxButton, 'Close'),
+      );
+      expect(tester.widget<TxButton>(closeButton).kind, AppButtonKind.base);
+      expect(
+        tester.getRect(closeButton).center.dx,
+        lessThan(tester.getRect(copyButton).center.dx),
+      );
       // Nothing was copied or saved by showing it.
       expect(copies, 0);
       expect(saves, 0);

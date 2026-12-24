@@ -113,7 +113,7 @@ void main() {
         'transfers and the first group is open', (tester) async {
       seed(history);
       await pump(tester);
-      expect(find.byTooltip('Back to Send'), findsOneWidget);
+      expect(find.byTooltip('Back to home'), findsOneWidget);
       expect(find.text('Activity'), findsOneWidget);
       expect(find.text('File, folder or device'), findsOneWidget);
       for (final way in ['All', 'Sent', 'Received']) {
@@ -319,10 +319,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(rich(head), findsWidgets);
         expect(
-          within(
-            find.byKey(const ValueKey('activity-outcome-link')),
-            name,
-          ),
+          within(find.byKey(const ValueKey('activity-outcome-link')), name),
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('activity-retry')), findsNothing);
@@ -715,13 +712,11 @@ void main() {
         'MBcSC2oAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTItMTlUMTc6MDI6NDgrMDA6'
         'MDBAByq1AAAAC0lEQVQI12NggAAAAAgAAS8g3TEAAAAASUVORK5CYII=',
       );
-      SystemPictures system({required bool only}) => SystemPictures(
-        (path, side) async {
-          asked.add((path, side));
-          return png;
-        },
-        only: (_) => only,
-      );
+      SystemPictures system({required bool only}) =>
+          SystemPictures((path, side) async {
+            asked.add((path, side));
+            return png;
+          }, only: (_) => only);
       await pump(tester, system: system(only: true));
       await open(tester, 'Lake Bled.jpg');
       expect(find.byKey(const ValueKey('activity-preview')), findsOneWidget);
@@ -1104,7 +1099,7 @@ void main() {
 
   group('a wide window', () {
     testWidgets('the list and what is read stand side by side: the list '
-        'takes 41 % and the way back says Send; the first match is read '
+        'takes 41 % and the way back says Home; the first match is read '
         'without having been chosen', (tester) async {
       seed(history);
       await pump(tester, phone: false, size: wideSize);
@@ -1112,11 +1107,11 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('activity-results'))).width,
         410,
       );
-      expect(find.widgetWithText(BarButton, 'Send'), findsOneWidget);
+      expect(find.widgetWithText(BarButton, 'Home'), findsOneWidget);
       final handle = tester.ensureSemantics();
       expect(
         tester.getSemantics(find.byKey(const ValueKey('activity-back'))).label,
-        'Back to Send',
+        'Back to home',
       );
       handle.dispose();
       final pane = find.byKey(const ValueKey('activity-pane'));
@@ -1216,7 +1211,7 @@ void main() {
       seed(history);
       await pump(tester, phone: false, size: const Size(480, 1700));
       expect(find.byKey(const ValueKey('activity-pane')), findsNothing);
-      expect(find.byTooltip('Back to Send'), findsOneWidget);
+      expect(find.byTooltip('Back to home'), findsOneWidget);
       await tester.tap(find.text('Itinerary.pdf'));
       await tester.pumpAndSettle();
       expect(find.byType(ActivityRecordPage), findsOneWidget);

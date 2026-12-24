@@ -21,7 +21,6 @@ import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'sync_incoming_pages.dart';
-import 'sync_manager.dart';
 import 'sync_pages.dart';
 import 'sync_parts.dart';
 import 'tide_page.dart';
@@ -341,31 +340,9 @@ class _SettingsBodyState extends State<SettingsBody> {
     final sync = AutoSyncScope.maybeOf(context);
     if (sync == null) return const [];
     final manager = sync.manager;
-    final rules = manager.rules;
-    final String sub;
-    if (!manager.canSend) {
-      sub = s.syncReceiveOnly;
-    } else if (rules.isEmpty) {
-      sub = s.syncRowHint;
-    } else {
-      final marks = [for (final rule in rules) ruleMark(rule, s)];
-      final worst =
-          marks.where((mark) => mark.tone == SyncTone.bad).firstOrNull ??
-          marks.where((mark) => mark.tone == SyncTone.warn).firstOrNull ??
-          marks.where((mark) => mark.tone == SyncTone.good).firstOrNull ??
-          marks.first;
-      final attention =
-          manager.lostRules ||
-          manager.suspended ||
-          rules.any(
-            (rule) =>
-                rule.state == SyncRuleState.sourceGone ||
-                rule.state == SyncRuleState.sourceNoAccess,
-          );
-      sub =
-          '${s.syncFolders(rules.length)} · '
-          '${attention ? s.syncNeedsAttention : worst.label}';
-    }
+    final sub = !manager.canSend
+        ? s.syncReceiveOnly
+        : (syncStanding(manager, s)?.words ?? s.syncRowHint);
     return [
       const SizedBox(height: 10),
       SyncOpenRow(
@@ -611,8 +588,10 @@ class _SettingsBodyState extends State<SettingsBody> {
         ],
       ),
       PrefsNote(s.activityHistoryNote),
-      // The log, to copy and send to whoever looks for a problem's cause.
+      // The log, to copy and send to whoever looks for a problem's cause:
+      // help, so under a heading of its own and not under Privacy.
       if (app.journal != null) ...[
+        PrefsHeading(s.troubleTitle),
         PrefsCard(
           children: [
             PrefsLine(

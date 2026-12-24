@@ -1,7 +1,8 @@
 # Pictures of the apps as they are
 
 One picture of each page of the app, as it is on the branch `tutorial` on
-24 December 2026 (test version 2.7.9, what was built after 2.7.0): 19 of
+24 December 2026 (test version 2.7.9, what was built after 2.7.0, with
+what the critique of that day changed): 19 of
 the Android phone and 19 of the Mac, in the light look and in English.
 The sets before this one (14 December 2026 and earlier, 227 pictures
 with every state) are in the repository's history.
@@ -25,21 +26,21 @@ phone). 972 such pictures were painted the same day and not kept.
 | <img src="mobile/android-first-start.png" width="240"> | **Connect your devices:** the first start, with **Set up my first device**, **Join my devices** and the film. |
 | <img src="mobile/android-add-device.png" width="240"> | **Add another device:** the six digits to type on the new device, and how long they are good for. |
 | <img src="mobile/android-join.png" width="240"> | **Join my devices:** where the six digits of the other device are typed. |
-| <img src="mobile/android-home.png" width="240"> | **Home:** **Send to** with a tile for each device, and **What to send** with its cards and **By link**. |
-| <img src="mobile/android-review.png" width="240"> | **Review before sending:** what is new, what the other device already has, **Share by link** and **Auto-sync this folder**. |
+| <img src="mobile/android-home.png" width="240"> | **Home:** **Send to** with a tile for each device (a green dot online, a red ring offline), the line that opens **Auto-sync folders**, and **What to send** with its cards and **By link**. |
+| <img src="mobile/android-review.png" width="240"> | **Review before sending:** what is new, what the other device already has, and the two links **Share by link** and **Auto-sync this folder**. |
 | <img src="mobile/android-sending.png" width="240"> | **Sending:** a tile for each device, how far the one in front is, the files that move and those that wait. |
 | <img src="mobile/android-incoming-offer.png" width="240"> | **Save incoming files?** Who sends, each file, and where they would be saved. |
 | <img src="mobile/android-compose.png" width="240"> | **Send text:** who gets it, the box, and **Paste**. |
 | <img src="mobile/android-received-text.png" width="240"> | **Received text,** with **Copy** and **Save as file**. |
-| <img src="mobile/android-settings.png" width="240"> | **Settings · Setup:** adding and joining devices, **Check connection**, this device's name and type, **Auto-sync folders**. |
+| <img src="mobile/android-settings.png" width="240"> | **Settings · Devices:** adding and joining devices, **Check connection**, this device's name and type, **Auto-sync folders**. |
 | <img src="mobile/android-settings-receiving.png" width="240"> | **Settings · Receiving:** save or ask first, **Incoming folders**, the folder, and what happens after saving. |
 | <img src="mobile/android-settings-app.png" width="240"> | **Settings · App:** the look, the language, **Activity history**, **Logs**, the version and its updates. |
 | <img src="mobile/android-check-connection.png" width="240"> | **Check connection:** whether this device is ready, the three pictures to compare, and who is on the network. |
 | <img src="mobile/android-autosync.png" width="240"> | **Auto-sync folders:** each folder with its devices and how it stands. |
-| <img src="mobile/android-autosync-folder.png" width="240"> | **One auto-sync folder:** what is copied, to which devices, **Check now**, **Pause** and **Stop**. |
+| <img src="mobile/android-autosync-folder.png" width="240"> | **One auto-sync folder:** what is copied, to which devices, **Check now**, **Pause** and **Stop sync**. |
 | <img src="mobile/android-activity.png" width="240"> | **Activity:** what was sent and received, day by day, with the search and the filters. On the Mac the record that is chosen stands beside the list. |
 | <img src="mobile/android-activity-record.png" width="240"> | **One file of the history:** where it is, how it went, **View file** and **Show in folder**. |
-| <img src="mobile/android-link.png" width="240"> | **Share by link:** the address and the code for somebody who has only a browser, the files, and **Stop sharing**. |
+| <img src="mobile/android-link.png" width="240"> | **Share by link:** the code and the address for somebody who has only a browser, the files, and **Stop sharing**. |
 | <img src="mobile/android-help.png" width="240"> | **How to use File Syncer:** the four steps, the film, and how to arrange the devices. |
 
 ## The Mac
@@ -49,19 +50,19 @@ phone). 972 such pictures were painted the same day and not kept.
 | <img src="desktop/mac-first-start.png" width="400"> | **Connect your devices:** the first start, with **Set up my first device**, **Join my devices** and the film. |
 | <img src="desktop/mac-add-device.png" width="400"> | **Add another device:** the six digits to type on the new device, and how long they are good for. |
 | <img src="desktop/mac-join.png" width="400"> | **Join my devices:** where the six digits of the other device are typed. |
-| <img src="desktop/mac-home.png" width="400"> | **Home:** **Send to** with a tile for each device, and **What to send** with its cards and **By link**. |
-| <img src="desktop/mac-review.png" width="400"> | **Review before sending:** what is new, what the other device already has, **Share by link** and **Auto-sync this folder**. |
+| <img src="desktop/mac-home.png" width="400"> | **Home:** **Send to** with a tile for each device (a green dot online, a red ring offline), the line that opens **Auto-sync folders**, and **What to send** with its cards and **By link**. |
+| <img src="desktop/mac-review.png" width="400"> | **Review before sending:** what is new, what the other device already has, and the two links **Share by link** and **Auto-sync this folder**. |
 | <img src="desktop/mac-sending.png" width="400"> | **Sending:** a tile for each device, how far the one in front is, the files that move and those that wait. |
 | <img src="desktop/mac-incoming-offer.png" width="400"> | **Save incoming files?** Who sends, each file, and where they would be saved. |
 | <img src="desktop/mac-compose.png" width="400"> | **Send text:** who gets it, the box, and **Paste**. |
 | <img src="desktop/mac-received-text.png" width="400"> | **Received text,** with **Copy** and **Save as file**. |
-| <img src="desktop/mac-settings.png" width="400"> | **Settings · Setup:** adding and joining devices, **Check connection**, this device's name and type, **Auto-sync folders**. |
+| <img src="desktop/mac-settings.png" width="400"> | **Settings · Devices:** adding and joining devices, **Check connection**, this device's name and type, **Auto-sync folders**. |
 | <img src="desktop/mac-settings-receiving.png" width="400"> | **Settings · Receiving:** save or ask first, **Incoming folders**, the folder, and what happens after saving. |
 | <img src="desktop/mac-settings-app.png" width="400"> | **Settings · App:** the look, the language, **Activity history**, **Logs**, the version and its updates. |
 | <img src="desktop/mac-check-connection.png" width="400"> | **Check connection:** whether this device is ready, the three pictures to compare, and who is on the network. |
 | <img src="desktop/mac-autosync.png" width="400"> | **Auto-sync folders:** each folder with its devices and how it stands. |
-| <img src="desktop/mac-autosync-folder.png" width="400"> | **One auto-sync folder:** what is copied, to which devices, **Check now**, **Pause** and **Stop**. |
+| <img src="desktop/mac-autosync-folder.png" width="400"> | **One auto-sync folder:** what is copied, to which devices, **Check now**, **Pause** and **Stop sync**. |
 | <img src="desktop/mac-activity.png" width="400"> | **Activity:** what was sent and received, day by day, with the search and the filters. On the Mac the record that is chosen stands beside the list. |
-| <img src="desktop/mac-link.png" width="400"> | **Share by link:** the address and the code for somebody who has only a browser, the files, and **Stop sharing**. |
+| <img src="desktop/mac-link.png" width="400"> | **Share by link:** the code and the address for somebody who has only a browser, the files, and **Stop sharing**. |
 | <img src="desktop/mac-help.png" width="400"> | **How to use File Syncer:** the four steps, the film, and how to arrange the devices. |
 | <img src="desktop/mac-recent.png" width="400"> | **Recent files** (computers only): the newest files of the usual folders, to tick and send. |

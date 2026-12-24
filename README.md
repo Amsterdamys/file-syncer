@@ -31,8 +31,8 @@ was tried only in Apple's simulator so far;
   one by one and arrive in the same folders. On an iPhone or iPad the
   folder is copied first, which a large one takes a moment for.
 - **Each device has its picture** on the others: a phone, a tablet or a
-  computer. A computer starts as "PC", everything else as "Phone";
-  change it on the device itself in **Settings → Setup → Device
+  computer. A computer starts as "Computer", everything else as "Phone";
+  change it on the device itself in **Settings → Devices → Device
   type**. A device that runs an older version has a neutral picture.
 - **To one device or to several**: tick the devices under **Send to**,
   and each of them gets what you send, one after another.
@@ -48,12 +48,14 @@ was tried only in Apple's simulator so far;
   send the person a link and a code. They open the link in any browser on
   the same Wi-Fi and download the files; nothing has to be installed.
 - **If two devices do not see each other** (from version 2.1): open
-  **Check connection** on both, from the settings (**Setup**, **Missing a
-  device?**) or under **No devices nearby**. It looks for a VPN first,
+  **Check connection** on both, from the settings (**Devices**, **Missing a
+  device?**) or under **No devices yet**. It looks for a VPN first,
   then checks the device, and shows three pictures to compare on the two
   devices ("Do the pictures match?"): the same pictures mean the same
   network. It also lists every File Syncer it hears, with why one may be
-  missing ("Not added", "Not set up", version 1). **Copy report** asks
+  missing ("Not added", "Not set up", version 1); under a device that is
+  "Not added" it says what that means, with **Add another device**.
+  **Copy report** asks
   first, then copies what it saw as text, to send to us: device names,
   local addresses and recent connection events, never the key, file names
   or what you sent.
@@ -218,7 +220,7 @@ that the **?** button at the top of the settings opens (it was on the
 main screen before). The guide ("How to use
 File Syncer") says the four steps in a few lines (connect your devices,
 choose who gets a copy, pick what to send, review and send) and has
-**Set up another device**, which opens **Add another device**. The video
+**Add another device**. The video
 plays without the internet and starts with the sound off.
 
 Your devices share a key that only they know. Only devices with the same
@@ -234,7 +236,8 @@ when a device is added.
   shows under **Add another device**, and joins your devices with them.
 
 **Add another device** is in the settings (the gear), in the section
-**Setup**, under **Connect your devices**. It shows six new digits and
+**Devices**, under **Connect your devices**, and on Home while no device
+is added yet. It shows six new digits and
 "Expires in 4:52". On the new device choose **Join my devices** and type
 them. Both devices then say "Connected" and "Added: Pixel 8", with the
 new device's name, and the new device sees all the others at once.
@@ -258,7 +261,7 @@ disconnect this device from your current devices." So type the digits on
 the device that is to join, never on the one whose devices should stay
 together.
 
-**Reset encryption** (Settings, **Setup**, **Encryption & recovery**) is
+**Reset encryption** (Settings, **Devices**, **Encryption & recovery**) is
 for a device that was lost: it makes a new key on this device, and every
 other device has to be added again, with **Add another device** from
 this one. It asks first. The lost device keeps the old key, which nobody
@@ -338,7 +341,7 @@ Open File Syncer on the phone:
 
 1. On Android 10 and older, tap **Allow file access** and allow it. A
    newer Android asks nothing here.
-2. Choose **Join my devices**. On the Mac open **Settings › Setup ›
+2. Choose **Join my devices**. On the Mac open **Settings › Devices ›
    Add another device**, and type the six digits it shows on the phone.
 3. Allow notifications when asked.
 
@@ -619,8 +622,8 @@ is not what the app is made for.
   with the bars opens. A text is never asked about, because it is only
   shown.
 - **A received text** is not saved and not copied by itself. It shows
-  who sent it, with **Copy**, **Save as file** (into the receiving
-  folder) and **Close**. Copy and Save as file leave the page open and
+  who sent it, with **Copy** as the main button, **Close** beside it,
+  and **Save as file** (into the receiving folder) above them. Copy and Save as file leave the page open and
   say what they did ("Copied", "Saved as …" with the file's name).
   Texts can be up to 1 MB. A newer text opens over an older one. The
   older one goes if you had copied or saved it, and any text left open
@@ -726,8 +729,10 @@ A folder can be copied to your other devices by itself: every new file
 that appears in it goes to the devices you chose, with nothing to tap.
 Screenshots are the usual case.
 
-- **Set it up** on the device that has the folder: **Settings → Setup
-  → Auto-sync folders**. Choose the folder, choose **New files only**
+- **Set it up** on the device that has the folder: the line **Set up
+  auto-sync** under the devices on Home, or **Settings → Devices
+  → Auto-sync folders**. Once there are folders, that line of Home says
+  how they stand ("Auto-sync: 3 folders · Active") and opens them. Choose the folder, choose **New files only**
   or **Existing and new files**, choose the devices, review, **Start
   auto-sync**. On the review of a folder you were about to send there
   is also **Auto-sync this folder**.
@@ -751,7 +756,7 @@ Screenshots are the usual case.
   lost**, with **Choose folder again**.
 - **Every device needs this version.** A device with an older one is
   listed as "Needs an update" and is sent nothing by itself.
-- **Pause**, **Check now** and **Stop** are on the folder's page.
+- **Pause**, **Check now** and **Stop sync** are on the folder's page.
   What was already copied stays where it is.
 - **The small "i"** beside **Auto-sync folders** and **Incoming
   folders**, and at the top of each of their pages, says in a few
@@ -762,7 +767,7 @@ Screenshots are the usual case.
 - **The window:** home is for sending: the devices with a box each,
   **Files**, **Text** and **Folders** (beside them in a wide window, in
   a row under them in a small one), and above them a panel for whatever runs. **Settings** (the button in the
-  bar, or ⌘, ) has its own page with three sections. **Setup**: **Add
+  bar, or ⌘, ) has its own page with three sections. **Devices**: **Add
   another device**, **Join my devices** and **Check connection** come
   first, then this Mac's name with **Rename**, **Device type**,
   **Auto-sync folders** and **Encryption & recovery** (with **Reset
@@ -834,7 +839,7 @@ Screenshots are the usual case.
   kind only there; of any other folder the app says **This folder can't
   be used**. If the folder you chose with an older version is elsewhere,
   Home says **Can't save to this folder. Choose another one.**
-- **Settings** (the gear): three sections. **Setup**: **Add another
+- **Settings** (the gear): three sections. **Devices**: **Add another
   device**, **Join my devices** and **Check connection** come first,
   then this phone's name with **Rename**, **Device type**, **Auto-sync
   folders** and **Encryption & recovery** (with **Reset encryption**);
@@ -916,14 +921,15 @@ receives.
   **Receiving** has the one folder, with **Open in Files**, and no
   switch for the background; **App** shows the version only. A new
   iPhone or iPad is called "iPhone" or "iPad": **Rename** it in
-  **Setup**.
+  **Devices**.
 - **No notifications**: off the screen the app does not run.
 
 ## What home says
 
 Under **Send to** each device is a tile: its name, **Online** or
 **Offline** (with "Last seen 12m ago" when it was reached before), and a
-tick when it is chosen. An offline device can be ticked too: what you
+tick when it is chosen. A green dot on a tile means the device is
+online, a red ring that it is offline. An offline device can be ticked too: what you
 send waits for it, up to 10 minutes. A device that goes to sleep sends
 no goodbye: its tile turns **Offline** at the latest a minute later, and
 at once when something you send finds no connection to it. When you
@@ -958,7 +964,7 @@ in English.
 | `Receiving stopped` / `Receiving interrupted` | The transfer was stopped here, or broke off: the files that came whole are in the folder. A tap opens the page; the panel stays until you have looked. |
 | `Files saved` (green), under it `From X` | Files arrived and were saved. It goes by itself after a few seconds. |
 | `Choose a recipient to start sending.`, `Text is too long. Shorten your draft in Text and try again.`, `Something went wrong. Try again.` (amber, no page) | A line about something that could not start. A tap puts it away. |
-| `No devices nearby` (in place of the devices), under it `Open File Syncer on the same Wi-Fi.` and **Add another device** | None of your devices answered on this network, and none was reached before. A device is listed only once it has proved that it holds your key: one that was never added, or that started over with a new key, isn't found; add it with **Add another device**. A device that still has version 1 isn't found either, unless it had the same six-digit code (then it says `update File Syncer there`): update it and add it. **Check connection** beside **Search again** says more. |
+| `No devices yet` (in place of the devices), under it `Add your other device here. It takes six digits, once.`, the button **Add another device** and `Already added? Open File Syncer on it, on the same Wi-Fi.` | None of your devices answered on this network, and none was reached before. A device is listed only once it has proved that it holds your key: one that was never added, or that started over with a new key, isn't found; add it with **Add another device**. A device that still has version 1 isn't found either, unless it had the same six-digit code (then it says `update File Syncer there`): update it and add it. **Check connection** beside **Search again** says more. |
 
 **The page that follows a transfer.** A tap on a panel opens it; it also
 opens by itself at **Send**. Its heading says what happens (`Sending`,
