@@ -4638,7 +4638,11 @@ restore was tried.
 
 The nine findings of the audit were built that day (`docs/decisions.md`,
 "The audit before the stores, and what it changed"). Every change in
-Dart has tests. Not seen, or left:
+Dart has tests. Seen on the Xiaomi that evening, with the build
+installed over the app: on a dark screen a switch that is off and one
+that is on; a tap just above a tab of the settings; and Android's Back
+on the review (from **Edit files** back to the review, from the review
+back to Home). Not seen, or left:
 
 - **No swipe was made.** That Review, the transfers' page, Share by
   link, a received text and the page of an update can be swiped back
@@ -4659,13 +4663,14 @@ Dart has tests. Not seen, or left:
   bar, and nobody checked that Undo, Redo and Delete of the Edit menu
   do something in a text field. **Enter Full Screen** stays in macOS's
   own language.
-- **The switch on a dark screen** was seen painted only.
+- **The switch on a dark screen** was not seen on a computer or an
+  iPhone, only painted.
 - **A computer's fields** for the six digits and the name keep the
   thin line of the design (1.25 : 1 against the field): both have the
   keyboard, and the accent's rim, whenever their page is open.
-- **The larger tap areas** (the settings' tabs, the filter's choices,
-  the tabs Sending and Receiving, the sign that opens a file, the
-  buttons that sort) were never under a finger.
+- **The larger tap areas** (the filter's choices, the tabs Sending and
+  Receiving, the sign that opens a file, the buttons that sort) were
+  never under a finger; the settings' tabs took one tap from a script.
 - **Tab to a saved file's row and to a record's picture** in a real
   window, and what VoiceOver, Narrator and TalkBack say there.
 - **Nothing in Windows or on an iPhone or iPad was run.**
