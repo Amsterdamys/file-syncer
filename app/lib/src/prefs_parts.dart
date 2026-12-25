@@ -142,6 +142,9 @@ class _Segment extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final radius = BorderRadius.circular(12);
+    // On a dark screen the grounds are close to each other (1.2 to 1):
+    // the chosen one has an edge in the accent too.
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       button: true,
       selected: selected,
@@ -155,12 +158,15 @@ class _Segment extends StatelessWidget {
         child: Material(
           color: !selected
               ? Colors.transparent
-              : inCard
+              : inCard || dark
               ? p.tint
-              : (Theme.of(context).brightness == Brightness.dark
-                    ? p.soft
-                    : p.surface),
-          borderRadius: radius,
+              : p.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: selected && dark
+                ? BorderSide(color: p.selection, width: 1.2)
+                : BorderSide.none,
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

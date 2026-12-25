@@ -76,6 +76,41 @@ void main() {
       expect(tester.widget<Text>(find.text('Setup')).style!.color, p.muted);
     });
 
+    for (final inCard in [false, true]) {
+      testWidgets(
+        'in the dark look the chosen segment ${inCard ? 'in a card ' : ''}'
+        'has an edge that is seen against the others',
+        (tester) async {
+          await tester.pumpWidget(
+            on(
+              width: 520,
+              look: Brightness.dark,
+              child: Segmented<String>(
+                label: 'Show',
+                value: 'b',
+                options: const {'a': 'All', 'b': 'Sent'},
+                onChanged: (_) {},
+                inCard: inCard,
+              ),
+            ),
+          );
+          const p = Palette.dark;
+          Material of(String words) => tester.widget<Material>(
+            find
+                .ancestor(of: find.text(words), matching: find.byType(Material))
+                .first,
+          );
+          final chosen = of('Sent').shape! as RoundedRectangleBorder;
+          expect(contrast(chosen.side.color, p.surface), greaterThan(3));
+          expect(chosen.side.width, greaterThanOrEqualTo(1));
+          expect(of('Sent').color, p.tint);
+          expect(of('All').color, Colors.transparent);
+          final words = tester.widget<Text>(find.text('Sent')).style!.color!;
+          expect(contrast(words, p.tint), greaterThanOrEqualTo(4.5));
+        },
+      );
+    }
+
     testWidgets('a tap on a segment says which; a screen reader hears what '
         'the choice is about and which one is chosen', (tester) async {
       final handle = tester.ensureSemantics();
