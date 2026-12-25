@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
 import 'l10n.dart';
@@ -88,7 +89,7 @@ HeroView arrivalHero(
         if (where != null) s.savedIn(where),
         s.receivedKept,
       ],
-      if (!arrival.stopped) s.receivedAgain,
+      if (!arrival.stopped && !arrival.canGetRest) s.receivedAgain,
     ],
   );
 }
@@ -138,6 +139,13 @@ class ArrivalDetailState extends State<ArrivalDetail> {
   /// What a screen reader was told last, and what the page last looked
   /// at, to tell what changed.
   String _said = '';
+
+  /// Whether the sender is being asked for the rest, and once it was:
+  /// what came of it, and whether asking again makes sense.
+  bool _asking = false;
+  String? _restSays;
+  bool _restBad = false;
+  bool _askAgain = true;
 
   /// Whether the phone had nothing to show the folder with.
   bool _cannotShow = false;
@@ -190,6 +198,9 @@ class ArrivalDetailState extends State<ArrivalDetail> {
       _of = of;
       _said = '';
       _cannotShow = false;
+      _asking = false;
+      _restSays = null;
+      _askAgain = true;
       // Another arrival's files are read from their start.
       if (_queue.hasClients) _queue.jumpTo(0);
     } else {
@@ -248,6 +259,32 @@ class ArrivalDetailState extends State<ArrivalDetail> {
     if (mounted) setState(() => _cannotShow = !shown);
   }
 
+  /// Asks the sender for what did not arrive. The files come as any
+  /// others, with a page of their own.
+  Future<void> _getRest(Arrival arrival) async {
+    if (_asking) return;
+    setState(() {
+      _asking = true;
+      _restSays = null;
+    });
+    final answer = await app.getRest(arrival);
+    // Another arrival has the page by now.
+    if (!mounted || !_asking) return;
+    final s = app.strings;
+    final from = arrival.from;
+    setState(() {
+      _asking = false;
+      _restBad = answer != RestAnswer.accepted;
+      _askAgain = answer == null || answer == RestAnswer.busy;
+      _restSays = _said = switch (answer) {
+        RestAnswer.accepted => s.restComing(from),
+        RestAnswer.busy => s.restBusy(from),
+        RestAnswer.gone => s.restGone(from),
+        null => s.restNoAnswer(from),
+      };
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final arrival = app.arrival;
@@ -289,6 +326,7 @@ class ArrivalDetailState extends State<ArrivalDetail> {
     final path = showLabel == null && over && app.shell.revealsFiles
         ? _saved(arrival)
         : null;
+    final canAsk = arrival.canGetRest && _askAgain;
     // What comes new (the end of the arrival) waits again before its
     // buttons act.
     return Steady(
@@ -314,6 +352,12 @@ class ArrivalDetailState extends State<ArrivalDetail> {
             way: Way.incoming,
             dense: dense,
           ),
+          if (_restSays case final says?)
+            NoticeBox(
+              says,
+              key: const ValueKey('arrival-rest-says'),
+              warning: _restBad,
+            ),
           if (_cannotShow)
             NoticeBox(
               s.cantShowFolder,
@@ -337,10 +381,17 @@ class ArrivalDetailState extends State<ArrivalDetail> {
                     symbol: Symbol.folder,
                     onPressed: late(() => _showInFolder(path)),
                   ),
+                if (canAsk)
+                  TideAction(
+                    key: const ValueKey('arrival-rest'),
+                    label: s.getRest,
+                    primary: true,
+                    onPressed: _asking ? null : late(() => _getRest(arrival)),
+                  ),
                 TideAction(
                   key: const ValueKey('arrival-done'),
                   label: s.done,
-                  primary: true,
+                  primary: !canAsk,
                   onPressed: late(app.closeArrival),
                 ),
               ]

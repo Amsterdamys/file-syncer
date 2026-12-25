@@ -756,7 +756,10 @@ Screenshots are the usual case.
   Android does not let the whole storage or `Download` itself be
   chosen; a folder inside them is fine. A folder that was set up with
   version 2.7.0 or older is chosen once more: it says **Folder access
-  lost**, with **Choose folder again**.
+  lost**, with **Choose folder again**. When a folder that had files
+  suddenly shows none, it says **No files found in this folder**:
+  restart the phone and tap **Check now**, or, if you emptied it
+  yourself, **The folder is empty**.
 - **Every device needs this version.** A device with an older one is
   listed as "Needs an update" and is sent nothing by itself.
 - **Pause**, **Check now** and **Stop sync** are on the folder's page.
@@ -897,6 +900,11 @@ Screenshots are the usual case.
     own. If the phone stops being found after a while: Settings → Apps →
     File Syncer → turn **Autostart** on and set **Battery saver** to **No
     restrictions**.
+  - **On a HONOR phone** File Syncer tells you once, on Home, which
+    switch to change: Settings → Apps → App launch → File Syncer, turn
+    **Manage automatically** off and leave the three switches on. The
+    steps stay in **Settings → Receiving**, under **Receive when
+    closed**.
 
 ## iPhone and iPad
 
@@ -969,7 +977,7 @@ in English.
 | `Waiting for X`, under it `Busy · 7:48 left` | The same, but every device waited for is receiving from another device, or is asking its user about one. The send goes when it is free. |
 | `Delivery incomplete` (amber), under it `2 unsent · Review` | A send ended and something did not go: a device wasn't found, declined, lost the connection, or still has version 1. A tap opens the page that says what happened for each device, where the missing files can be sent again. The panel stays until you have opened that page and closed it. |
 | `Delivery incomplete`, under it `Text not sent · Review` | The text didn't reach every device. A tap opens the page that says which device has it and which has not. The text itself is kept: open **Text** to send it again. |
-| `Receiving stopped` / `Receiving interrupted` | The transfer was stopped here, or broke off: the files that came whole are in the folder; for the rest, send them again from the other device. A tap opens the page; the panel stays until you have looked. |
+| `Receiving stopped` / `Receiving interrupted` | The transfer was stopped here, or broke off: the files that came whole are in the folder; for the rest, tap **Get the rest** on the page (both devices need the newest version), or send them again from the other device. A tap opens the page; the panel stays until you have looked. |
 | `Files saved` (green), under it `From X` | Files arrived and were saved. It goes by itself after a few seconds. |
 | `Choose a recipient to start sending.`, `Text is too long. Shorten your draft in Text and try again.`, `Something went wrong. Try again.` (amber, no page) | A line about something that could not start. A tap puts it away. |
 | `No devices yet` (in place of the devices), under it `Add your other device here. It takes six digits, once.`, the button **Add another device** and `Already added? Open File Syncer on it, on the same Wi-Fi.` | None of your devices answered on this network, and none was reached before. A device is listed only once it has proved that it holds your key: one that was never added, or that started over with a new key, isn't found; add it with **Add another device**. A device that still has version 1 isn't found either, unless it had the same six-digit code (then it says `update File Syncer there`): update it and add it. **Check connection** beside **Search again** says more. |
@@ -1003,8 +1011,8 @@ you press **Done** or quit File Syncer; after that, choose the files
 and send them anew. If a file was moved or deleted meanwhile, it is
 named and left out (`Needs attention`). For received files it
 says where they were saved, and on a computer **Show in Finder** (or
-**Show in Explorer**) opens that folder; on an iPhone or iPad, **Open in
-Files**. When files go out and come in at the same time, a phone and a
+**Show in Explorer**) opens that folder; on an Android phone, **Show in
+folder**; on an iPhone or iPad, **Open in Files**. When files go out and come in at the same time, a phone and a
 small window show two tabs, a larger window shows both side by side,
 each with its own buttons.
 

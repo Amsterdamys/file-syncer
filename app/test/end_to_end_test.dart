@@ -118,6 +118,47 @@ void main() {
 
   Uri base() => Uri.parse('http://127.0.0.1:${receiver.port}');
 
+  test('files say that their sender can be asked for the rest, a text does '
+      'not; asked, the sender answers', () async {
+    final offers = <Offer>[];
+    final asked = <String>[];
+    await receiver.close();
+    receiver = await Receiver.start(
+      security: testIdentity.serverContext(),
+      folder: () => dest,
+      token: () => 't0k',
+      me: () => const Peer(id: 'mac1', name: 'Mac'),
+      decide: (offer) {
+        offers.add(offer);
+        return true;
+      },
+      onRest: (from, request) {
+        asked.add('${from.id} $request');
+        return RestAnswer.busy;
+      },
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      log: (_) {},
+    );
+    final client = clientOf('t0k');
+    addTearDown(client.close);
+    for (final kind in OfferKind.values) {
+      await client.offer(base(), count: 1, bytes: 1, kind: kind, from: me);
+    }
+    expect([for (final o in offers) o.rest], [true, false]);
+    const ask = RestAsk(from: me, to: 'mac1');
+    expect(await client.rest(base(), 'r7', ask), RestAnswer.busy);
+    expect(asked, ['p1 r7']);
+    // Nobody there, or another device: no answer.
+    expect(
+      await client.rest(base(), 'r7', const RestAsk(from: me, to: 'mac2')),
+      isNull,
+    );
+    final at = base();
+    await receiver.close();
+    expect(await client.rest(at, 'r7', ask), isNull);
+  });
+
   test(
     'request, two files, done: byte-identical, same names and dates',
     () async {

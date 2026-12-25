@@ -283,6 +283,7 @@ class SendRunner {
     void Function()? onStatus,
     void Function(SendStage stage)? onStage,
     Future<void> Function(Uri address)? onReached,
+    void Function(String id)? onRequest,
     void Function(SendProgress progress)? onProgress,
     void Function(int index, FileStage stage, int sent)? onFile,
     String? Function(File file)? folderOf,
@@ -525,6 +526,7 @@ class SendRunner {
 
     var state = reply.state;
     final id = reply.id;
+    if (id != null) onRequest?.call(id);
 
     /// Ends the request on the other device and this send with it.
     Future<SendResult> stop(SendEnd end, {int sent = 0, int failed = 0}) async {

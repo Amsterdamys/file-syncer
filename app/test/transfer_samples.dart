@@ -401,11 +401,17 @@ Arrival savedScene({String? folder}) {
 }
 
 /// Stopped (or cut off) after the first file.
-Arrival cutScene({bool stopped = true}) {
+Arrival cutScene({
+  bool stopped = true,
+  String? request,
+  String id = 'arrival-1',
+}) {
   final files = incomingFiles(const [5, 0, 0, 0, 0], {2});
   return Arrival(
-    id: 'arrival-1',
+    id: id,
     from: 'iPad',
+    fromId: 'ipad',
+    request: request,
     count: files.length,
     bytes: _bytes(files),
     files: files,

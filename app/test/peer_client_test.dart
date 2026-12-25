@@ -227,6 +227,7 @@ void main() {
           'count': 3,
           'bytes': 4200000,
           'kind': 'files',
+          'rest': true,
           'from': {'id': 'p1', 'name': 'Phone'},
         });
         expect(r.who, const Peer(id: 'mac1', name: 'Mac'));
@@ -487,6 +488,7 @@ void main() {
         'count': 2,
         'bytes': 30,
         'kind': 'files',
+        'rest': true,
         'from': {'id': 'p1', 'name': 'Phone'},
         'files': [
           {'name': 'a.jpg', 'bytes': 10},
@@ -595,6 +597,7 @@ void main() {
         'count': 2,
         'bytes': 30,
         'kind': 'files',
+        'rest': true,
         'from': {'id': 'p1', 'name': 'Phone'},
       });
     });

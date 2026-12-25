@@ -910,6 +910,15 @@ class FakeApp extends AppController {
     notifyListeners();
   }
 
+  /// What the sender says when it is asked for the rest.
+  RestAnswer? restAnswer;
+
+  @override
+  Future<RestAnswer?> getRest(Arrival arrival) async {
+    calls.add('getRest ${arrival.fromId} ${arrival.request}');
+    return restAnswer;
+  }
+
   @override
   Future<void> sawKeepRunning() async {
     calls.add('sawKeepRunning');

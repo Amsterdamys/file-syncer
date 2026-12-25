@@ -23,7 +23,12 @@ class Offer {
     required this.from,
     this.files = const [],
     this.plan,
+    this.rest = false,
   });
+
+  /// The sender said that it can be asked for what does not arrive
+  /// ([kRestKey]).
+  final bool rest;
 
   /// What the sender's user confirmed after a check for duplicates, when
   /// the sender made one: how many files it leaves out because they are
@@ -503,7 +508,12 @@ class Receiver {
     this.checkHold,
     this._onHeard,
     this._sync,
+    this._onRest,
   );
+
+  /// Asked when a device that this one sent to wants what it did not get
+  /// ([Receiver.start], `onRest`).
+  final RestAnswer Function(Peer from, String request)? _onRest;
 
   /// What this device remembers about auto-sync; without it, it keeps no
   /// rules: it says nothing of auto-sync and takes nothing for a rule.
@@ -648,6 +658,7 @@ class Receiver {
     Duration checkIdle = const Duration(seconds: 15),
     void Function(Peer from, InternetAddress? address)? onHeard,
     SyncBook? syncBook,
+    RestAnswer Function(Peer from, String request)? onRest,
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
@@ -701,6 +712,7 @@ class Receiver {
       checkHold,
       onHeard,
       setUp ? syncBook : null,
+      setUp ? onRest : null,
     );
     server.listen(
       (request) {
@@ -1040,6 +1052,12 @@ class Receiver {
         if (open != null && open.offer.id == segments[1]) _end(open);
         return _replyState(request, kStateGone);
       };
+    } else if (_onRest != null &&
+        method == 'POST' &&
+        segments.length == 3 &&
+        segments[0] == kOfferSegment &&
+        segments[2] == kRestSegment) {
+      route = () => _rest(request, segments[1], reject);
     } else if (method == 'POST' &&
         segments.length == 1 &&
         segments[0] == kCheckSegment) {
@@ -1303,6 +1321,7 @@ class Receiver {
                 ),
               ),
         plan: plan,
+        rest: kind == OfferKind.files && body is Map && body[kRestKey] == true,
       ),
       folder,
     );
@@ -1467,6 +1486,24 @@ class Receiver {
       _tell(SyncAsked(next, fresh: prompt == SyncPrompt.fresh));
     }
     await _replyJson(request, next.answer.toJson());
+  }
+
+  /// `POST /offer/<id>/rest`: a device this one sent to asks for what it
+  /// did not get of the request it knew as [offer].
+  Future<void> _rest(
+    HttpRequest request,
+    String offer,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final read = await _readJson(request, kMaxRestBytes, reject);
+    if (read == null) return;
+    final ask = RestAsk.fromJson(read.json);
+    if (ask == null) return reject(400, 'bad request');
+    if (ask.to != _me().id) return _replyState(request, kStateOther);
+    _heardFrom(ask.from, request);
+    final answer = _onRest!(ask.from, offer);
+    _log('request $offer: ${ask.from.id} asks for the rest: ${answer.name}');
+    await _replyState(request, answer.name);
   }
 
   /// `POST /sync/<rule>/end`: the sender ended the rule for this device.

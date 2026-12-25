@@ -12,6 +12,7 @@ export 'circle.dart';
 export 'digest.dart';
 export 'join.dart';
 export 'link.dart';
+export 'rest.dart';
 export 'seal.dart' hide chachaHash, sealWithShortNonce;
 export 'sync.dart';
 

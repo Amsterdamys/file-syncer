@@ -5007,3 +5007,32 @@ wait for the owner's check. What was found and left for the owner is in
   light up from this device to the other, and on the empty Auto-sync
   page one sign turns, each once (`once.dart`). With "remove animations"
   all of it stands as it ends.
+
+## Four answers after the pass (2026-12-25)
+
+The pass over the whole app left four things alone because they change
+what the app does. The owner said yes to all four.
+
+- **A folder of an auto-sync rule that had files and now lists none is
+  not taken for empty on Android.** The rule stops, says "No files found
+  in this folder" and what to do (restart the phone, **Check now**), and
+  has **The folder is empty** for whoever emptied it. Reason: on
+  2026-12-24 a HONOR listed every folder as empty and the app said "Up
+  to date" while screenshots waited. Only on Android, where the app sees
+  a folder through the system's service.
+- **Show in folder on Android** after files were saved, as Finder and
+  Explorer have it. A phone with no app for it is told so.
+- **A HONOR phone is told how to keep File Syncer running**: a panel on
+  Home, once, only while there is no other news, a device is added and
+  **Receive when closed** is on; and for good a link under that switch in
+  Settings → Receiving. The app cannot see whether the switch was
+  changed, so it does not claim that it was. Only HONOR, where it was
+  measured.
+- **Get the rest: the receiving device can ask for what did not arrive.**
+  The sender says in its request that it can be asked; the button is
+  there only then, only when the transfer broke off, and not where the
+  user stopped it. The sender does what its own **Resend** does, for that
+  device alone. It is added to what travels and nothing else changed, so
+  a device with an older version goes on as before; the button needs the
+  new version on both. The sender remembers its last five incomplete
+  sends, in memory only.

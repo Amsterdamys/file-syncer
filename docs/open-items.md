@@ -4,27 +4,31 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-25. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The pass over the whole app of 2026-12-25: on the branch `impeccable-pass`, in tests and painted pictures only
+## The pass over the whole app of 2026-12-25, and the four things the owner said yes to: on the Xiaomi only
 
-`docs/decisions.md`, "A pass over the whole app". Not merged, and not
-installed on any device: **nobody has seen it run.** Above all not seen:
-the motion on Home and on the empty pages, the wider tap areas under a
-real finger, the text without added spacing on a real Mac, Windows,
-iPhone or iPad, and a tablet.
+`docs/decisions.md`, "A pass over the whole app" and "Four answers after
+the pass". Merged into `tutorial`. The pass itself is on the Xiaomi since
+that day; the HONOR, the Mac and the laptop have the build before it.
+**Not seen on any device:** the motion on Home and on the empty pages,
+the wider tap areas under a real finger, the text without added spacing
+on a real Mac, Windows, iPhone or iPad, and a tablet.
 
-**Found, and it needs the owner's word, because it changes what the app
-does:**
+**Of the four, only in tests and painted pictures:**
 
-- **Auto-sync says "Up to date" for a folder that cannot be read**, as
-  on the HONOR on 2026-12-24, when Android listed every folder as empty.
-  It could say that the folder cannot be read now.
-- **No button leads to the saved files on Android** once they arrived;
-  a tap on a file opens it.
-- **The receiving device cannot ask for the files that did not arrive.**
-  It would need a new message between the devices, so all of them would
-  have to be updated together.
-- **Nothing in the app tells the owner of a HONOR** about the switch
-  that keeps File Syncer running (Settings, Apps, App launch).
+- **Get the rest** between two real devices: a transfer that breaks off,
+  the button, the files that come. Both devices need this version; with
+  an older one on either side the page says to send them again from
+  there, as before.
+- **"No files found in this folder"** on a phone whose folder service
+  lists nothing. It cannot be brought about at will.
+- **The hint for HONOR phones**: the maker's name comes from Android
+  (`Build.MANUFACTURER`), and no HONOR has run this build.
+- **Show in folder** with the file managers of real phones.
+
+**Get the rest does not work** once File Syncer was closed on the sending
+device, or after five later sends there that also ended with something
+missing: it says so. Where **Ask me first** is on, the files that come
+are asked about once more.
 
 **Found and left, small:** Cancel has three looks; "update File Syncer
 there" begins with a small letter in the row of a device (the same words
@@ -35,7 +39,12 @@ system's "increase contrast" changes nothing.
 
 Two tests of the small pictures (`system_pictures_test.dart`) wait for a
 real picture to be decoded, and can fail when many suites run at once;
-alone they pass.
+alone they pass. Seen once, on a very busy Mac: "both sides restart in
+the middle of a first import of 42 files" (`sync_manager_test.dart`) had
+all 42 files in place and 41 of them told to the app. It did not come
+back in eight runs, nor in eight of the code from before that day. If it
+is real, a notification counts one file too few after a restart in the
+middle of a batch; no file is lost.
 
 ## Cobalt, line icons and the list of devices: built, on the Xiaomi, the HONOR, the Mac and the laptop; Home seen on the Xiaomi and by the owner on the Mac, the rest only in tests and painted pictures (2026-12-25)
 
@@ -126,9 +135,8 @@ are on the Mac, the three of 07:54 among them, and the app's Home says
 **Not known:** why the service saw nothing, and whether it comes again
 when the phone has been up for long.
 
-**Not built:** the app takes an empty list for the truth and says "Up
-to date". A folder that had files and suddenly has none could be shown
-as "cannot be read now" instead. Before 2.7.9 the app read the folder
+**Since 2026-12-25** the app no longer takes such an empty list for the
+truth (`docs/decisions.md`, "Four answers after the pass"). Before 2.7.9 the app read the folder
 by its path and did not depend on this service: this is a cost of
 giving up the access to all files, and it weighs on the decision for
 Google Play.

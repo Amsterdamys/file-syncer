@@ -468,6 +468,8 @@ class PeerClient {
         // What the user confirmed after a check: a device from before
         // is never sent one.
         kPlanKey: ?plan?.toJson(),
+        // This device can be asked for what does not arrive.
+        if (kind == OfferKind.files && sync == null) kRestKey: true,
         // A batch of a rule of auto-sync: only ever to a device that
         // said it knows them ([syncOffer]).
         kSyncKey: ?sync,
@@ -552,6 +554,23 @@ class PeerClient {
     _at(base, [kOfferSegment, id, kDoneSegment]),
     const Duration(seconds: 3),
   );
+
+  /// Asks the device at [base], which sent this one the request [id], for
+  /// what did not arrive of it; `null` when it gave no usable answer.
+  Future<RestAnswer?> rest(
+    Uri base,
+    String id,
+    RestAsk ask, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final json = await _call(
+      'POST',
+      _at(base, [kOfferSegment, id, kRestSegment]),
+      timeout,
+      body: utf8.encode(jsonEncode(ask.toJson())),
+    );
+    return RestAnswer.values.asNameMap()[json?[kStateKey]];
+  }
 
   /// One small JSON exchange; `null` for anything but a 200 with a JSON
   /// object in it.

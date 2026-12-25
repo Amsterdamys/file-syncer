@@ -5094,6 +5094,68 @@ void main() {
       return files;
     }
 
+    /// The id under which the device [id] knows the last request it got.
+    String requestTo(String id) =>
+        peer._askedOf.entries.lastWhere((entry) => entry.value == id).key;
+
+    test('a device asks for what it did not get: that goes to it alone, '
+        'also when its result was closed here, and after it nothing is '
+        'left to ask for', () async {
+      final send = await withTwo();
+      await sendThree(send);
+      final request = requestTo('mac1');
+      send.closeShown();
+      peer.sentTo.clear();
+      const from = Peer(id: 'mac1', name: 'Mac');
+      expect(app.onRest!(from, request), RestAnswer.accepted);
+      await eventually(() => peer.sentTo.isNotEmpty && !send.running);
+      expect(peer.sentTo, [('mac1', 'b.pdf')]);
+      expect(app.onRest!(from, request), RestAnswer.gone);
+      expect(app.onRest!(from, requestTo('mac1')), RestAnswer.gone);
+    });
+
+    test('a request nobody knows, one of another device, and files that '
+        'are gone are not sent', () async {
+      final send = await withTwo();
+      final files = await sendThree(send);
+      peer.sentTo.clear();
+      const from = Peer(id: 'mac1', name: 'Mac');
+      expect(app.onRest!(from, 'nothing'), RestAnswer.gone);
+      expect(app.onRest!(from, requestTo('pc2')), RestAnswer.gone);
+      files[1].file.deleteSync();
+      expect(app.onRest!(from, requestTo('mac1')), RestAnswer.gone);
+      expect(send.running, isFalse);
+      expect(peer.sentTo, isEmpty);
+    });
+
+    test('while the send still runs, also to another device, it says '
+        '"later"', () async {
+      final send = await withTwo();
+      peer.hold = Completer<void>();
+      await send.prepare([named('a.pdf')]);
+      final sending = send.sendPrepared();
+      await eventually(() => peer._askedOf.isNotEmpty);
+      final MapEntry(key: request, value: id) = peer._askedOf.entries.first;
+      expect(app.onRest!(Peer(id: id, name: 'Mac'), request), RestAnswer.busy);
+      peer.hold!.complete();
+      await sending;
+    });
+
+    test('asking the sender for the rest: at the address it has now; no '
+        'answer when it is not there', () async {
+      final asked = <(Uri, String, String)>[];
+      final send = await withTwo();
+      send.restNet = (base, request, ask) async {
+        asked.add((base, request, ask.to));
+        return RestAnswer.accepted;
+      };
+      expect(await app.askRest!('mac1', 'r7'), RestAnswer.accepted);
+      expect(asked.single.$2, 'r7');
+      expect(asked.single.$3, 'mac1');
+      expect(await app.askRest!('nobody', 'r7'), isNull);
+      expect(asked, hasLength(1));
+    });
+
     /// The plan as "device: the files' names".
     List<String> pairs(ResendPlan plan) => [
       for (final part in plan.parts)

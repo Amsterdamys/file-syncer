@@ -1609,6 +1609,17 @@ abstract class Strings {
   /// **Show in folder** on a phone that has no app for it.
   String get cantShowFolder;
 
+  /// The button that asks the sender for what did not arrive.
+  String get getRest;
+
+  /// What the sender [name] said when it was asked for what did not
+  /// arrive ([getRest]): it sends it, it is still at it, it cannot any
+  /// more; and that it said nothing.
+  String restComing(String name);
+  String restBusy(String name);
+  String restGone(String name);
+  String restNoAnswer(String name);
+
   /// How to keep the app from being stopped by the phone.
   String get keepRunningTitle;
 
@@ -3940,6 +3951,19 @@ class _En extends Strings {
       'The file couldn’t be opened from here. It is still at the location shown above.';
   @override
   String get cantShowFolder => 'This phone has no app that opens folders.';
+  @override
+  String get getRest => 'Get the rest';
+  @override
+  String restComing(String name) => '$name is sending the rest.';
+  @override
+  String restBusy(String name) =>
+      '$name is still busy with this transfer. Try again in a moment.';
+  @override
+  String restGone(String name) =>
+      '$name can’t send the rest any more. Send the files again from there.';
+  @override
+  String restNoAnswer(String name) =>
+      '$name doesn’t answer. Open File Syncer there, then try again.';
   @override
   String get keepRunningTitle => 'Keep File Syncer running';
   @override
@@ -6431,6 +6455,19 @@ class _Ru extends Strings {
   String get cantShowFolder =>
       'На этом телефоне нет приложения, которое открывает папки.';
   @override
+  String get getRest => 'Получить остальное';
+  @override
+  String restComing(String name) => 'Остальное уже отправляется: $name.';
+  @override
+  String restBusy(String name) =>
+      'Устройство ещё занято этой передачей: $name. Попробуйте чуть позже.';
+  @override
+  String restGone(String name) =>
+      'Устройство больше не может отправить остальное: $name. Отправьте файлы оттуда ещё раз.';
+  @override
+  String restNoAnswer(String name) =>
+      'Устройство не отвечает: $name. Откройте там File Syncer и попробуйте ещё раз.';
+  @override
   String get keepRunningTitle => 'Чтобы File Syncer не закрывался';
   @override
   String get keepRunningMeta =>
@@ -8916,6 +8953,19 @@ class _Sr extends Strings {
   @override
   String get cantShowFolder =>
       'Na ovom telefonu nema aplikacije koja otvara fascikle.';
+  @override
+  String get getRest => 'Preuzmi ostatak';
+  @override
+  String restComing(String name) => '$name šalje ostatak.';
+  @override
+  String restBusy(String name) =>
+      '$name je još zauzet ovim prenosom. Pokušajte ponovo za trenutak.';
+  @override
+  String restGone(String name) =>
+      '$name više ne može da pošalje ostatak. Pošaljite fajlove ponovo odande.';
+  @override
+  String restNoAnswer(String name) =>
+      '$name ne odgovara. Otvorite File Syncer tamo, pa pokušajte ponovo.';
   @override
   String get keepRunningTitle => 'Da se File Syncer ne gasi';
   @override

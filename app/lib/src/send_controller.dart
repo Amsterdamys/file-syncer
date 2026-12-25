@@ -613,6 +613,10 @@ class _Send {
   /// When the user sent it.
   final DateTime made;
 
+  /// The ids under which its device knows the requests of this send: the
+  /// first one, and one for each time something was sent again.
+  final requests = <String>{};
+
   /// Until when it waits for a device that does not answer or is busy:
   /// the same moment for every send to one device, moved on by each new
   /// send to it.
@@ -809,12 +813,15 @@ class SendController extends ChangeNotifier {
     this.connection,
     this.checker,
     this.isThere,
+    this.restNet,
     String? Function()? receivingFrom,
   }) : _seenKey = app.settings.key,
        _receivingFrom = receivingFrom ?? (() => app.receivingFrom),
        _digests = SourceDigests(checker?.hasher ?? sha256OfFile) {
     app.addListener(_appChanged);
     app.onHeard = heardFrom;
+    app.onRest = sendRest;
+    app.askRest = askRest;
   }
 
   /// Holds the settings, the chosen device among them.
@@ -828,6 +835,10 @@ class SendController extends ChangeNotifier {
   /// How the check for duplicates asks the other devices. Without it
   /// nothing is checked, and everything is sent as it always was.
   final CheckNet? checker;
+
+  /// How another device is asked for the rest of what it sent
+  /// (`PeerClient.rest`).
+  Future<RestAnswer?> Function(Uri base, String request, RestAsk ask)? restNet;
 
   /// Asks the device with this id, at the address it was last at, whether
   /// it is there now (`Search.isThere`: one direct "who is there?" with a
@@ -989,6 +1000,11 @@ class SendController extends ChangeNotifier {
   /// The last group that ended with something unsent, until its page was
   /// opened and closed ([undelivered]).
   _Group? _unreviewed;
+
+  /// The last few sends that ended with something missing, for a device
+  /// that asks for the rest ([sendRest]).
+  final _incomplete = <_Group>[];
+  static const _kIncomplete = 5;
 
   /// What was said with no send behind it ([notice]).
   String Function(Strings s)? _notice;
@@ -2958,6 +2974,12 @@ class SendController extends ChangeNotifier {
     final group = _shown;
     final missing = _missing(device: device, index: index);
     if (group == null || missing.isEmpty || _disposed) return;
+    if (_sendAgain(group, missing)) await group.over.future;
+  }
+
+  /// Puts the rows of [missing] that can be read back into the queue, and
+  /// says whether there were any.
+  bool _sendAgain(_Group group, Map<_Send, List<_Row>> missing) {
     final going = <_Send, List<int>>{};
     final seen = <int, bool>{};
     var marked = false;
@@ -2975,10 +2997,10 @@ class SendController extends ChangeNotifier {
     }
     if (going.isEmpty) {
       if (marked) _changed();
-      return;
+      return false;
     }
-    final over = group.over = Completer<void>();
     group
+      ..over = Completer<void>()
       ..endedAt = null
       ..resending = true;
     // It runs again: it is no longer something that was left unsent.
@@ -3006,7 +3028,39 @@ class SendController extends ChangeNotifier {
     }
     _admit(going.keys.toList(), until);
     _changed();
-    await over.future;
+    return true;
+  }
+
+  /// The device [from] asks for what it did not get of the request it
+  /// knows as [request] (`POST /offer/<id>/rest`): the same as [resend]
+  /// for that device, whatever is on the screen here.
+  RestAnswer sendRest(Peer from, String request) {
+    if (_disposed) return RestAnswer.gone;
+    bool its(_Send send) =>
+        send.target.id == from.id && send.requests.contains(request);
+    if (_queue.any((send) => its(send) || send.group.sends.any(its))) {
+      return RestAnswer.busy;
+    }
+    for (final group in _incomplete.reversed.toList()) {
+      final send = group.sends.where(its).firstOrNull;
+      if (send == null) continue;
+      if (!group.ended) return RestAnswer.busy;
+      final missing = send.rows.where((row) => !row.there).toList();
+      return missing.isNotEmpty && _sendAgain(group, {send: missing})
+          ? RestAnswer.accepted
+          : RestAnswer.gone;
+    }
+    return RestAnswer.gone;
+  }
+
+  /// Asks the device with the id [device] to send what did not arrive of
+  /// its request [request]; `null` when it is not found or says nothing.
+  Future<RestAnswer?> askRest(String device, String request) async {
+    final net = restNet;
+    if (net == null) return null;
+    final base = await runner.find(device);
+    if (base == null) return null;
+    return net(base, request, RestAsk(from: runner.me(), to: device));
   }
 
   /// How the last send ended, and when.
@@ -3054,6 +3108,8 @@ class SendController extends ChangeNotifier {
     _sharedText = null;
     if (app.shell.onShared == _onShared) app.shell.onShared = null;
     if (app.onHeard == heardFrom) app.onHeard = null;
+    if (app.onRest == sendRest) app.onRest = null;
+    if (app.askRest == askRest) app.askRest = null;
     for (final group in _holding) {
       _deleteFiles(group.copies);
     }
@@ -3061,6 +3117,7 @@ class SendController extends ChangeNotifier {
     _shown = null;
     _latest = null;
     _unreviewed = null;
+    _incomplete.clear();
     _notice = null;
     _wanting.clear();
     _letSleep();
@@ -3685,6 +3742,7 @@ class SendController extends ChangeNotifier {
         kind: send.kind,
         target: _whereNow(send.target),
         cancel: cancel,
+        onRequest: send.requests.add,
         plan: plan,
         checkFirst: checksNow && net != null
             ? (base) async {
@@ -4042,6 +4100,11 @@ class SendController extends ChangeNotifier {
       group.resending = false;
       _latest = group;
       if (!group.ok) _unreviewed = group;
+      _incomplete.remove(group);
+      if (!group.ok && group.kind == OfferKind.files) {
+        _incomplete.add(group);
+        if (_incomplete.length > _kIncomplete) _incomplete.removeAt(0);
+      }
       _wanting.remove(group);
       _lastSent = (group.message, at);
       _lastSentOk = group.ok;

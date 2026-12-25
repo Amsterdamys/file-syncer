@@ -334,6 +334,7 @@ Future<void> _windowsMain() async {
     ),
     // One quick question to one device: is it there right now?
     isThere: search.isThere,
+    restNet: client.rest,
   );
   final joiner = Joiner(
     app: controller,

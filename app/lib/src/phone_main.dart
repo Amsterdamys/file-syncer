@@ -252,6 +252,7 @@ Future<void> _run({
     ),
     // One quick question to one device: is it there right now?
     isThere: search.isThere,
+    restNet: client.rest,
   );
   final joiner = Joiner(
     app: app,

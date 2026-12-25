@@ -38,6 +38,8 @@ class Arrival {
     this.folder,
     this.canShowSaved = false,
     this.id,
+    this.fromId,
+    this.request,
     this.checked = false,
     this.skipped = 0,
     this.skippedBytes = 0,
@@ -76,6 +78,17 @@ class Arrival {
 
   /// The name of the device that sends.
   final String from;
+
+  /// That device's id, and the id of its request when it said that it can
+  /// be asked for what does not arrive.
+  final String? fromId;
+  final String? request;
+
+  /// Whether the sender can be asked for the rest: it broke off, and
+  /// nobody stopped it here.
+  bool get canGetRest =>
+      over && !ok && !stopped && fromId != null && request != null;
+
   final int count;
   final int bytes;
   final List<FileView> files;
@@ -425,6 +438,21 @@ class AppController extends ChangeNotifier {
   /// known. The list of devices listens (`SendController.heardFrom`).
   void Function(Peer from, Uri? address)? onHeard;
 
+  /// Told that a device wants what it did not get of the request it knows
+  /// by this id, and says whether that goes to it now
+  /// (`SendController.sendRest`).
+  RestAnswer Function(Peer from, String request)? onRest;
+
+  /// Asks the device with this id for the rest of a request of its own
+  /// (`SendController.askRest`); `null` when it does not answer.
+  Future<RestAnswer?> Function(String device, String request)? askRest;
+
+  /// Asks the sender of [arrival] for what did not arrive.
+  Future<RestAnswer?> getRest(Arrival arrival) async {
+    if (!arrival.canGetRest) return null;
+    return askRest?.call(arrival.fromId!, arrival.request!);
+  }
+
   /// How long a device that keeps speaking is not written down again
   /// ([sawDevice]): every file of a transfer speaks.
   static const heardEvery = Duration(seconds: 5);
@@ -732,6 +760,8 @@ class AppController extends ChangeNotifier {
     folder: coming.folder,
     canShowSaved: coming.over && coming.names.isNotEmpty,
     id: coming,
+    fromId: coming.offer.from.id,
+    request: coming.offer.rest ? coming.offer.id : null,
     checked: coming.offer.plan != null,
     skipped: coming.offer.plan?.skipped ?? 0,
     skippedBytes: coming.offer.plan?.skippedBytes ?? 0,
@@ -1170,6 +1200,8 @@ class AppController extends ChangeNotifier {
         windowsNames: windows,
         progressEvery: progressEvery,
         onHeard: _heard,
+        onRest: (from, request) =>
+            onRest?.call(from, request) ?? RestAnswer.gone,
         syncBook: syncIncoming?.bookFor(circle.tag),
       );
       if (_closed || _suspended) {

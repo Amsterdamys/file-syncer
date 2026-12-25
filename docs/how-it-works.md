@@ -1016,6 +1016,29 @@ that it can check, and is sent to exactly as before.
 - **In the log**: how many files were asked about and how many are to
   be compared. Never a name, a folder or a digest.
 
+### Asking for the rest
+
+Since the version after 2.7.0; `protocol/lib/rest.dart`. All of it is
+added.
+
+- A request to send files (not a text, not a batch of a rule) carries
+  `"rest": true` (`kRestKey`): its sender can be asked. A device from
+  before passes the key by; a sender from before does not say it, and is
+  never asked.
+- **`POST /offer/<id>/rest`** with `{"from": {…}, "to": "<id>"}` goes from
+  the device that received to the one that sent, with the id the request
+  had. It needs the bearer, as every request of a send. The answer's
+  `state`: `accepted` (it sends what is missing, as a new request),
+  `busy` (that send still runs, also to other devices), `gone` (it is not
+  known any more, or no file of it can be read), `other`.
+- **The receiving side:** `Offer.rest`, `Arrival.canGetRest`, the button
+  in `arrival_page.dart`, `AppController.getRest`,
+  `SendController.askRest` (finds the device), `PeerClient.rest`.
+- **The sending side:** the receiver's `onRest`, `AppController.onRest`,
+  `SendController.sendRest`: it looks among the last five sends that
+  ended incomplete (`_incomplete`) for one to that device with that id
+  (`_Send.requests`), and puts it into the queue as **Resend** does.
+
 ### Stopping a transfer
 
 Nothing travels for it that did not travel before, so a device with an
@@ -1429,6 +1452,10 @@ the leave the user gave in one of Android's choosers.
   the engine lists and reads a rule's folder through the phone. No
   leave for the folder is `SourceProblem.noAccess`: the rule says
   **Folder access lost**, and its folder is chosen again.
+  An empty list for a folder that had files is `SourceProblem.empty`
+  (`SyncManager.doubtsEmpty`, on Android only): nothing is concluded from
+  it, and the rule waits for **Check now** or **The folder is empty**
+  (`folderIsEmpty`).
   `followSyncFolders` tells the phone (`docFolders`: `kept`, `gone`)
   which folders the rules copy from, whenever the rules change and
   never before they are known (`SyncManager.sourcesIfKnown` is `null`
@@ -2153,6 +2180,10 @@ notification carries no text, and the app is not brought to the screen.
 
 An iPhone or iPad has no such service: there the app listens only while
 it is on the screen, as an Android phone with the switch off does.
+
+On a phone that stops apps by itself (`AppController.stopsApps`: the
+maker, asked on the channel as `maker`, is HONOR) Home shows
+`keep-running` once and Settings a link; both open `keep_running.dart`.
 
 No lock is held while idle. The processor and Wi-Fi are held only while a
 request is open. There is no multicast lock, so a sleeping phone may not

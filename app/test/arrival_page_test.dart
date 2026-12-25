@@ -8,6 +8,7 @@ import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_detail.dart';
 import 'package:screensync/src/transfers_page.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
@@ -477,6 +478,46 @@ void main() {
       });
     }
 
+    testWidgets('cut off, from a sender that can be asked: Get the rest '
+        'asks it, and the page says what comes of it', (tester) async {
+      await pump(tester);
+      await show(tester, cutScene(stopped: false, request: 'r7'));
+      expect(
+        find.text('To get the rest, send them again from the other device.'),
+        findsNothing,
+      );
+      final button = find.byKey(const ValueKey('arrival-rest'));
+      Future<void> ask(RestAnswer? answer) async {
+        app.restAnswer = answer;
+        await tester.tap(button);
+        await rest(tester);
+      }
+
+      await ask(null);
+      expect(find.textContaining('iPad doesn’t answer.'), findsOneWidget);
+      await ask(RestAnswer.busy);
+      expect(find.textContaining('iPad is still busy'), findsOneWidget);
+      await ask(RestAnswer.gone);
+      expect(find.textContaining('iPad can’t send the rest'), findsOneWidget);
+      expect(button, findsNothing);
+      expect(app.calls, List.filled(3, 'getRest ipad r7'));
+      // Another arrival that broke off starts afresh.
+      await show(tester, cutScene(stopped: false, request: 'r8', id: 'b'));
+      expect(find.textContaining('iPad can’t send the rest'), findsNothing);
+      await ask(RestAnswer.accepted);
+      expect(find.text('iPad is sending the rest.'), findsOneWidget);
+      expect(button, findsNothing);
+    });
+
+    testWidgets('no Get the rest where the user stopped it, or everything '
+        'came', (tester) async {
+      await pump(tester);
+      await show(tester, cutScene(request: 'r7'));
+      expect(find.byKey(const ValueKey('arrival-rest')), findsNothing);
+      await show(tester, savedScene());
+      expect(find.byKey(const ValueKey('arrival-rest')), findsNothing);
+    });
+
     testWidgets('nothing saved: no word about the folder, and nothing to '
         'show there', (tester) async {
       await pump(tester, desktop: true);
@@ -542,6 +583,7 @@ void main() {
       ),
       'stopped': (cutScene(), null),
       'cut off': (cutScene(stopped: false), null),
+      'cut off, can ask': (cutScene(stopped: false, request: 'r7'), null),
     };
     for (final (where, desktop, size) in [
       ('a phone', false, phoneSize),
