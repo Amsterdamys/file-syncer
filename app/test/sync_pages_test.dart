@@ -955,6 +955,32 @@ void main() {
       );
     });
 
+    testWidgets('a folder that had files and lists none says so, with what '
+        'to try, Check now, and a way to say that it is empty', (tester) async {
+      final bench = await details(
+        tester,
+        ruleView(
+          state: SyncRuleState.sourceEmpty,
+          destinations: [dest(macbook, state: SyncDestState.sourceLost)],
+        ),
+      );
+      expect(find.text('Needs attention'), findsOneWidget);
+      expect(find.text('Up to date'), findsNothing);
+      expect(find.text('No files found in this folder'), findsOneWidget);
+      expect(
+        find.text(
+          'There were files here before. If they are still there, restart '
+          'this phone, then tap Check now.',
+        ),
+        findsOneWidget,
+      );
+      expect(key('sync-choose-again'), findsNothing);
+      await tap(tester, key('sync-check'));
+      expect(bench.manager.calls, contains('checkNow $ruleA'));
+      await tap(tester, key('sync-folder-empty'));
+      expect(bench.manager.calls, contains('folderIsEmpty $ruleA'));
+    });
+
     testWidgets('Try again for a device that is full checks once more', (
       tester,
     ) async {
@@ -1179,13 +1205,17 @@ void main() {
 
           testWidgets('what needs the user, $name', (tester) async {
             for (final rule in [
-              ruleView(
-                state: SyncRuleState.sourceNoAccess,
-                destinations: [
-                  dest(macbook, state: SyncDestState.sourceLost),
-                  dest(ipad, state: SyncDestState.sourceLost),
-                ],
-              ),
+              for (final state in [
+                SyncRuleState.sourceNoAccess,
+                SyncRuleState.sourceEmpty,
+              ])
+                ruleView(
+                  state: state,
+                  destinations: [
+                    dest(macbook, state: SyncDestState.sourceLost),
+                    dest(ipad, state: SyncDestState.sourceLost),
+                  ],
+                ),
               ruleView(
                 scanIncomplete: true,
                 destinations: [

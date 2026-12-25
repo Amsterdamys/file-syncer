@@ -40,7 +40,8 @@ const List<String> kSyncTables = [
 
 const List<String> _syncTables = [
   // A rule of this device: one of its folders is copied to other devices.
-  // `scope` is `new` or `all`; `problem` is NULL, `gone` or `noAccess`;
+  // `scope` is `new` or `all`; `problem` is NULL, `gone`, `noAccess` or
+  // `empty`;
   // `ended` is 1 once the user stopped it, while a device still has to
   // be told.
   '''
@@ -231,7 +232,10 @@ enum SourceProblem {
   gone,
 
   /// It is there and this app may not read it.
-  noAccess;
+  noAccess,
+
+  /// It had files and lists none, and that is doubted.
+  empty;
 
   static SourceProblem? read(Object? value) =>
       value is String ? values.asNameMap()[value] : null;

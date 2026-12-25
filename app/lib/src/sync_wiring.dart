@@ -97,6 +97,8 @@ class AutoSync {
       timer: timer,
       scan: scan,
       fileAt: fileAt,
+      // Where the phone's own part lists the folders.
+      doubtsEmpty: scan != null,
       log: log,
     );
     incoming.sources = () => manager.sources;

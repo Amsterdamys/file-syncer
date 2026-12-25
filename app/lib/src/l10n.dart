@@ -1393,6 +1393,15 @@ abstract class Strings {
   String get syncResume;
   String get syncTryAgain;
   String get syncChooseAgain;
+
+  /// A folder of auto-sync had files and lists none now.
+  String get syncFolderEmpty;
+
+  /// Under [syncFolderEmpty], on an Android phone.
+  String get syncFolderEmptyText;
+
+  /// The user says that a folder which lists no files has none.
+  String get syncFolderIsEmpty;
   String get syncAskAgain;
   String get syncAddDevice;
   String get syncRemoveDevice;
@@ -3465,6 +3474,13 @@ class _En extends Strings {
   String get syncTryAgain => 'Try again';
   @override
   String get syncChooseAgain => 'Choose folder again';
+  @override
+  String get syncFolderEmpty => 'No files found in this folder';
+  @override
+  String get syncFolderEmptyText =>
+      'There were files here before. If they are still there, restart this phone, then tap Check now.';
+  @override
+  String get syncFolderIsEmpty => 'The folder is empty';
   @override
   String get syncAskAgain => 'Ask again';
   @override
@@ -5922,6 +5938,13 @@ class _Ru extends Strings {
   @override
   String get syncChooseAgain => 'Выбрать папку заново';
   @override
+  String get syncFolderEmpty => 'В этой папке не видно файлов';
+  @override
+  String get syncFolderEmptyText =>
+      'Раньше здесь были файлы. Если они на месте, перезагрузите телефон и нажмите «Проверить сейчас».';
+  @override
+  String get syncFolderIsEmpty => 'Папка пуста';
+  @override
   String get syncAskAgain => 'Спросить ещё раз';
   @override
   String get syncAddDevice => 'Добавить устройство';
@@ -8375,6 +8398,13 @@ class _Sr extends Strings {
   String get syncTryAgain => 'Pokušaj ponovo';
   @override
   String get syncChooseAgain => 'Izaberi fasciklu ponovo';
+  @override
+  String get syncFolderEmpty => 'U ovoj fascikli se ne vide fajlovi';
+  @override
+  String get syncFolderEmptyText =>
+      'Ranije je ovde bilo fajlova. Ako su i dalje tu, ponovo pokrenite telefon, pa dodirnite „Proveri sada“.';
+  @override
+  String get syncFolderIsEmpty => 'Fascikla je prazna';
   @override
   String get syncAskAgain => 'Pitaj ponovo';
   @override

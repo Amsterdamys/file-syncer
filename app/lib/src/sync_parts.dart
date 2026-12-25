@@ -129,8 +129,7 @@ class SyncMark {
 /// The mark of a rule as a whole: Active, Paused, Pending, or Needs
 /// attention.
 SyncMark ruleMark(SyncRuleView rule, Strings s) {
-  if (rule.state == SyncRuleState.sourceGone ||
-      rule.state == SyncRuleState.sourceNoAccess) {
+  if (rule.folderLost) {
     return SyncMark(s.syncNeedsAttention, SyncTone.warn);
   }
   if (rule.paused) return SyncMark(s.syncPaused, SyncTone.warn);
@@ -166,11 +165,7 @@ SyncMark ruleMark(SyncRuleView rule, Strings s) {
   final attention =
       manager.lostRules ||
       manager.suspended ||
-      rules.any(
-        (rule) =>
-            rule.state == SyncRuleState.sourceGone ||
-            rule.state == SyncRuleState.sourceNoAccess,
-      );
+      rules.any((rule) => rule.folderLost);
   return (
     words:
         '${s.syncFolders(rules.length)} · '

@@ -51,6 +51,7 @@ void main() {
     int batchFiles = 50,
     Future<ScanResult> Function(String path, {Set<String> skip})? scan,
     File Function(String path)? fileAt,
+    bool doubtsEmpty = false,
   }) async {
     store = LocalStore.open(dbFile, log: (_) {})!;
     timers = FakeTimers();
@@ -75,6 +76,7 @@ void main() {
       watch: (_) => changes.stream,
       scan: scan,
       fileAt: fileAt,
+      doubtsEmpty: doubtsEmpty,
       log: log.add,
     );
     history = Activity(
@@ -240,6 +242,111 @@ void main() {
         fileAt: (path) => fail('no file is opened'),
       );
       expect((await m.measure(named)).readable, isFalse);
+    });
+  });
+
+  group('A folder that had files and suddenly lists none, on a system that '
+      'can answer so without an error (an Android phone, 2026-12-24)', () {
+    late bool blind;
+    Future<ScanResult> look(String path, {Set<String> skip = const {}}) async =>
+        blind
+        ? const ScanResult({})
+        : await scanSyncFolder(Directory(path), skip: skip);
+
+    Future<void> reopen({bool doubts = true}) async {
+      await closeSender();
+      await openSender(scan: look, doubtsEmpty: doubts);
+    }
+
+    setUp(() async {
+      blind = false;
+      await reopen();
+    });
+
+    test('is not taken for empty: nothing that waits is dropped, it does '
+        'not say "Up to date", and it goes on by itself', () async {
+      put42();
+      final id = await rule();
+      allow(mac, id);
+      mac.online = false;
+      put('waits.png');
+      await m.checkNow();
+      await m.checkNow();
+      expect(dest(id, mac).pending, 1);
+      blind = true;
+      await m.checkNow();
+      expect(m.rules.single.state, SyncRuleState.sourceEmpty);
+      expect(dest(id, mac).state, SyncDestState.sourceLost);
+      expect(dest(id, mac).pending, 1);
+      // The same after the app was started again: what it knows of the
+      // folder is in its database.
+      await reopen();
+      expect(m.rules.single.state, SyncRuleState.sourceEmpty);
+      blind = false;
+      mac.online = true;
+      await m.checkNow();
+      await m.checkNow();
+      await pumpEventQueue();
+      expect(m.rules.single.state, SyncRuleState.watching);
+      expect(mac.files(), ['waits.png']);
+    });
+
+    test('the user can say that it is empty: then it is watched as '
+        'before, and a new file goes', () async {
+      put42();
+      final id = await rule();
+      allow(mac, id);
+      for (final file in src.listSync()) {
+        file.deleteSync();
+      }
+      await m.checkNow();
+      expect(m.rules.single.state, SyncRuleState.sourceEmpty);
+      await m.folderIsEmpty(id);
+      expect(m.rules.single.state, SyncRuleState.watching);
+      expect(dest(id, mac).state, SyncDestState.upToDate);
+      // Not asked again, also not after a new start.
+      await m.checkNow();
+      await reopen();
+      await m.checkNow();
+      expect(m.rules.single.state, SyncRuleState.watching);
+      put('new.png');
+      await m.checkNow();
+      await m.checkNow();
+      await pumpEventQueue();
+      expect(mac.files(), ['new.png']);
+    });
+
+    test('said of a folder that has files again, it changes nothing of '
+        'what is known of them', () async {
+      put42();
+      final id = await rule();
+      allow(mac, id);
+      blind = true;
+      await m.checkNow();
+      blind = false;
+      await m.folderIsEmpty(id);
+      await m.checkNow();
+      await m.checkNow();
+      await pumpEventQueue();
+      expect(m.rules.single.state, SyncRuleState.watching);
+      expect(mac.files(), isEmpty);
+    });
+
+    test('a folder that never had a file is simply empty', () async {
+      final id = await rule();
+      allow(mac, id);
+      await m.checkNow();
+      expect(m.rules.single.state, SyncRuleState.watching);
+    });
+
+    test('a computer, which says when it cannot read a folder, takes an '
+        'empty one for empty', () async {
+      await reopen(doubts: false);
+      put42();
+      await rule();
+      blind = true;
+      await m.checkNow();
+      expect(m.rules.single.state, SyncRuleState.watching);
     });
   });
 

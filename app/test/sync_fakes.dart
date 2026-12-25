@@ -269,6 +269,9 @@ class FakeManager extends ChangeNotifier implements SyncManager {
   @override
   Future<void> checkNow([String? rule]) async => calls.add('checkNow $rule');
   @override
+  Future<void> folderIsEmpty(String rule) async =>
+      calls.add('folderIsEmpty $rule');
+  @override
   Future<void> stopRule(String rule) async {
     calls.add('stopRule $rule');
     show([

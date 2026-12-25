@@ -103,6 +103,11 @@ enum SyncRuleState {
 
   /// Its folder cannot be read: **Choose folder again**.
   sourceNoAccess,
+
+  /// Its folder had files and lists none now, on a system that can say
+  /// so of a folder it only fails to read: **Check now**, or **The folder
+  /// is empty**.
+  sourceEmpty,
 }
 
 /// How one device of a rule stands: the rows of the guide's table "What
@@ -258,6 +263,12 @@ class SyncRuleView {
   /// When the folder was last looked into with success (the local
   /// check).
   final DateTime? lastCheck;
+
+  /// Whether nothing is known of its folder now.
+  bool get folderLost =>
+      state == SyncRuleState.sourceGone ||
+      state == SyncRuleState.sourceNoAccess ||
+      state == SyncRuleState.sourceEmpty;
   final List<SyncDestinationView> destinations;
 }
 
@@ -310,6 +321,7 @@ class SyncManager extends ChangeNotifier {
     this._watch,
     Future<ScanResult> Function(String path, {Set<String> skip})? scan,
     File Function(String path)? fileAt,
+    this.doubtsEmpty = false,
     this._log,
   }) : _scan = scan ?? _scanHere,
        _fileAt = fileAt ?? File.new;
@@ -336,6 +348,12 @@ class SyncManager extends ChangeNotifier {
   /// no access to all files: there the phone's own part lists the folder,
   /// with the leave the user gave by choosing it.
   final Future<ScanResult> Function(String path, {Set<String> skip}) _scan;
+
+  /// Whether an empty answer about a folder that had files is doubted.
+  /// Android's own part for folders did once list every folder of a phone
+  /// as empty, without an error, until the phone was restarted
+  /// (2026-12-24). A computer says so when it cannot read a folder.
+  final bool doubtsEmpty;
 
   /// The file at a path inside a source folder, to be read: a plain file
   /// where the app can read it by itself; on an Android phone one the
@@ -1029,6 +1047,15 @@ class SyncManager extends ChangeNotifier {
       _changed();
       return;
     }
+    if (doubtsEmpty && scan.ok && scan.files.isEmpty && _hadFiles(id)) {
+      // Not known either, until the user says that it is so.
+      _db(
+        (store, circle) =>
+            store.setScan(circle, id, ok: false, problem: SourceProblem.empty),
+      );
+      _changed();
+      return;
+    }
     final before = _seen[id];
     _seen[id] = scan.files;
     _lastScan[id] = scan;
@@ -1053,6 +1080,56 @@ class SyncManager extends ChangeNotifier {
     if (unsettled && !(_again[id]?.isActive ?? false) && !_closed) {
       _again[id] = _timer(settle, () => unawaited(_lookAndServe(id)));
     }
+  }
+
+  /// Whether files were known to be in the folder of [rule] the last time
+  /// it was looked into, in this run or in one before.
+  bool _hadFiles(String rule) =>
+      (_seen[rule]?.isNotEmpty ?? false) ||
+      (_db(
+            (store, circle) => store
+                .destinations(circle, rule)
+                .any(
+                  (dest) =>
+                      store.baseline(circle, rule, dest.device).isNotEmpty ||
+                      store.pending(circle, rule, dest.device).isNotEmpty ||
+                      store
+                          .delivered(circle, rule, dest.device)
+                          .values
+                          .any((row) => !row.gone),
+                ),
+          ) ??
+          false);
+
+  /// **The folder is empty**: the user says that nothing is in the folder
+  /// of [rule]. If it lists nothing still, what was known of its files is
+  /// let go, and it is watched as before.
+  Future<void> folderIsEmpty(String rule) async {
+    final row = _db((store, circle) => store.rule(circle, rule));
+    if (row == null) return;
+    final skip = _db((store, circle) => store.arrived(circle)) ?? const {};
+    final scan = await _scan(row.path, skip: skip);
+    if (_closed) return;
+    if (scan.ok && scan.files.isEmpty) {
+      _seen.remove(rule);
+      _db((store, circle) {
+        store.transaction(() {
+          for (final dest in store.destinations(circle, rule)) {
+            final device = dest.device;
+            store.dropBaseline(circle, rule, device, [
+              ...store.baseline(circle, rule, device).keys,
+            ]);
+            for (final wait in store.pending(circle, rule, device)) {
+              store.deletePending(circle, rule, device, wait.relPath);
+            }
+            for (final sent in store.delivered(circle, rule, device).values) {
+              store.setGone(circle, rule, device, sent.relPath, true);
+            }
+          }
+        });
+      });
+    }
+    await _round(force: true, only: rule);
   }
 
   /// Brings what waits for [device] in line with what [scan] found.
@@ -2166,6 +2243,7 @@ class SyncManager extends ChangeNotifier {
         state: switch (rule.problem) {
           SourceProblem.gone => SyncRuleState.sourceGone,
           SourceProblem.noAccess => SyncRuleState.sourceNoAccess,
+          SourceProblem.empty => SyncRuleState.sourceEmpty,
           null => rule.paused ? SyncRuleState.paused : SyncRuleState.watching,
         },
         scanIncomplete: rule.problem == null && rule.lastScanOk == false,

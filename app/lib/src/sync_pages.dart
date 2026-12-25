@@ -952,9 +952,7 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
             ],
           );
         }
-        final lost =
-            rule.state == SyncRuleState.sourceGone ||
-            rule.state == SyncRuleState.sourceNoAccess;
+        final lost = rule.folderLost;
         return TidePage(
           barAction: SyncInfoButton(app: app, how: SyncHow.sending),
           barTitle: s.syncHeading,
@@ -1017,7 +1015,8 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
             title: syncPathShown(context, app, rule.path, home: scope.home),
             end: SyncPill(ruleMark(rule, s)),
           ),
-          if (rule.state == SyncRuleState.watching)
+          if (rule.state == SyncRuleState.watching ||
+              rule.state == SyncRuleState.sourceEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Wrap(
@@ -1129,6 +1128,23 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
     required bool lost,
   }) {
     final s = app.strings;
+    if (rule.state == SyncRuleState.sourceEmpty) {
+      return [
+        SyncNote(
+          title: s.syncFolderEmpty,
+          text: s.syncFolderEmptyText,
+          tone: SyncTone.warn,
+          symbol: Symbol.folder,
+        ),
+        const SizedBox(height: 12),
+        TxButton(
+          key: const ValueKey('sync-folder-empty'),
+          label: s.syncFolderIsEmpty,
+          symbol: Symbol.check,
+          onPressed: () => unawaited(watched.folderIsEmpty(rule.id)),
+        ),
+      ];
+    }
     if (lost) {
       return [
         SyncNote(
