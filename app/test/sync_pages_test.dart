@@ -482,6 +482,35 @@ void main() {
       expect(key('sync-check'), findsOneWidget);
     });
 
+    testWidgets('with no folder yet it says in three steps what to do and '
+        'what happens then, over the button that starts it', (tester) async {
+      await list(tester, before: (bench) => bench.manager.shown = []);
+      final steps = [
+        'Choose a folder',
+        'Choose your devices',
+        'New files copy themselves',
+      ];
+      var last = 0.0;
+      for (final step in steps) {
+        final at = tester.getRect(find.text(step));
+        expect(at.top, greaterThan(last), reason: step);
+        last = at.bottom;
+      }
+      expect(find.text('Screenshots or the camera, for example.'), findsOne);
+      expect(find.text('Each one is asked once.'), findsOneWidget);
+      expect(
+        find.text('Whenever both devices are on the same Wi-Fi.'),
+        findsOneWidget,
+      );
+      await tap(tester, key('sync-add'));
+      expect(key('sync-review'), findsOneWidget);
+    });
+
+    testWidgets('with a folder the steps are gone', (tester) async {
+      await list(tester);
+      expect(find.text('Choose your devices'), findsNothing);
+    });
+
     testWidgets('leaving the pages tells the engine nobody is looking', (
       tester,
     ) async {

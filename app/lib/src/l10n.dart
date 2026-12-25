@@ -1271,6 +1271,10 @@ abstract class Strings {
   List<String> syncHowReceiving({required bool phone});
   String get syncRowHint;
 
+  /// **Auto-sync folders** with no folder yet: the three steps, each
+  /// with a line under it.
+  List<(String, String)> get syncSteps;
+
   /// The line of Home that opens **Auto-sync folders**: with no folder
   /// yet, and with [standing], how the folders stand ("3 folders · Up to
   /// date").
@@ -3193,6 +3197,15 @@ class _En extends Strings {
   String get syncTitle => 'Auto-sync folders';
   @override
   String get syncRowHint => 'Copy new files to your devices automatically.';
+  @override
+  List<(String, String)> get syncSteps => const [
+    ('Choose a folder', 'Screenshots or the camera, for example.'),
+    ('Choose your devices', 'Each one is asked once.'),
+    (
+      'New files copy themselves',
+      'Whenever both devices are on the same Wi-Fi.',
+    ),
+  ];
   @override
   String get syncHomeSetUp => 'Set up auto-sync';
   @override
@@ -5621,6 +5634,12 @@ class _Ru extends Strings {
   String get syncTitle => 'Автокопирование папок';
   @override
   String get syncRowHint => 'Новые файлы сами копируются на ваши устройства.';
+  @override
+  List<(String, String)> get syncSteps => const [
+    ('Выберите папку', 'Например, снимки экрана или камеру.'),
+    ('Выберите устройства', 'Каждое спросят один раз.'),
+    ('Новые файлы копируются сами', 'Когда оба устройства в одной сети Wi-Fi.'),
+  ];
   @override
   String get syncHomeSetUp => 'Настроить автокопирование';
   @override
@@ -8055,6 +8074,15 @@ class _Sr extends Strings {
   String get syncTitle => 'Automatsko kopiranje fascikli';
   @override
   String get syncRowHint => 'Novi fajlovi se sami kopiraju na vaše uređaje.';
+  @override
+  List<(String, String)> get syncSteps => const [
+    ('Izaberite fasciklu', 'Na primer, snimke ekrana ili kameru.'),
+    ('Izaberite uređaje', 'Svaki se pita jednom.'),
+    (
+      'Novi fajlovi se sami kopiraju',
+      'Kad su oba uređaja na istoj Wi-Fi mreži.',
+    ),
+  ];
   @override
   String get syncHomeSetUp => 'Podesite automatsko kopiranje';
   @override

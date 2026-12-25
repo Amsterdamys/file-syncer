@@ -141,6 +141,9 @@ class SyncListPage extends StatefulWidget {
 }
 
 class _SyncListPageState extends State<SyncListPage> with SyncWatching {
+  /// The signs of the three steps ([Strings.syncSteps]).
+  static const _stepSigns = [Symbol.folder, Symbol.laptop, Symbol.refresh];
+
   @override
   SyncManager get watched => AutoSyncScope.read(context)!.manager;
 
@@ -197,12 +200,23 @@ class _SyncListPageState extends State<SyncListPage> with SyncWatching {
                 ),
               ),
             ],
-            if (rules.isEmpty)
+            if (rules.isEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: PrefsNote(s.syncRowHint, lead: true),
-              )
-            else ...[
+              ),
+              PrefsCard(
+                key: const ValueKey('sync-steps'),
+                children: [
+                  for (final (i, (title, sub)) in s.syncSteps.indexed)
+                    SyncLine(
+                      lead: SyncIconBox(_stepSigns[i]),
+                      title: title,
+                      sub: sub,
+                    ),
+                ],
+              ),
+            ] else ...[
               PrefsHeading(
                 s.fromDevice(app.settings.name),
                 first: !manager.lostRules && !manager.suspended,
