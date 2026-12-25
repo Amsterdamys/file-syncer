@@ -1471,6 +1471,7 @@ Map<String, String> phrases(Strings s) => {
   'receivingInterrupted': s.receivingInterrupted,
   'fromHeading': s.fromHeading,
   'receivedKept': s.receivedKept,
+  'receivedAgain': s.receivedAgain,
   'savedCount': s.savedCount(1, 3),
   'firstDevice': s.firstDevice,
   'circleSetupText': s.circleSetupText,

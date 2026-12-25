@@ -87,6 +87,7 @@ HeroView arrivalHero(
         if (where != null) s.savedIn(where),
         s.receivedKept,
       ],
+      if (!arrival.stopped) s.receivedAgain,
     ],
   );
 }

@@ -407,6 +407,11 @@ void main() {
           find.text('Completed files stay in your receiving folder.'),
           findsOneWidget,
         );
+        // Cut off, it says how to get the rest; who stopped it knows.
+        expect(
+          find.text('To get the rest, send them again from the other device.'),
+          stopped ? findsNothing : findsOneWidget,
+        );
         expect(groups(tester), ['Not received · 4', 'Saved · 1']);
         expect(stateOf(tester, 0), 'Saved');
         expect(stateOf(tester, 2), 'Not saved');

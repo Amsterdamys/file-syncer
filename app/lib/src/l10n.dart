@@ -254,6 +254,9 @@ abstract class Strings {
   /// Under the buttons of an arrival that ended before all was saved.
   String get receivedKept;
 
+  /// Under an arrival that was cut off: how the rest is got.
+  String get receivedAgain;
+
   /// How many of an arrival's files are in the folder.
   String savedCount(int saved, int count);
 
@@ -1860,6 +1863,9 @@ class _En extends Strings {
   String get fromHeading => 'From';
   @override
   String get receivedKept => 'Completed files stay in your receiving folder.';
+  @override
+  String get receivedAgain =>
+      'To get the rest, send them again from the other device.';
   @override
   String savedCount(int saved, int count) => '$saved of $count saved';
   @override
@@ -4267,6 +4273,9 @@ class _Ru extends Strings {
   String get fromHeading => 'Отправитель';
   @override
   String get receivedKept => 'Полученные файлы остаются в папке сохранения.';
+  @override
+  String get receivedAgain =>
+      'Чтобы получить остальное, отправьте ещё раз с другого устройства.';
   @override
   String savedCount(int saved, int count) => 'Сохранено $saved из $count';
   @override
@@ -6717,6 +6726,9 @@ class _Sr extends Strings {
   String get fromHeading => 'Šalje';
   @override
   String get receivedKept => 'Završeni fajlovi ostaju u prijemnoj fascikli.';
+  @override
+  String get receivedAgain =>
+      'Da dobijete ostalo, pošaljite ponovo sa drugog uređaja.';
   @override
   String savedCount(int saved, int count) => 'Sačuvano $saved od $count';
   @override
