@@ -179,12 +179,25 @@ class Masthead extends StatelessWidget {
         ),
         SizedBox(width: BarButton.gap(context, 12)),
         Expanded(
-          child: Text(
-            title ?? 'File Syncer',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: barNameStyle(context),
-            textScaler: headingScaler(context),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final words = title ?? 'File Syncer';
+              final style = barNameStyle(context);
+              // A long word beside a button stays whole.
+              return Text(
+                words,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+                textScaler: wholeWordScaler(
+                  context,
+                  words,
+                  style,
+                  box.maxWidth,
+                  wanted: headingScaler(context),
+                ),
+              );
+            },
           ),
         ),
         ?trailing,

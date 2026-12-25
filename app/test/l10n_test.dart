@@ -498,8 +498,8 @@ void main() {
     );
     expect(
       en.phoneNoteBackground,
-      'Android shows a persistent notification while File Syncer is '
-      'listening.',
+      'Android shows a notification for as long as File Syncer can '
+      'receive.',
     );
     expect(en.folderUnusableTitle, 'This folder can’t be used');
   });
@@ -904,6 +904,20 @@ void main() {
     }
   });
 
+  test('in the lines that wrap on a phone Wi-Fi is not cut at its hyphen', () {
+    for (final s in [en, ru, sr]) {
+      for (final line in [
+        s.alreadyAddedHelp,
+        s.circleSetupText,
+        s.linkHandOver,
+        for (final (_, sub) in s.syncSteps) sub,
+      ]) {
+        expect(line, isNot(contains('Wi-Fi')), reason: s.lang.code);
+      }
+      expect(s.alreadyAddedHelp, contains('Wi\u2011Fi'));
+    }
+  });
+
   test('why the cards of What to send are off', () {
     expect(en.cardsChoose, 'Select a device first.');
     expect(ru.cardsChoose, 'Сначала выберите устройство.');
@@ -919,7 +933,7 @@ void main() {
       expect(
         en.circleSetupText,
         'Install File Syncer on each of your devices and use the same '
-        'Wi-Fi. You connect them once, with six digits.',
+        'Wi\u2011Fi. You connect them once, with six digits.',
       );
       expect(en.firstDevice, 'Set up my first device');
       expect(en.firstDeviceHint, 'Choose this on one device only: your first.');
@@ -989,12 +1003,12 @@ void main() {
       expect(
         ru.circleSetupText,
         'Установите File Syncer на каждое своё устройство и подключите их '
-        'к одной сети Wi-Fi. Соединить их нужно один раз, шестью цифрами.',
+        'к одной сети Wi\u2011Fi. Соединить их нужно один раз, шестью цифрами.',
       );
       expect(
         sr.circleSetupText,
         'Instalirajte File Syncer na svaki svoj uređaj i koristite isti '
-        'Wi-Fi. Povezujete ih jednom, pomoću šest cifara.',
+        'Wi\u2011Fi. Povezujete ih jednom, pomoću šest cifara.',
       );
       expect(
         ru.firstDeviceHint,
@@ -1169,15 +1183,15 @@ void main() {
       );
       expect(
         en.alreadyAddedHelp,
-        'Already added? Open File Syncer on it, on the same Wi-Fi.',
+        'Already added? Open File Syncer on it, on the same Wi\u2011Fi.',
       );
       expect(
         ru.alreadyAddedHelp,
-        'Уже добавили? Откройте на нём File Syncer в той же сети Wi-Fi.',
+        'Уже добавили? Откройте на нём File Syncer в той же сети Wi\u2011Fi.',
       );
       expect(
         sr.alreadyAddedHelp,
-        'Već ste ga dodali? Otvorite File Syncer na njemu, na istoj Wi-Fi '
+        'Već ste ga dodali? Otvorite File Syncer na njemu, na istoj Wi\u2011Fi '
         'mreži.',
       );
     });

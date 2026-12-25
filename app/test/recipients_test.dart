@@ -386,7 +386,7 @@ void main() {
       final add = find.widgetWithText(TxButton, 'Add another device');
       expect(tester.widget<TxButton>(add).kind, AppButtonKind.primary);
       final already = find.text(
-        'Already added? Open File Syncer on it, on the same Wi-Fi.',
+        'Already added? Open File Syncer on it, on the same Wi\u2011Fi.',
       );
       expect(
         tester.getRect(already).top,

@@ -442,7 +442,7 @@ class IncomingFoldersPage extends StatelessWidget {
         }
         return TidePage(
           barAction: SyncInfoButton(app: app, how: SyncHow.receiving),
-          barTitle: s.settings,
+          barTitle: s.syncHeading,
           title: s.syncIncomingTitle,
           width: kPrefsPageWidth + 2 * kTidePagePad,
           onBack: close,

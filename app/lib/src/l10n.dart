@@ -2336,8 +2336,8 @@ class _En extends Strings {
       'downloaded, then send it again.';
   @override
   String get phoneNoteBackground =>
-      'Android shows a persistent notification while File Syncer is '
-      'listening.';
+      'Android shows a notification for as long as File Syncer can '
+      'receive.';
   @override
   String get receiveInBackground => 'Receive when closed';
   @override
@@ -2363,7 +2363,7 @@ class _En extends Strings {
   @override
   String get circleSetupText =>
       'Install File Syncer on each of your devices and use the same '
-      'Wi-Fi. You connect them once, with six digits.';
+      'Wi\u2011Fi. You connect them once, with six digits.';
   @override
   String get addDevice => 'Add another device';
   @override
@@ -2503,7 +2503,7 @@ class _En extends Strings {
       'Add your other device here. It takes six digits, once.';
   @override
   String get alreadyAddedHelp =>
-      'Already added? Open File Syncer on it, on the same Wi-Fi.';
+      'Already added? Open File Syncer on it, on the same Wi\u2011Fi.';
   @override
   String get searchAgain => 'Search again';
   @override
@@ -3223,7 +3223,7 @@ class _En extends Strings {
     ('Choose your devices', 'Each one is asked once.'),
     (
       'New files copy themselves',
-      'Whenever both devices are on the same Wi-Fi.',
+      'Whenever both devices are on the same Wi\u2011Fi.',
     ),
   ];
   @override
@@ -4004,7 +4004,7 @@ class _En extends Strings {
   String get linkOpening => 'Making the link…';
   @override
   String get linkHandOver =>
-      'Send the link and the code to the other person. They need only a browser on the same Wi-Fi.';
+      'Send the link and the code to the other person. They need only a browser on the same Wi\u2011Fi.';
   @override
   String get linkCode => 'Code';
   @override
@@ -4761,7 +4761,7 @@ class _Ru extends Strings {
       'загрузки и отправьте её снова.';
   @override
   String get phoneNoteBackground =>
-      'Пока File Syncer ожидает файлы, Android показывает постоянное '
+      'Пока File Syncer может принимать файлы, Android показывает '
       'уведомление.';
   @override
   String get receiveInBackground => 'Принимать, когда приложение закрыто';
@@ -4789,7 +4789,7 @@ class _Ru extends Strings {
   @override
   String get circleSetupText =>
       'Установите File Syncer на каждое своё устройство и подключите их '
-      'к одной сети Wi-Fi. Соединить их нужно один раз, шестью цифрами.';
+      'к одной сети Wi\u2011Fi. Соединить их нужно один раз, шестью цифрами.';
   @override
   String get addDevice => 'Добавить ещё устройство';
   @override
@@ -4941,7 +4941,7 @@ class _Ru extends Strings {
       'Добавьте здесь своё второе устройство. Шесть цифр вводятся один раз.';
   @override
   String get alreadyAddedHelp =>
-      'Уже добавили? Откройте на нём File Syncer в той же сети Wi-Fi.';
+      'Уже добавили? Откройте на нём File Syncer в той же сети Wi\u2011Fi.';
   @override
   String get searchAgain => 'Искать снова';
   @override
@@ -5669,7 +5669,10 @@ class _Ru extends Strings {
   List<(String, String)> get syncSteps => const [
     ('Выберите папку', 'Например, снимки экрана или камеру.'),
     ('Выберите устройства', 'Каждое спросят один раз.'),
-    ('Новые файлы копируются сами', 'Когда оба устройства в одной сети Wi-Fi.'),
+    (
+      'Новые файлы копируются сами',
+      'Когда оба устройства в одной сети Wi\u2011Fi.',
+    ),
   ];
   @override
   String get syncHomeSetUp => 'Настроить автокопирование';
@@ -6458,7 +6461,7 @@ class _Ru extends Strings {
   String get linkOpening => 'Создаём ссылку…';
   @override
   String get linkHandOver =>
-      'Отправьте человеку ссылку и код. Ему нужен только браузер в той же сети Wi-Fi.';
+      'Отправьте человеку ссылку и код. Ему нужен только браузер в той же сети Wi\u2011Fi.';
   @override
   String get linkCode => 'Код';
   @override
@@ -7217,7 +7220,7 @@ class _Sr extends Strings {
       'da se preuzme, pa ga pošaljite ponovo.';
   @override
   String get phoneNoteBackground =>
-      'Dok File Syncer čeka fajlove, Android prikazuje stalno '
+      'Dok File Syncer može da prima fajlove, Android prikazuje '
       'obaveštenje.';
   @override
   String get receiveInBackground => 'Primaj kada je aplikacija zatvorena';
@@ -7245,7 +7248,7 @@ class _Sr extends Strings {
   @override
   String get circleSetupText =>
       'Instalirajte File Syncer na svaki svoj uređaj i koristite isti '
-      'Wi-Fi. Povezujete ih jednom, pomoću šest cifara.';
+      'Wi\u2011Fi. Povezujete ih jednom, pomoću šest cifara.';
   @override
   String get addDevice => 'Dodaj još jedan uređaj';
   @override
@@ -7390,7 +7393,7 @@ class _Sr extends Strings {
       'Dodajte ovde svoj drugi uređaj. Šest cifara se unosi jednom.';
   @override
   String get alreadyAddedHelp =>
-      'Već ste ga dodali? Otvorite File Syncer na njemu, na istoj Wi-Fi '
+      'Već ste ga dodali? Otvorite File Syncer na njemu, na istoj Wi\u2011Fi '
       'mreži.';
   @override
   String get searchAgain => 'Pretraži ponovo';
@@ -8123,7 +8126,7 @@ class _Sr extends Strings {
     ('Izaberite uređaje', 'Svaki se pita jednom.'),
     (
       'Novi fajlovi se sami kopiraju',
-      'Kad su oba uređaja na istoj Wi-Fi mreži.',
+      'Kad su oba uređaja na istoj Wi\u2011Fi mreži.',
     ),
   ];
   @override
@@ -8910,7 +8913,7 @@ class _Sr extends Strings {
   String get linkOpening => 'Pravi se link…';
   @override
   String get linkHandOver =>
-      'Pošaljite drugoj osobi link i kod. Potreban joj je samo pregledač na istoj Wi-Fi mreži.';
+      'Pošaljite drugoj osobi link i kod. Potreban joj je samo pregledač na istoj Wi\u2011Fi mreži.';
   @override
   String get linkCode => 'Kod';
   @override

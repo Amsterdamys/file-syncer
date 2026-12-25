@@ -7,6 +7,7 @@ import 'package:screensync/src/journal.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/logs_page.dart';
 import 'package:screensync/src/phone_settings.dart';
+import 'package:screensync/src/prefs_parts.dart';
 import 'package:screensync/src/settings_page.dart';
 import 'package:screensync/src/sheets.dart';
 
@@ -173,6 +174,8 @@ void main() {
     await pumpPage(tester);
     await press(tester, LogPeriod.hour);
     expect(find.text('Nothing was written down in that time.'), findsOneWidget);
+    // It is no success: not on the green ground.
+    expect(find.byType(NoticeBox), findsNothing);
     expect(app.fakeShell.copied.last, contains('0 lines'));
   });
 

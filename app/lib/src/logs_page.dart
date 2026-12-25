@@ -82,10 +82,14 @@ class _LogsPageState extends State<LogsPage> {
             const SizedBox(height: 10),
           ],
           if (copied != null)
-            NoticeBox(
-              copied == 0 ? s.logsEmpty : s.logsCopied(copied),
-              key: const ValueKey('logs-copied'),
-            ),
+            if (copied == 0)
+              // Nothing went wrong and nothing was done: plain words.
+              Semantics(liveRegion: true, child: PrefsNote(s.logsEmpty))
+            else
+              NoticeBox(
+                s.logsCopied(copied),
+                key: const ValueKey('logs-copied'),
+              ),
         ],
       );
     },

@@ -162,7 +162,7 @@ class _SyncListPageState extends State<SyncListPage> with SyncWatching {
         final usable = manager.available && !manager.suspended;
         return TidePage(
           barAction: SyncInfoButton(app: app, how: SyncHow.sending),
-          barTitle: s.settings,
+          barTitle: s.syncHeading,
           title: s.syncTitle,
           width: _width,
           onBack: close,
@@ -429,7 +429,7 @@ class _SyncEditorPageState extends State<SyncEditorPage> {
         }
         return TidePage(
           barAction: SyncInfoButton(app: app, how: SyncHow.sending),
-          barTitle: s.settings,
+          barTitle: s.syncHeading,
           title: s.syncNewTitle,
           width: _width,
           onBack: close,
@@ -590,6 +590,7 @@ class _SyncDevicesPageState extends State<SyncDevicesPage> {
               row,
         ];
         return TidePage(
+          barTitle: s.syncHeading,
           title: s.syncCopyTo,
           width: _width,
           onBack: close,
@@ -730,6 +731,7 @@ class _ReviewPageState extends State<_ReviewPage> {
         final p = Palette.of(context);
         final all = widget.scope == SyncScope.all;
         return TidePage(
+          barTitle: s.syncHeading,
           title: s.syncReview,
           width: _width,
           onBack: cancel,
@@ -926,7 +928,7 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
         if (_stopped || rule == null) {
           return TidePage(
             barAction: SyncInfoButton(app: app, how: SyncHow.sending),
-            barTitle: s.settings,
+            barTitle: s.syncHeading,
             title: s.syncTitle,
             width: _width,
             onBack: close,
@@ -955,7 +957,7 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
             rule.state == SyncRuleState.sourceNoAccess;
         return TidePage(
           barAction: SyncInfoButton(app: app, how: SyncHow.sending),
-          barTitle: s.settings,
+          barTitle: s.syncHeading,
           title: rule.name,
           width: _width,
           onBack: close,
@@ -1270,6 +1272,7 @@ class _DevicePage extends StatelessWidget {
             .firstOrNull;
         if (view == null) {
           return TidePage(
+            barTitle: s.syncHeading,
             title: s.syncCopyTo,
             width: _width,
             onBack: close,
@@ -1283,6 +1286,7 @@ class _DevicePage extends StatelessWidget {
             view.state == SyncDestState.stopped ||
             view.earlierDeclined;
         return TidePage(
+          barTitle: s.syncHeading,
           title: view.name,
           width: _width,
           onBack: close,
@@ -1383,6 +1387,7 @@ class _IncludePage extends StatelessWidget {
             .length >
         1;
     return TidePage(
+      barTitle: s.syncHeading,
       title: s.syncIncludeTitle,
       width: _width,
       onBack: () => answer(false),
@@ -1460,6 +1465,7 @@ class _StopPage extends StatelessWidget {
     final scope = AutoSyncScope.maybeOf(context);
     void answer(bool yes) => Navigator.of(context).pop(yes);
     return TidePage(
+      barTitle: s.syncHeading,
       title: s.syncStopTitle,
       width: _width,
       onBack: () => answer(false),

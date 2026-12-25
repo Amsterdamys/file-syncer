@@ -512,6 +512,12 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, key('sync-rule-$ruleA'));
       expect(key('sync-check'), findsOneWidget);
+      // The bar names what these pages belong to, wherever they were
+      // opened from.
+      expect(
+        tester.widget<TidePage>(find.byType(TidePage).last).barTitle,
+        'Auto-sync',
+      );
       // The page of one folder is headed by its name, said once; its
       // card says where it is.
       expect(find.text('Screenshots').hitTestable(), findsOneWidget);
@@ -540,7 +546,7 @@ void main() {
       expect(find.text('Screenshots or the camera, for example.'), findsOne);
       expect(find.text('Each one is asked once.'), findsOneWidget);
       expect(
-        find.text('Whenever both devices are on the same Wi-Fi.'),
+        find.text('Whenever both devices are on the same Wi\u2011Fi.'),
         findsOneWidget,
       );
       // The sign of what happens by itself turned once, and rests.
