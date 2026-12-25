@@ -4,6 +4,8 @@
 /// (`sync_manager.dart`, `sync_incoming.dart`) are worded.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -625,7 +627,15 @@ class SyncLine extends StatelessWidget {
 
 /// The square with a sign that stands before a row's words.
 class SyncIconBox extends StatelessWidget {
-  const SyncIconBox(this.symbol, {super.key, this.solid = false});
+  const SyncIconBox(
+    this.symbol, {
+    super.key,
+    this.solid = false,
+    this.turned = 0,
+  });
+
+  /// How far the sign is turned in its box, in whole turns.
+  final double turned;
 
   final Symbol symbol;
 
@@ -644,10 +654,13 @@ class SyncIconBox extends StatelessWidget {
           color: solid ? p.accent : p.tint,
           borderRadius: BorderRadius.circular(Tide.iconRadius),
         ),
-        child: SymbolIcon(
-          symbol,
-          size: 21,
-          color: solid ? p.onAccent : p.accent,
+        child: Transform.rotate(
+          angle: turned * 2 * math.pi,
+          child: SymbolIcon(
+            symbol,
+            size: 21,
+            color: solid ? p.onAccent : p.accent,
+          ),
         ),
       ),
     );

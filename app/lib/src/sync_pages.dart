@@ -15,6 +15,7 @@ import 'controller.dart';
 import 'design.dart';
 import 'known_devices.dart';
 import 'l10n.dart';
+import 'once.dart';
 import 'parts.dart';
 import 'prefs_parts.dart';
 import 'send_controller.dart';
@@ -210,7 +211,17 @@ class _SyncListPageState extends State<SyncListPage> with SyncWatching {
                 children: [
                   for (final (i, (title, sub)) in s.syncSteps.indexed)
                     SyncLine(
-                      lead: SyncIconBox(_stepSigns[i]),
+                      // What goes on by itself turns once.
+                      lead: _stepSigns[i] == Symbol.refresh
+                          ? Once(
+                              key: const ValueKey('sync-turns'),
+                              duration: const Duration(milliseconds: 800),
+                              builder: (context, t) => SyncIconBox(
+                                _stepSigns[i],
+                                turned: Curves.easeInOutCubic.transform(t),
+                              ),
+                            )
+                          : SyncIconBox(_stepSigns[i]),
                       title: title,
                       sub: sub,
                     ),

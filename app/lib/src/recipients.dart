@@ -15,6 +15,7 @@ import 'device_art.dart';
 import 'fit_column.dart';
 import 'known_devices.dart';
 import 'l10n.dart';
+import 'once.dart';
 import 'own_bar.dart';
 import 'prefs_parts.dart';
 import 'send_controller.dart';
@@ -1940,6 +1941,13 @@ class _RecipientListState extends State<RecipientList>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Where the words and the button leave it room.
+              if (MediaQuery.sizeOf(context).height >=
+                      (widget.desktop ? 600 : 700) &&
+                  MediaQuery.textScalerOf(context).scale(1) < 1.3) ...[
+                DevicesMeet(widget.send.app.settings.deviceType),
+                const SizedBox(height: 10),
+              ],
               SectionTitle(
                 s.noDevicesYet,
                 align: TextAlign.center,

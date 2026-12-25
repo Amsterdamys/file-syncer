@@ -543,6 +543,10 @@ void main() {
         find.text('Whenever both devices are on the same Wi-Fi.'),
         findsOneWidget,
       );
+      // The sign of what happens by itself turned once, and rests.
+      expect(key('sync-turns'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(tester.binding.transientCallbackCount, 0);
       await tap(tester, key('sync-add'));
       expect(key('sync-review'), findsOneWidget);
     });

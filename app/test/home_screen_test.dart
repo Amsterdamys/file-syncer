@@ -16,6 +16,7 @@ import 'package:screensync/src/help_page.dart';
 import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/once.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/prefs_parts.dart';
@@ -972,6 +973,26 @@ void main() {
     await pump(tester);
     await leaveAndReturn(tester);
     expect(send.calls, isNot(contains('search')));
+  });
+
+  testWidgets('with no devices the card shows two that meet, where the '
+      'screen has the room', (tester) async {
+    for (final (size, shown) in [
+      (const Size(390, 844), true),
+      (const Size(320, 568), false),
+    ]) {
+      await pump(tester, size: size);
+      expect(find.text('No devices yet'), findsOneWidget);
+      expect(
+        find.byType(DevicesMeet),
+        shown ? findsOneWidget : findsNothing,
+        reason: '$size',
+      );
+      expect(tester.takeException(), isNull);
+    }
+    send.rows = [row('mac1', 'MacBook Pro')];
+    await pump(tester);
+    expect(find.byType(DevicesMeet), findsNothing);
   });
 
   group('why the cards are off', () {
