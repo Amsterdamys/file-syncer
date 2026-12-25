@@ -279,6 +279,18 @@ void main() {
       expect(contrast(p.danger, p.dangerSoft), greaterThanOrEqualTo(4.5));
     });
 
+    test('$name: the ground under a computer\'s devices is deeper than the '
+        'page, and the cards on it are lighter than it', () {
+      double light(Color c) => c.computeLuminance();
+      expect(light(p.rail), lessThan(light(p.paper)));
+      expect(light(p.surface), greaterThan(light(p.rail)));
+      expect(contrast(p.ink, p.rail), greaterThanOrEqualTo(4.5));
+      expect(contrast(p.muted, p.rail), greaterThanOrEqualTo(4.5));
+      expect(contrast(p.accent, p.rail), greaterThanOrEqualTo(4.5));
+      expect(contrast(p.online, p.rail), greaterThanOrEqualTo(4.5));
+      expect(contrast(p.warningOnWash, p.rail), greaterThanOrEqualTo(4.5));
+    });
+
     test('$name: every colour is solid', () {
       for (final c in [
         p.soft,

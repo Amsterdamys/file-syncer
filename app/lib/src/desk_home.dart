@@ -526,7 +526,7 @@ class _DeskHomeState extends State<DeskHome> {
                       child: IgnorePointer(
                         child: ColoredBox(
                           key: const ValueKey('home-rail'),
-                          color: Color.lerp(p.paper, p.soft, 0.75)!,
+                          color: p.rail,
                           child: Align(
                             alignment: Alignment.centerRight,
                             child: Container(

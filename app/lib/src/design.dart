@@ -170,6 +170,13 @@ class Palette extends ThemeExtension<Palette> {
   /// The symbol of a top bar's button.
   Color get glyph => fileInk;
 
+  /// The ground under the devices in a computer's wide window: a little
+  /// deeper than the page in both looks, so that the cards on it are the
+  /// lighter ones.
+  Color get rail => paper.computeLuminance() < 0.2
+      ? const Color(0xFF080C15)
+      : Color.lerp(paper, soft, 0.75)!;
+
   /// What is being sent: its bar and its panel, the text on the panel, and
   /// the soft ground of its icon.
   Color get outgoing => accent;
