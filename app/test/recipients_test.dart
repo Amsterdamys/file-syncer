@@ -4397,4 +4397,32 @@ void main() {
       });
     }
   });
+
+  testWidgets('the sign to drag files holds its words at every size of the '
+      "system's text, however low its place is (N1)", (tester) async {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      for (final height in [36.0, 60.0, 104.0, 130.0, 156.0, 220.0]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: fit.inWordFont(appTheme(Brightness.light)),
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: Center(
+                child: SizedBox(
+                  width: 380,
+                  height: height,
+                  child: DropInvite(stringsOf(Lang.en).dropInvite),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: '×$scale, $height');
+        final place = tester.getRect(find.byType(DropInvite));
+        final words = tester.getRect(find.text(stringsOf(Lang.en).dropInvite));
+        expect(words.top, greaterThanOrEqualTo(place.top));
+        expect(words.bottom, lessThanOrEqualTo(place.bottom));
+      }
+    }
+  });
 }

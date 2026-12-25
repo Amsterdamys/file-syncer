@@ -3371,7 +3371,19 @@ class DropInvite extends StatelessWidget {
     final p = Palette.of(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final high = box.maxHeight >= tall;
+        TextStyle style(bool high) => TextStyle(
+          fontSize: high ? 15 : 13.5,
+          height: 1.25,
+          fontWeight: FontWeight.w600,
+          color: p.muted,
+        );
+        final width = math.max(0.0, box.maxWidth - 2 * 14);
+        // The sign (30) and 10 stand above the words, 6 above and under
+        // it all: with large text that may need more than [tall].
+        final high =
+            box.maxHeight >= tall &&
+            textHeight(context, text, style(true), width) + 30 + 10 + 2 * 6 <=
+                box.maxHeight;
         final sign = SymbolIcon(
           Symbol.download,
           size: high ? 30 : 17,
@@ -3380,14 +3392,7 @@ class DropInvite extends StatelessWidget {
         final words = Text(
           text,
           textAlign: TextAlign.center,
-          maxLines: high ? 3 : 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: high ? 15 : 13.5,
-            height: 1.25,
-            fontWeight: FontWeight.w600,
-            color: p.muted,
-          ),
+          style: style(high),
         );
         return CustomPaint(
           key: const ValueKey('drop-invite'),
@@ -3395,19 +3400,27 @@ class DropInvite extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Center(
-              child: high
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [sign, const SizedBox(height: 10), words],
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        sign,
-                        const SizedBox(width: 8),
-                        Flexible(child: words),
-                      ],
-                    ),
+              // Whole, only smaller, where even beside the sign the
+              // words are higher than the place.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: width),
+                  child: high
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [sign, const SizedBox(height: 10), words],
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            sign,
+                            const SizedBox(width: 8),
+                            Flexible(child: words),
+                          ],
+                        ),
+                ),
+              ),
             ),
           ),
         );
