@@ -4935,3 +4935,26 @@ and its cards. **Search again** is unchanged. This narrows "Pull down
 to search again on the phone" above, where the pull could start on
 anything.
 
+## Offline devices stand after the online ones, in the user's own order too (2026-12-25)
+
+The owner, with a picture of the Mac's list where an offline computer
+stood second, over three online devices: "I thought we wanted to show
+online ones and selected ones on the top. If it's offline, then maybe
+no sense to show it on the top." That Mac had an order of its own (a
+device was moved once), and since "The order of the devices on Home"
+of 2026-12-15 such an order was shown as saved, "nobody put first for
+being online": one of the things decided while the owner was away,
+which waited for their check.
+
+- **The list is: the ticked devices (offline ones too, as the owner
+  chose on 2026-12-22), then the online ones, then the offline ones**,
+  each part in the user's own order, or in the order the devices were
+  first listed in where there is none.
+- **Builder's call: right after a move the rows stand as they were
+  put**, whoever is there, until Home opens again. So a device that
+  was dragged is seen to land where it was dropped, also an offline
+  one dragged up; its saved place is the one it gets back when it is
+  online.
+- A device that goes offline while Home is shown goes after the
+  others at once, as it always did where no order was saved.
+

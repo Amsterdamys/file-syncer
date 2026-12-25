@@ -2031,8 +2031,11 @@ them to `AppController.saveDeviceOrder`, which writes them through
 `KnownDevices.saveOrder` into `device_order` under the circle's tag.
 From then on (`AppController.deviceOrder` is not `null`) `recipients`
 is the saved ids that are listed now, in their order, and after them
-whoever is not in it yet; nobody is put first for being there or being
-ticked. A device that is written down later is added to the end of the
+whoever is not in it yet. In it too those that are offline come after
+those that are online (since 2026-12-25), each part in the saved
+order, and the ticked ones first when Home opens (`homeOpened`); only
+between a move and the next opening of Home do the rows stand exactly
+as they were put (`_asPut`). A device that is written down later is added to the end of the
 saved order when the app next changes (`SendController._orderGrows`).
 An id of the saved order that is not listed right now keeps its place.
 

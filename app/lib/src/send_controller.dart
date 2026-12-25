@@ -1349,9 +1349,12 @@ class SendController extends ChangeNotifier {
   /// A device that is listed is found, or is the saved one, or the last
   /// one known by its id.
   ///
-  /// That is so until the user moves a device ([swapDevices]). From then
-  /// on the rows are in the order they gave, whoever is there, and a
-  /// device that is new to it comes after the others.
+  /// Once the user has moved a device ([swapDevices]) the rows are in
+  /// the order they gave, and a device that is new to it comes after the
+  /// others. There too those that are offline come after those that are
+  /// online (since 2026-12-25; before, whoever was there), but for the
+  /// time between a move and the next opening of Home ([homeOpened]),
+  /// when the rows stand exactly as they were put.
   List<DeviceChoice> get recipients {
     final rows = _ordered();
     if (_first.isEmpty) return rows;
@@ -1406,16 +1409,21 @@ class SendController extends ChangeNotifier {
       if (!_order.contains(id)) _order.add(id);
     }
     final inOrder = [for (final id in _order) rows[id]!];
-    // The user's own order, once they gave one: nobody is put first for
-    // being there or being ticked, and who is not in it yet comes last.
+    // The user's own order, once they gave one; who is not in it yet
+    // comes last. Right after a move it is shown as it was put.
     final own = app.deviceOrder;
     if (own != null) {
       final placed = <String>{};
-      return [
+      final theirs = [
         for (final id in own)
           if (rows.containsKey(id) && placed.add(id)) rows[id]!,
         for (final row in inOrder)
           if (placed.add(row.device.id)) row,
+      ];
+      if (_asPut) return theirs;
+      return [
+        ...theirs.where((row) => row.online),
+        ...theirs.where((row) => !row.online),
       ];
     }
     return [
@@ -1429,6 +1437,11 @@ class SendController extends ChangeNotifier {
   /// is moved. In memory only.
   Set<String> _first = const {};
 
+  /// Whether a device was moved since Home last opened: until it opens
+  /// again the rows stand as they were put, and no device goes after
+  /// the others for not being there. In memory only.
+  bool _asPut = false;
+
   /// Home has opened: the app started, came back to the screen, or a
   /// page over Home closed. The devices ticked now stand first in
   /// [recipients], each part in its order, so that those a send goes to
@@ -1438,8 +1451,9 @@ class SendController extends ChangeNotifier {
   void homeOpened({bool quiet = false}) {
     if (_disposed) return;
     final ticked = {for (final target in targets) target.id};
-    if (ticked.isEmpty && _first.isEmpty) return;
+    if (ticked.isEmpty && _first.isEmpty && !_asPut) return;
     _first = ticked;
+    _asPut = false;
     if (!quiet) _changed();
   }
 
@@ -1536,7 +1550,10 @@ class SendController extends ChangeNotifier {
     final saved = app.saveDeviceOrder(next);
     // The order saved is the one that was seen: a moved device stays
     // where it was put, ticked or not.
-    if (saved) _first = const {};
+    if (saved) {
+      _first = const {};
+      _asPut = true;
+    }
     return saved;
   }
 

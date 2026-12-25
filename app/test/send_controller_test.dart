@@ -6783,25 +6783,53 @@ void main() {
       expect({notice.a, notice.b}, {'pad2', 'stu3'});
     });
 
-    test('after a move nobody is put first: a device that goes offline '
-        'stays where it is, and one that is ticked too', () async {
+    test('in the user\'s own order too, a device that is not there '
+        'stands after those that are, in that order; one that was just '
+        'moved stays where it was put until Home opens again', () async {
       onWifi = six();
       final send = await withKey();
       expect(send.swapDevices('dsk6', 'win5'), isTrue);
       const order = ['win5', 'pad2', 'mac1', 'stu3', 'tab4', 'dsk6'];
       expect(ids(send), order);
+      // Gone, right after the move: nothing jumps from where it was put.
       onWifi = six().where((d) => d.peer.id != 'win5').toList();
       await send.search();
       expect(ids(send), order);
       expect(send.recipients.first.online, isFalse);
-      await send.toggle('tab4');
-      expect(ids(send), order);
-      // Back again: its row is online in its place.
+      // Home opens again: it stands after those that are there.
+      var told = 0;
+      send.addListener(() => told++);
+      send.homeOpened();
+      expect(told, greaterThan(0));
+      expect(ids(send), ['pad2', 'mac1', 'stu3', 'tab4', 'dsk6', 'win5']);
+      expect(send.recipients.last.online, isFalse);
+      // A second one goes: after the others, the two in the user's order.
+      onWifi = six()
+          .where((d) => d.peer.id != 'win5' && d.peer.id != 'mac1')
+          .toList();
+      await send.search();
+      expect(ids(send), ['pad2', 'stu3', 'tab4', 'dsk6', 'win5', 'mac1']);
+      // Back again: each in its own place.
       onWifi = six();
       await send.search();
       expect(ids(send), order);
       expect(send.recipients.first.online, isTrue);
+      // Nothing of it was saved: the order is the user's.
       expect(app.deviceOrder, order);
+    });
+
+    test('a ticked device that is not there still stands first, before '
+        'those that are there, in the user\'s own order too', () async {
+      onWifi = six();
+      final send = await withKey();
+      expect(send.swapDevices('dsk6', 'win5'), isTrue);
+      await send.toggle('tab4');
+      onWifi = six()
+          .where((d) => d.peer.id != 'tab4' && d.peer.id != 'pad2')
+          .toList();
+      await send.search();
+      send.homeOpened();
+      expect(ids(send), ['tab4', 'win5', 'mac1', 'stu3', 'dsk6', 'pad2']);
     });
 
     test('when Home opens the ticked devices stand first, offline ones '

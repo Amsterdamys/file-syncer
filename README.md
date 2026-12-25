@@ -484,7 +484,8 @@ is not what the app is made for.
   Reorder devices**, and then two devices one after the other; or press
   Alt (Option) with an arrow. From your first move on the list stays in
   your order, new devices join at the end, and what is ticked stays
-  ticked. The order is kept on this device only.
+  ticked. The ticked devices still stand first and the offline ones
+  last, each group in your order. The order is kept on this device only.
 - **Several devices.** (New in 2.0.) With several devices ticked,
   each card sends to each of them, one device after
   another; the devices that are around go first. A device that is asleep
