@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-25. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Cobalt, line icons and the list of devices: built, on the Xiaomi, the HONOR and the Mac; Home seen on the Xiaomi, the rest only in tests and painted pictures (2026-12-25)
+## Cobalt, line icons and the list of devices: built, on the Xiaomi, the HONOR, the Mac and the laptop; Home seen on the Xiaomi and by the owner on the Mac, the rest only in tests and painted pictures (2026-12-25)
 
 `docs/decisions.md`, "Cobalt, line icons and a list of devices".
 
@@ -45,17 +45,21 @@ scrolled down and swiped back to its top (tests only). The HONOR has
 this build too; the Mac has the second build, which differs only in
 this, and a computer has no pull.
 
-**Installed and only started** (the same test version 2.7.9): the
-HONOR, and the Mac, where the app found four devices after its start.
-Nobody has looked at their windows yet.
+**The fourth build of the day** (commit 0c0f85f: offline devices after
+the online ones in the user's own order too, `docs/decisions.md`) is on
+all four: the Xiaomi, the HONOR, the Mac and the Windows laptop, each
+installed over the app while it was idle and started. The Mac found
+five devices after its start. Nobody has looked at the list's order
+with it yet, on any of them; the owner saw the Mac's Home with the
+build before.
 
 **Not seen by anybody yet:** all of a computer's Home (the four cards
 in a row, the devices' side with its ground), dragging a row of the
 list to reorder with a finger and with a mouse, the quiet panels while
 something really runs, the rows at the system's largest text, the blue
 icon on a launcher, in the Dock and in the taskbar, and all of it on
-an iPhone, an iPad and Windows. The laptop did not answer on the
-network on 2026-12-25 and still has the build of 2026-12-22.
+an iPhone and an iPad, and the Windows window (built and started
+there over SSH, never looked at).
 
 ## Auto-sync on the HONOR copied nothing: Android listed every folder as empty there; a restart of the phone ended it (2026-12-24)
 
