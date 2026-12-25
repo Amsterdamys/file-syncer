@@ -7,6 +7,7 @@ import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/sync_manager.dart';
 import 'package:screensync/src/sync_pages.dart';
+import 'package:screensync/src/tide_page.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fit.dart' as fit;
@@ -135,7 +136,8 @@ void main() {
       tester,
     ) async {
       final bench = await editor(tester);
-      expect(find.text('Auto-sync folders'), findsOneWidget);
+      expect(find.text('New auto-sync folder'), findsOneWidget);
+      expect(find.text('Auto-sync folders'), findsNothing);
       expect(find.text('Choose folder'), findsOneWidget);
       expect(enabled(tester, 'sync-review'), isFalse);
       bench.app.fakeShell.nextSyncFolder = shots;
@@ -480,6 +482,15 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, key('sync-rule-$ruleA'));
       expect(key('sync-check'), findsOneWidget);
+      // The page of one folder is headed by its name, said once; its
+      // card says where it is.
+      expect(find.text('Screenshots').hitTestable(), findsOneWidget);
+      expect(
+        tester.widget<TidePage>(find.byType(TidePage).last).title,
+        'Screenshots',
+      );
+      expect(find.text('Pictures / Screenshots'), findsOneWidget);
+      expect(find.text('Auto-sync folders').hitTestable(), findsNothing);
     });
 
     testWidgets('with no folder yet it says in three steps what to do and '

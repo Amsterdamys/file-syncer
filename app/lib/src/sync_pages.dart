@@ -410,7 +410,7 @@ class _SyncEditorPageState extends State<SyncEditorPage> {
         return TidePage(
           barAction: SyncInfoButton(app: app, how: SyncHow.sending),
           barTitle: s.settings,
-          title: s.syncTitle,
+          title: s.syncNewTitle,
           width: _width,
           onBack: close,
           onEscape: close,
@@ -922,7 +922,7 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
         return TidePage(
           barAction: SyncInfoButton(app: app, how: SyncHow.sending),
           barTitle: s.settings,
-          title: s.syncTitle,
+          title: rule.name,
           width: _width,
           onBack: close,
           onEscape: close,
@@ -974,9 +974,11 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
     return [
       PrefsCard(
         children: [
-          SyncFolderLine(
-            name: rule.name,
-            where: syncPathShown(context, app, rule.path, home: scope.home),
+          // Its name is the heading of the page.
+          SyncLine(
+            lead: const SyncFolderArt(),
+            leadWidth: 46,
+            title: syncPathShown(context, app, rule.path, home: scope.home),
             end: SyncPill(ruleMark(rule, s)),
           ),
           if (rule.state == SyncRuleState.watching)

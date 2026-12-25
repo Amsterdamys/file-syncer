@@ -1257,6 +1257,9 @@ abstract class Strings {
 
   String get syncTitle;
 
+  /// The heading of the page that sets up another one.
+  String get syncNewTitle;
+
   /// The label of the small "i" beside auto-sync, and the title of
   /// what it opens.
   String get syncHowTitle;
@@ -3195,6 +3198,8 @@ class _En extends Strings {
 
   @override
   String get syncTitle => 'Auto-sync folders';
+  @override
+  String get syncNewTitle => 'New auto-sync folder';
   @override
   String get syncRowHint => 'Copy new files to your devices automatically.';
   @override
@@ -5632,6 +5637,8 @@ class _Ru extends Strings {
 
   @override
   String get syncTitle => 'Автокопирование папок';
+  @override
+  String get syncNewTitle => 'Новая папка автокопирования';
   @override
   String get syncRowHint => 'Новые файлы сами копируются на ваши устройства.';
   @override
@@ -8072,6 +8079,8 @@ class _Sr extends Strings {
 
   @override
   String get syncTitle => 'Automatsko kopiranje fascikli';
+  @override
+  String get syncNewTitle => 'Nova fascikla za kopiranje';
   @override
   String get syncRowHint => 'Novi fajlovi se sami kopiraju na vaše uređaje.';
   @override
