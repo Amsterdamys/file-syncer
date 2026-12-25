@@ -1602,6 +1602,9 @@ abstract class Strings {
   /// The other device said no to what was sent.
   String declinedThere(String device);
   String get cantOpenFile;
+
+  /// **Show in folder** on a phone that has no app for it.
+  String get cantShowFolder;
   String get selectFileHint;
   String get viewActivity;
   String get helpActivityText;
@@ -3908,6 +3911,8 @@ class _En extends Strings {
   @override
   String get cantOpenFile =>
       'The file couldn’t be opened from here. It is still at the location shown above.';
+  @override
+  String get cantShowFolder => 'This phone has no app that opens folders.';
   @override
   String get selectFileHint => 'Select a file to see it here.';
   @override
@@ -6373,6 +6378,9 @@ class _Ru extends Strings {
   String get cantOpenFile =>
       'Файл не удалось открыть отсюда. Он по-прежнему там, где указано выше.';
   @override
+  String get cantShowFolder =>
+      'На этом телефоне нет приложения, которое открывает папки.';
+  @override
   String get selectFileHint => 'Выберите файл, чтобы увидеть его здесь.';
   @override
   String get viewActivity => 'Открыть историю';
@@ -8830,6 +8838,9 @@ class _Sr extends Strings {
   @override
   String get cantOpenFile =>
       'Fajl nije mogao da se otvori odavde. I dalje je na lokaciji prikazanoj iznad.';
+  @override
+  String get cantShowFolder =>
+      'Na ovom telefonu nema aplikacije koja otvara fascikle.';
   @override
   String get selectFileHint => 'Izaberite fajl da ga vidite ovde.';
   @override

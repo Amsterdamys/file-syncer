@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'controller.dart';
 import 'l10n.dart';
 import 'popups.dart';
+import 'prefs_parts.dart';
 import 'send_page.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -137,6 +138,9 @@ class ArrivalDetailState extends State<ArrivalDetail> {
   /// What a screen reader was told last, and what the page last looked
   /// at, to tell what changed.
   String _said = '';
+
+  /// Whether the phone had nothing to show the folder with.
+  bool _cannotShow = false;
   var _failed = <int>{};
   bool _over = false;
   Object? _of;
@@ -185,6 +189,7 @@ class ArrivalDetailState extends State<ArrivalDetail> {
     if (first || other) {
       _of = of;
       _said = '';
+      _cannotShow = false;
       // Another arrival's files are read from their start.
       if (_queue.hasClients) _queue.jumpTo(0);
     } else {
@@ -230,6 +235,19 @@ class ArrivalDetailState extends State<ArrivalDetail> {
     if (!opened) await app.showSaved();
   }
 
+  /// The first file of [arrival] that is on this device.
+  String? _saved(Arrival arrival) => arrival.files
+      .where((file) => file.stage == FileStage.done)
+      .map((file) => file.source)
+      .nonNulls
+      .firstOrNull;
+
+  /// Opens the folder of what was saved in the phone's own file manager.
+  Future<void> _showInFolder(String path) async {
+    final shown = await app.shell.revealFile(path);
+    if (mounted) setState(() => _cannotShow = !shown);
+  }
+
   @override
   Widget build(BuildContext context) {
     final arrival = app.arrival;
@@ -267,6 +285,10 @@ class ArrivalDetailState extends State<ArrivalDetail> {
         : app.apple != null
         ? s.openInFiles
         : null;
+    // An Android phone opens the folder of one file.
+    final path = showLabel == null && over && app.shell.revealsFiles
+        ? _saved(arrival)
+        : null;
     // What comes new (the end of the arrival) waits again before its
     // buttons act.
     return Steady(
@@ -292,6 +314,12 @@ class ArrivalDetailState extends State<ArrivalDetail> {
             way: Way.incoming,
             dense: dense,
           ),
+          if (_cannotShow)
+            NoticeBox(
+              s.cantShowFolder,
+              key: const ValueKey('arrival-cannot-show'),
+              warning: true,
+            ),
         ],
         lead: over ? 0.65 : 1,
         actions: over
@@ -301,6 +329,13 @@ class ArrivalDetailState extends State<ArrivalDetail> {
                     key: const ValueKey('arrival-show'),
                     label: showLabel,
                     onPressed: late(app.showSaved),
+                  )
+                else if (path != null)
+                  TideAction(
+                    key: const ValueKey('arrival-show'),
+                    label: s.showInFolder,
+                    symbol: Symbol.folder,
+                    onPressed: late(() => _showInFolder(path)),
                   ),
                 TideAction(
                   key: const ValueKey('arrival-done'),

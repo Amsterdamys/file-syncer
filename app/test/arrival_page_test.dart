@@ -249,7 +249,55 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('arrival-done')));
       await tester.pump();
       expect(app.calls, ['closeArrival']);
-      // An Android phone has no folder to show.
+    });
+
+    testWidgets('on an Android phone Show in folder opens the folder of what '
+        'was saved, and says so where the phone cannot', (tester) async {
+      await pump(tester);
+      Arrival saved(String? source) => Arrival(
+        id: 'arrival-1',
+        from: 'iPad',
+        count: 1,
+        bytes: 3000,
+        over: true,
+        canShowSaved: true,
+        folder: '/storage/emulated/0/Download/File Syncer',
+        files: [
+          FileView(
+            name: 'Lake.jpg',
+            bytes: 3000,
+            stage: FileStage.done,
+            source: source,
+          ),
+        ],
+      );
+      const path = '/storage/emulated/0/Download/File Syncer/Lake.jpg';
+      await show(tester, saved(path));
+      final button = find.byKey(const ValueKey('arrival-show'));
+      expect(
+        find.descendant(of: button, matching: find.text('Show in folder')),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final (folder, names) = app.fakeShell.shown.single;
+      expect('$folder/${names.single}', path);
+      expect(find.byKey(const ValueKey('arrival-cannot-show')), findsNothing);
+      app.fakeShell.reveals = false;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('arrival-cannot-show')), findsOneWidget);
+    });
+
+    testWidgets('with no file to show there is no such button on a phone', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(
+        tester,
+        savedScene(folder: '/storage/emulated/0/Download/File Syncer'),
+      );
       expect(find.byKey(const ValueKey('arrival-show')), findsNothing);
     });
 
