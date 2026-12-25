@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 /// The colours of the app, by what they are for: "Cobalt", the blue the
@@ -907,10 +908,26 @@ ThemeData appTheme(Brightness brightness, {bool desktop = false}) {
     surfaceTint: Colors.transparent,
     scrim: const Color(0xFF18213C),
   );
+  // Material spaces its small letters for Roboto, by up to half a point.
+  // The letters of a Mac, an iPhone and Windows are drawn to stand
+  // without it.
+  final platform = defaultTargetPlatform;
+  final material = Typography.material2021(
+    platform: platform,
+    colorScheme: scheme,
+  );
+  TextTheme plain(TextTheme theme) => theme.apply(letterSpacingFactor: 0);
   final base = ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
+    typography: platform == TargetPlatform.android
+        ? material
+        : material.copyWith(
+            englishLike: plain(material.englishLike),
+            dense: plain(material.dense),
+            tall: plain(material.tall),
+          ),
   );
   return base.copyWith(
     scaffoldBackgroundColor: p.paper,

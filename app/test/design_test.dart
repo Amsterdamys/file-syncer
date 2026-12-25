@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
@@ -425,6 +426,45 @@ void main() {
     expect(theme.colorScheme.outline, p.line);
     expect(theme.colorScheme.error, p.danger);
     expect(appTheme(Brightness.dark).brightness, Brightness.dark);
+  });
+
+  testWidgets('plain text has no spacing of its own where the system\'s '
+      'letters need none (Roboto keeps Material\'s)', (tester) async {
+    for (final (platform, spaced) in [
+      (TargetPlatform.macOS, false),
+      (TargetPlatform.iOS, false),
+      (TargetPlatform.windows, false),
+      (TargetPlatform.android, true),
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      late TextTheme words;
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(platform),
+          theme: appTheme(Brightness.light),
+          home: Builder(
+            builder: (context) {
+              words = Theme.of(context).textTheme;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      debugDefaultTargetPlatformOverride = null;
+      for (final style in [
+        words.bodyMedium!,
+        words.bodyLarge!,
+        words.labelLarge!,
+        words.titleMedium!,
+      ]) {
+        expect(
+          style.letterSpacing,
+          spaced ? greaterThan(0) : 0,
+          reason: '$platform',
+        );
+        expect(style.fontSize, isNotNull);
+      }
+    }
   });
 
   testWidgets('Palette.of finds the palette of the screen', (tester) async {
