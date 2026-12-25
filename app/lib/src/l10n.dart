@@ -586,6 +586,11 @@ abstract class Strings {
   String get sharedOneReady;
   String get sharedTextReady;
 
+  /// Why the cards of **What to send** are off: no device is ticked, or
+  /// a send is under way.
+  String get cardsChoose;
+  String get cardsBusy;
+
   /// The panel's hint while no device is ticked, and while another send
   /// is under way; and its button, which opens the review.
   String get sharedChoose;
@@ -2281,6 +2286,10 @@ class _En extends Strings {
   String get sharedOneReady => 'Ready to send';
   @override
   String get sharedTextReady => 'Text ready to send';
+  @override
+  String get cardsChoose => 'Select a device first.';
+  @override
+  String get cardsBusy => 'You can send more when this send ends.';
   @override
   String get sharedChoose => 'Choose the devices to send to, then tap Review.';
   @override
@@ -4680,6 +4689,10 @@ class _Ru extends Strings {
   String get sharedOneReady => 'Готов к отправке';
   @override
   String get sharedTextReady => 'Текст готов к отправке';
+  @override
+  String get cardsChoose => 'Сначала выберите устройство.';
+  @override
+  String get cardsBusy => 'Отправить ещё можно после этой отправки.';
   @override
   String get sharedChoose => 'Выберите устройства и нажмите «Проверить».';
   @override
@@ -7114,6 +7127,10 @@ class _Sr extends Strings {
   String get sharedOneReady => 'Spreman za slanje';
   @override
   String get sharedTextReady => 'Tekst je spreman za slanje';
+  @override
+  String get cardsChoose => 'Prvo izaberite uređaj.';
+  @override
+  String get cardsBusy => 'Još možete poslati posle ovog slanja.';
   @override
   String get sharedChoose => 'Izaberite uređaje, pa dodirnite Pregledaj.';
   @override

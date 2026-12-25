@@ -295,7 +295,9 @@ class _DeskHomeState extends State<DeskHome> {
           root.size.height,
         );
       }
+      // While a send runs the window takes no files: nothing invites.
       if (app.shell.drops != null &&
+          !send.running &&
           root is RenderBox &&
           cards is RenderBox &&
           list is RenderBox &&
@@ -376,6 +378,7 @@ class _DeskHomeState extends State<DeskHome> {
             onAddDevice: widget.onAddDevice,
             under: HomeSyncLine.of(context, app, send, compact: !wide),
           );
+          final why = SendActions.cardsOff(send, s);
           final actions = _ActionsBox(
             key: _actionsKey,
             child: SendActions(
@@ -390,6 +393,7 @@ class _DeskHomeState extends State<DeskHome> {
               onText: widget.onSendText,
               onRecent: widget.onSendRecent,
               onLink: widget.onShareLink,
+              off: why,
             ),
           );
           _findZone(wide);
@@ -425,7 +429,15 @@ class _DeskHomeState extends State<DeskHome> {
                 Padding(
                   padding: EdgeInsets.only(
                     right: lane,
-                    top: panelCount > 0 ? 7 : 19,
+                    // The line that says why the cards are off takes its
+                    // room from the air over them.
+                    top: why == null
+                        ? (panelCount > 0 ? 7 : 19)
+                        : math.max(
+                            2,
+                            (panelCount > 0 ? 7 : 15) -
+                                SendActions.offRoom(context),
+                          ),
                     bottom: panelCount > 0 ? 8 : 12,
                   ),
                   child: actions,

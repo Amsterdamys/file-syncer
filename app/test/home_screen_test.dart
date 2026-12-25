@@ -974,6 +974,78 @@ void main() {
     expect(send.calls, isNot(contains('search')));
   });
 
+  group('why the cards are off', () {
+    const choose = 'Select a device first.';
+    const busy = 'You can send more when this send ends.';
+
+    testWidgets('with devices and none ticked, a line under What to send '
+        'says to select one; a tick takes it away and moves no card', (
+      tester,
+    ) async {
+      send.rows = [row('mac1', 'MacBook Pro'), row('ipad', 'iPad')];
+      app.current = app.current.copyWith(targets: const []);
+      await pump(tester, wordFont: true);
+      final line = tester.getRect(find.text(choose));
+      expect(
+        line.top,
+        greaterThan(tester.getRect(find.text('What to send')).bottom),
+      );
+      final files = tester.getRect(find.byKey(const ValueKey('action-file')));
+      expect(line.bottom, lessThan(files.top));
+      app.current = app.current.copyWith(targets: const [mac]);
+      send.rows = [
+        row('mac1', 'MacBook Pro', chosen: true),
+        row('ipad', 'iPad'),
+      ];
+      app.set();
+      send.set();
+      await tester.pumpAndSettle();
+      expect(find.text(choose), findsNothing);
+      expect(tester.getRect(find.byKey(const ValueKey('action-file'))), files);
+    });
+
+    testWidgets('and the devices keep every row they had', (tester) async {
+      List<DeviceChoice> rows(bool ticked) => [
+        for (var i = 0; i < 12; i++)
+          row('d$i', 'Device $i', chosen: ticked && i == 0),
+      ];
+      app.current = app.current.copyWith(
+        targets: const [SavedDevice(id: 'd0', name: 'Device 0')],
+      );
+      send.rows = rows(true);
+      await pump(tester, size: const Size(411, 840), wordFont: true);
+      expect(find.text('1–4 of 12'), findsOneWidget);
+      app.current = app.current.copyWith(targets: const []);
+      send.rows = rows(false);
+      app.set();
+      send.set();
+      await tester.pumpAndSettle();
+      expect(find.text(choose), findsOneWidget);
+      expect(find.text('1–4 of 12'), findsOneWidget);
+    });
+
+    testWidgets('while a send runs it says when more can be sent', (
+      tester,
+    ) async {
+      send.rows = [row('mac1', 'MacBook Pro', chosen: true)];
+      send.activeView = going([under('MacBook Pro')]);
+      send.set(running: true);
+      await pump(tester);
+      expect(find.text(busy), findsOneWidget);
+      expect(find.text(choose), findsNothing);
+    });
+
+    testWidgets('with a device that only needs an update it says nothing: '
+        'the row does', (tester) async {
+      send.rows = [
+        const DeviceChoice(mac, found: true, chosen: false, outdated: true),
+      ];
+      app.current = app.current.copyWith(targets: const []);
+      await pump(tester);
+      expect(find.text(choose), findsNothing);
+    });
+  });
+
   testWidgets('without a target the cards are off, and no line at the '
       'foot says anything', (tester) async {
     app.current = Settings(

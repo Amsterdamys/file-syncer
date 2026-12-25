@@ -2975,7 +2975,31 @@ class SendActions extends StatelessWidget {
     this.desktop = false,
     this.heading = true,
     this.panels = 0,
+    this.off,
   });
+
+  /// Why the cards are off, in one line ([cardsOff]): over them, or in a
+  /// computer's wide window under them, so that no card moves when a
+  /// device is ticked. `null` while they are on.
+  final String? off;
+
+  /// The line that says why the cards are off, or `null`: while a send
+  /// runs, and with nobody ticked. Where there is no device at all, or
+  /// none that can be ticked, the list says what to do.
+  static String? cardsOff(SendController send, Strings s) => send.running
+      ? s.cardsBusy
+      : send.sendable.isNotEmpty || !send.recipients.any((r) => r.selectable)
+      ? null
+      : s.cardsChoose;
+
+  static const TextStyle _offStyle = TextStyle(fontSize: 13.5, height: 1.35);
+
+  /// How high the line [off] is over the cards, where it has one line:
+  /// Home takes as much from the air above **What to send**, so that the
+  /// devices keep their rows.
+  static double offRoom(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(_offStyle.fontSize!) *
+      _offStyle.height!;
 
   /// Opens **Share by link**, which needs no ticked device: so it is not
   /// one of the cards, and stays on while they are off. Beside the
@@ -3030,6 +3054,13 @@ class SendActions extends StatelessWidget {
       height: 1.2,
     );
   }
+
+  static Widget _why(Palette p, String off, {bool centre = false}) => Text(
+    off,
+    key: const ValueKey('cards-off'),
+    textAlign: centre ? TextAlign.center : TextAlign.start,
+    style: _offStyle.copyWith(color: p.muted),
+  );
 
   /// How many of the cards named [labels] stand in a row [width] wide:
   /// as many as the layout wants, or fewer where a word of one would not
@@ -3257,12 +3288,22 @@ class SendActions extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(height: twoColumns ? _columnGap : 8),
+          SizedBox(height: twoColumns ? _columnGap : (off == null ? 8 : 0)),
         ] else if (link != null) ...[
           Center(child: link),
           const SizedBox(height: 4),
         ],
+        if (off case final off? when !twoColumns)
+          Padding(
+            padding: EdgeInsets.only(bottom: heading ? 8 : 4),
+            child: _why(p, off, centre: compact),
+          ),
         cards,
+        if (off case final off? when twoColumns)
+          Padding(
+            padding: const EdgeInsets.only(top: 12, left: 2),
+            child: _why(p, off),
+          ),
       ],
     );
   }

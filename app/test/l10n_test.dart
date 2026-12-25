@@ -904,6 +904,15 @@ void main() {
     }
   });
 
+  test('why the cards of What to send are off', () {
+    expect(en.cardsChoose, 'Select a device first.');
+    expect(ru.cardsChoose, 'Сначала выберите устройство.');
+    expect(sr.cardsChoose, 'Prvo izaberite uređaj.');
+    expect(en.cardsBusy, 'You can send more when this send ends.');
+    expect(ru.cardsBusy, 'Отправить ещё можно после этой отправки.');
+    expect(sr.cardsBusy, 'Još možete poslati posle ovog slanja.');
+  });
+
   group('the first start, adding a device, joining, resetting', () {
     test('in English, as the design has them', () {
       expect(en.codeSetupTitle, 'Connect your devices');

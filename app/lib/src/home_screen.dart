@@ -365,6 +365,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
     final shell = widget.app.shell;
     final links = widget.app.links;
+    final why = SendActions.cardsOff(send, s);
     final actions = SendActions(
       s: s,
       folder: shell.sendsFolders,
@@ -377,6 +378,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onText: canSend ? _sendText : null,
       onRecent: canSend ? _sendRecent : null,
       onLink: links == null ? null : () => shareByLink(widget.app),
+      off: why,
     );
     // What another app handed over stands in place of the cards until
     // the user says where it goes, or lets go of it.
@@ -415,7 +417,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       1 => (16.0, 16.0, 14.0),
       _ => (10.0, 10.0, 13.0),
     };
-    final between = air;
+    // The line that says why the cards are off takes its room from the
+    // air over the heading: a tick moves no row of the devices.
+    final between = why == null || send.held != null
+        ? air
+        : math.max(2.0, air - SendActions.offRoom(context));
     // What stands at the foot: the cards (or what another app handed
     // over), and under them the row of auto-sync.
     final footed = lined

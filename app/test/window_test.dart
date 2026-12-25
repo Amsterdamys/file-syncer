@@ -1122,6 +1122,38 @@ void main() {
       }
     }
 
+    testWidgets('while a send runs nothing invites to drag files here, and '
+        'a line at the cards says when more can be sent', (tester) async {
+      app.fakeShell.drops = FileDrops((_) {});
+      for (final size in [smallest, usual, const Size(1280, 800)]) {
+        send.set(running: false);
+        await pump(tester, size: size, wordFont: true);
+        await tester.pumpAndSettle();
+        const busy = 'You can send more when this send ends.';
+        expect(find.text(busy), findsNothing);
+        send.set(running: true);
+        await tester.pumpAndSettle();
+        expect(find.text(busy), findsOneWidget, reason: '$size');
+        expect(find.byKey(const ValueKey('drop-invite')), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+      send.set(running: false);
+    });
+
+    testWidgets('in a wide window the line stands under the cards, which '
+        'stay where they are', (tester) async {
+      await pump(tester);
+      final files = tester.getRect(find.byKey(const ValueKey('action-file')));
+      send.set(running: true);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(const ValueKey('action-file'))), files);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('cards-off'))).top,
+        greaterThan(files.bottom),
+      );
+      send.set(running: false);
+    });
+
     testWidgets('without it (a phone) Home says nothing of dragging', (
       tester,
     ) async {
