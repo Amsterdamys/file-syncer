@@ -1300,6 +1300,10 @@ abstract class Strings {
   String get syncFolderHeading;
   String get syncChooseFolder;
   String get syncChooseFolderHint;
+
+  /// Over **Review auto-sync** while it is off: what is missing.
+  String get syncNeedsFolder;
+  String get syncNeedsDevice;
   String get syncFolderMessage;
   String get syncChange;
   String get syncWhatToCopy;
@@ -3250,6 +3254,10 @@ class _En extends Strings {
   String get syncChooseFolder => 'Choose folder';
   @override
   String get syncChooseFolderHint => 'Pick the folder to copy from.';
+  @override
+  String get syncNeedsFolder => 'Choose a folder to go on.';
+  @override
+  String get syncNeedsDevice => 'Choose at least one device to go on.';
   @override
   String get syncFolderMessage => 'Choose the folder to auto-sync';
   @override
@@ -5687,6 +5695,11 @@ class _Ru extends Strings {
   String get syncChooseFolder => 'Выбрать папку';
   @override
   String get syncChooseFolderHint => 'Выберите папку, из которой копировать.';
+  @override
+  String get syncNeedsFolder => 'Чтобы продолжить, выберите папку.';
+  @override
+  String get syncNeedsDevice =>
+      'Чтобы продолжить, выберите хотя бы одно устройство.';
   @override
   String get syncFolderMessage => 'Выберите папку для автокопирования';
   @override
@@ -8132,6 +8145,10 @@ class _Sr extends Strings {
   String get syncChooseFolder => 'Izaberi fasciklu';
   @override
   String get syncChooseFolderHint => 'Izaberite fasciklu iz koje se kopira.';
+  @override
+  String get syncNeedsFolder => 'Izaberite fasciklu da nastavite.';
+  @override
+  String get syncNeedsDevice => 'Izaberite bar jedan uređaj da nastavite.';
   @override
   String get syncFolderMessage => 'Izaberite fasciklu za automatsko kopiranje';
   @override

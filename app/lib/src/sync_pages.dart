@@ -355,6 +355,14 @@ class _SyncEditorPageState extends State<SyncEditorPage> {
         _targets.isNotEmpty;
   }
 
+  /// What **Review** still waits for, or `null` when it is on or the
+  /// page says it already (it counts, or the folder cannot be used).
+  String? _missing(Strings s) => _path == null
+      ? s.syncNeedsFolder
+      : _targets.isEmpty && _issue == null && (_count?.readable ?? false)
+      ? s.syncNeedsDevice
+      : null;
+
   Future<void> _devices() async {
     final chosen = await showPage<List<SyncTarget>>(
       context,
@@ -391,6 +399,7 @@ class _SyncEditorPageState extends State<SyncEditorPage> {
       listenable: Listenable.merge([app, widget.send]),
       builder: (context, _) {
         final s = app.strings;
+        final missing = _missing(s);
         final path = _path;
         final count = _count;
         final counted =
@@ -497,6 +506,20 @@ class _SyncEditorPageState extends State<SyncEditorPage> {
             ),
             PrefsNote(s.syncEditorNote),
           ],
+          footNote: missing == null
+              ? null
+              : Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    missing,
+                    key: const ValueKey('sync-missing'),
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.36,
+                      color: Palette.of(context).muted,
+                    ),
+                  ),
+                ),
           actions: [
             TideAction(
               key: const ValueKey('sync-review'),

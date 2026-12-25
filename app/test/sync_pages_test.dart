@@ -165,6 +165,36 @@ void main() {
       expect(bench.send.calls, isEmpty);
     });
 
+    testWidgets('while Review is off a line over it says what is missing: '
+        'the folder, then a device; nothing where the page says it already', (
+      tester,
+    ) async {
+      const folder = 'Choose a folder to go on.';
+      const device = 'Choose at least one device to go on.';
+      final bench = await editor(tester);
+      expect(find.text(folder), findsOneWidget);
+      expect(
+        tester.getRect(find.text(folder)).bottom,
+        lessThanOrEqualTo(tester.getRect(key('sync-review')).top),
+      );
+      bench.app.fakeShell.nextSyncFolder = shots;
+      await tap(tester, key('sync-folder'));
+      expect(find.text(folder), findsNothing);
+      expect(find.text(device), findsOneWidget);
+    });
+
+    testWidgets('with all of it chosen no line is missing anything', (
+      tester,
+    ) async {
+      await editor(
+        tester,
+        initial: shots,
+        suggested: [SyncTarget(macbook.id, macbook.name)],
+      );
+      expect(enabled(tester, 'sync-review'), isTrue);
+      expect(key('sync-missing'), findsNothing);
+    });
+
     testWidgets('a chooser that was closed changes nothing', (tester) async {
       final bench = await editor(tester, initial: shots);
       bench.app.fakeShell.nextSyncFolder = null;
