@@ -632,6 +632,30 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('with large system text the title of a card is no smaller '
+        'than the line under it (N2)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final system in [On.android, On.mac]) {
+        await pump(tester, system, wordFont: true);
+        double drawn(String text) {
+          final at = tester.widget<Text>(
+            find.descendant(of: key('setup-add'), matching: find.text(text)),
+          );
+          return (at.textScaler ?? const TextScaler.linear(2)).scale(
+            at.style!.fontSize!,
+          );
+        }
+
+        expect(
+          drawn('Add another device'),
+          greaterThanOrEqualTo(drawn(en.addDeviceHint)),
+          reason: '$system',
+        );
+        expect(tester.takeException(), isNull);
+      }
+    });
+
     testWidgets('on a phone and in a narrow window the cards stand one '
         'under the other, the picture at the right; in a wider window side '
         'by side, the picture on top', (tester) async {

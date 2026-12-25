@@ -893,14 +893,18 @@ class _ChoiceCard extends StatelessWidget {
       height: 1.15,
       color: ink,
     );
-    final scaler = headingScaler(context);
     Widget words(TextAlign align) => Column(
       crossAxisAlignment: align == TextAlign.center
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(title, textAlign: align, textScaler: scaler, style: titleStyle),
+        // Two cards side by side are made equally high, which asks for
+        // plain words; the letters are not large there.
+        if (upright)
+          Text(title, textAlign: align, style: titleStyle)
+        else
+          SectionTitle(title, align: align, style: titleStyle),
         const SizedBox(height: 7),
         Text(
           hint,
@@ -938,13 +942,7 @@ class _ChoiceCard extends StatelessWidget {
                       builder: (context, box) {
                         // The picture is 124 wide, with 10 beside it.
                         final room = box.maxWidth - 124 - 10;
-                        final fits = textScalerFits(
-                          context,
-                          title,
-                          titleStyle,
-                          scaler,
-                          room,
-                        );
+                        final fits = wordsFit(context, title, titleStyle, room);
                         if (!fits) {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -974,22 +972,6 @@ class _ChoiceCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Whether the longest word of [text], in [style] under [scaler], is no
-/// wider than [room].
-bool textScalerFits(
-  BuildContext context,
-  String text,
-  TextStyle style,
-  TextScaler scaler,
-  double room,
-) {
-  final system = MediaQuery.textScalerOf(context).scale(100) / 100;
-  final own = scaler.scale(100) / 100;
-  // `wordsFit` measures under the system's scale: ask it for the room this
-  // scale would need there.
-  return wordsFit(context, text, style, room * system / own);
 }
 
 /// Opens the page of the languages to choose from. A tap on one sets it at
