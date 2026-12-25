@@ -413,6 +413,23 @@ void main() {
     });
   });
 
+  testWidgets('a heading over a card grows with the system\'s text as the '
+      'rows under it do, and no word of it is cut', (tester) async {
+    double drawn(String words) {
+      final text = tester.widget<Text>(find.text(words));
+      return text.textScaler!.scale(text.style!.fontSize!);
+    }
+
+    await tester.pumpWidget(on(scale: 2, child: const PrefsHeading('Copy')));
+    expect(drawn('Copy'), 36);
+    // A long word on a narrow phone is drawn as large as it fits.
+    await tester.pumpWidget(
+      on(scale: 2, width: 200, child: const PrefsHeading('Connections')),
+    );
+    expect(drawn('Connections'), lessThan(36));
+    expect(tester.getSize(find.text('Connections')).height, lessThan(47));
+  });
+
   testWidgets('a notice is green for what is well and amber for what to '
       'mind', (tester) async {
     await tester.pumpWidget(

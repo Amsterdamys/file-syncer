@@ -1940,10 +1940,9 @@ class _RecipientListState extends State<RecipientList>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              SectionTitle(
                 s.noDevicesYet,
-                textAlign: TextAlign.center,
-                textScaler: headingScaler(context),
+                align: TextAlign.center,
                 style: TextStyle(
                   fontSize: 20,
                   height: 1.2,
@@ -1996,10 +1995,9 @@ class _RecipientListState extends State<RecipientList>
             child: SymbolIcon(Symbol.search, size: 32, color: p.accent),
           ),
           const SizedBox(height: 12),
-          Text(
+          SectionTitle(
             s.noDevices,
-            textAlign: TextAlign.center,
-            textScaler: headingScaler(context),
+            align: TextAlign.center,
             style: TextStyle(
               fontSize: 20,
               height: 1.2,

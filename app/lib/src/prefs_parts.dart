@@ -405,6 +405,28 @@ class _LookTileState extends State<_LookTile> {
   }
 }
 
+/// A small heading over rows of plain text. It grows with the system's
+/// text as they do, or it would end up smaller than what it is over; a
+/// word that would then be cut is drawn as large as it fits. (The big
+/// heading of a page grows less: `headingScaler`.)
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key, required this.style, this.align});
+
+  final String text;
+  final TextStyle style;
+  final TextAlign? align;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Text(
+      text,
+      textAlign: align,
+      textScaler: wholeWordScaler(context, text, style, box.maxWidth),
+      style: style,
+    ),
+  );
+}
+
 /// A heading over a card of the settings (`.prefs h3`); [first] has no
 /// room above it.
 class PrefsHeading extends StatelessWidget {
@@ -418,9 +440,8 @@ class PrefsHeading extends StatelessWidget {
     padding: EdgeInsets.only(top: first ? 0 : 24, bottom: 11),
     child: Semantics(
       header: true,
-      child: Text(
+      child: SectionTitle(
         text,
-        textScaler: headingScaler(context),
         style: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w600,
