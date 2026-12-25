@@ -190,7 +190,10 @@ void main() {
       picked = [photo(7)];
       final path = (await shell.chooseMediaToSend(en)).single.file.path;
       expect(shell.pictureByPhone(path), isTrue);
-      expect(shell.pictureByPhone('/storage/emulated/0/Download/a.jpg'), isFalse);
+      expect(
+        shell.pictureByPhone('/storage/emulated/0/Download/a.jpg'),
+        isFalse,
+      );
       calls.clear();
       instead['smallPicture'] = (_) => Uint8List.fromList([1, 2, 3]);
       instead['openFile'] = (_) => true;
@@ -470,6 +473,7 @@ void main() {
   group('the folders auto-sync copies from are followed', () {
     late ChangeNotifier changes;
     late List<String>? sources;
+
     /// What the phone was told, each time: "kept … gone …".
     late List<String> told;
     late void Function() stop;

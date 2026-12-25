@@ -197,11 +197,15 @@ void main() {
       );
       File('${real.path}/a.jpg')
         ..writeAsStringSync('photo a')
-        ..setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 1)));
+        ..setLastModifiedSync(
+          DateTime.now().subtract(const Duration(hours: 1)),
+        );
       File('${real.path}/day/b.jpg')
         ..createSync(recursive: true)
         ..writeAsStringSync('photo b')
-        ..setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 1)));
+        ..setLastModifiedSync(
+          DateTime.now().subtract(const Duration(hours: 1)),
+        );
       expect((await m.measure(named)).count, 2);
       final made = await m.createRule(
         path: named,

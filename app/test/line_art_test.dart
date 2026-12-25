@@ -123,9 +123,7 @@ void main() {
   });
 
   testWidgets('what lies in front has a little air round it: the line of '
-      'the page behind stops short of the front page of Files', (
-    tester,
-  ) async {
+      'the page behind stops short of the front page of Files', (tester) async {
     await tester.pumpWidget(
       host(const LineArtIcon(LineArt.files, size: 96, color: blue)),
     );

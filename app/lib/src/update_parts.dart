@@ -302,6 +302,7 @@ class _UpdatePopupState extends State<UpdatePopup> {
     final title = switch (stage) {
       UpdateStage.installing => s.readyToInstall,
       UpdateStage.updated => s.upToDateTitle,
+      UpdateStage.failed => s.notUpdatedTitle,
       _ => s.updatingTitle,
     };
     final words = TextStyle(fontSize: 15, height: 1.5, color: p.muted);

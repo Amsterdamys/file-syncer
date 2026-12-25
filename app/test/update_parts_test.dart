@@ -394,6 +394,8 @@ void main() {
         await pump(tester, phone: phone, screen: screen);
         updater.show(view(UpdateStage.failed));
         await tester.pumpAndSettle();
+        expect(find.text('File Syncer was not updated'), findsOneWidget);
+        expect(find.text('Updating File Syncer'), findsNothing);
         final said = tester.widget<Text>(find.text(en.updateFailed));
         final context = tester.element(find.byType(UpdatePopup));
         expect(said.style!.color, Palette.of(context).danger);

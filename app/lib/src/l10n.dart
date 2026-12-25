@@ -830,6 +830,9 @@ abstract class Strings {
 
   String get updatingTitle;
 
+  /// The heading once an update did not work.
+  String get notUpdatedTitle;
+
   /// Where the app can't install by itself (a Mac): what **Yes** does.
   String get updateOpensPage;
 
@@ -2617,6 +2620,8 @@ class _En extends Strings {
   String get autoUpdate => 'Check automatically';
   @override
   String get updatingTitle => 'Updating File Syncer';
+  @override
+  String get notUpdatedTitle => 'File Syncer was not updated';
   @override
   String get updateOpensPage =>
       'The download page opens in your browser. Replace the app in '
@@ -5052,6 +5057,8 @@ class _Ru extends Strings {
   String get autoUpdate => 'Проверять автоматически';
   @override
   String get updatingTitle => 'Обновление File Syncer';
+  @override
+  String get notUpdatedTitle => 'File Syncer не обновлён';
   @override
   String get updateOpensPage =>
       'Страница загрузки откроется в браузере. Замените приложение в папке '
@@ -7501,6 +7508,8 @@ class _Sr extends Strings {
   String get autoUpdate => 'Proveravaj automatski';
   @override
   String get updatingTitle => 'Ažuriranje aplikacije File Syncer';
+  @override
+  String get notUpdatedTitle => 'File Syncer nije ažuriran';
   @override
   String get updateOpensPage =>
       'Stranica za preuzimanje otvoriće se u pregledaču. Zamenite '

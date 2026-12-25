@@ -1621,6 +1621,7 @@ Map<String, String> phrases(Strings s) => {
   'cantCheckUpdate': s.cantCheckUpdate,
   'autoUpdate': s.autoUpdate,
   'updatingTitle': s.updatingTitle,
+  'notUpdatedTitle': s.notUpdatedTitle,
   'updateOpensPage': s.updateOpensPage,
   'updateNow': s.updateNow,
   'updateAvailable': s.updateAvailable,

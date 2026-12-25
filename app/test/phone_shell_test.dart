@@ -492,8 +492,7 @@ void main() {
       setUp(() => tmp = Directory.systemTemp.createTempSync('receive-into'));
       tearDown(() => tmp.deleteSync(recursive: true));
 
-      test('a folder that takes a file → yes, and nothing is left in it',
-          () {
+      test('a folder that takes a file → yes, and nothing is left in it', () {
         expect(canReceiveInto(tmp.path), isTrue);
         expect(tmp.listSync(), isEmpty);
       });
