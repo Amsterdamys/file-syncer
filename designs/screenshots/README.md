@@ -1,9 +1,9 @@
 # Pictures of the apps as they are
 
-One picture of each page of the app, as it is on the branch `tutorial` on
-25 December 2026 (test version 2.7.9, what was built after 2.7.0, with
+One picture of each page of the app, as it is on the branch
+`impeccable-pass` on 25 December 2026 (what was built after 2.7.0, with
 the look of that day: the Cobalt colours, the line drawings and the
-list of devices): 19 of
+list of devices, and the pass over the whole app of the same day): 19 of
 the Android phone and 19 of the Mac, in the light look and in English.
 The sets before this one (the same pages in violet on 24 December 2026,
 and 227 pictures with every state on 14 December 2026 and earlier) are
@@ -19,7 +19,7 @@ Not pictured: the dark look, Russian and Serbian, the other states of
 each page (errors, questions, empty lists), the notifications, the
 systems' own choosers, Windows (its window holds what the Mac's holds,
 in Windows' own frame) and the iPhone and iPad (they look like the
-phone). Every state was painted the same day (976 pictures) and not kept.
+phone). Every state was painted the same day (979 pictures) and not kept.
 
 ## The phone
 

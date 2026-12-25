@@ -4958,3 +4958,52 @@ which waited for their check.
 - A device that goes offline while Home is shown goes after the
   others at once, as it always did where no order was saved.
 
+## A pass over the whole app: what was decided while the owner was away (2026-12-25)
+
+The owner asked for a critique, an audit and the fixes in one go,
+"without waiting for me between steps", with the recommended option
+taken where a fix needed a decision. These are the builder's calls and
+wait for the owner's check. What was found and left for the owner is in
+`docs/open-items.md`.
+
+- **Home says why the cards of What to send are grey**: "Select a
+  device first.", or, while a send runs, "You can send more when this
+  send ends." Under the heading on a phone, where its room is taken
+  from the air over the heading; under the cards in a computer's wide
+  window. A tick moves no card and no row either way. With no device at
+  all, or only one that needs an update, the list says what to do and
+  this line does not.
+- **While a send runs a computer's Home does not invite to drop
+  files**: they were not taken then either.
+- **A tablet has the four cards in one row**, as wide as the devices.
+- **With the system's text at 150 % or more a phone hides "Hold and
+  drag to swap devices"**: it took two lines, the room of a device.
+  Holding a row still works, and so does **Help**, **Reorder devices**.
+  The cards are lower there and the air smaller too, so that a phone as
+  large as a Pixel 8 shows two devices at 200 % and not one.
+- **Small headings grow with the text under them** (`SectionTitle`);
+  only the big ones stop at 1.3 times (`headingScaler`).
+- **The page of one auto-sync folder is headed by the folder's name**
+  and its card says where it is; a new one is "New auto-sync folder".
+  The bar of all these pages says "Auto-sync", wherever they were
+  opened from (it said "Settings", also from Home).
+- **While Review auto-sync is off, a line over it says what is
+  missing.**
+- **The Copy button of a received text says "Copied" itself**, with a
+  tick, for two and a half seconds; the line under **Save as file** is
+  for what was saved and for what failed.
+- **Files that stopped arriving midway say how to get the rest**: send
+  them again from the other device. Not where the user stopped them.
+- **The list of a transfer's files ends where everything above it
+  ends**, and its scroll bar keeps a lane of its own, now in the margin
+  of the page, as on Home.
+- **In the dark look the ground under a computer's devices is darker
+  than the page** (`Palette.rail`), not lighter, and a chosen tab has the
+  accent's ground and an edge.
+- **Plain text on a Mac, an iPhone, an iPad and Windows has no added
+  letter spacing**: Material's is made for Roboto. Android keeps it.
+- **Motion, kept small:** the tick grows into its place, its row takes
+  the blue and the cards come up (180 ms); on the empty Home five dots
+  light up from this device to the other, and on the empty Auto-sync
+  page one sign turns, each once (`once.dart`). With "remove animations"
+  all of it stands as it ends.

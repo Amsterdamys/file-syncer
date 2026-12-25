@@ -2520,3 +2520,29 @@ is in front: before each tap on a shared phone look at a fresh picture
 (or `dumpsys window | grep mCurrentFocus`), and leave a box that is not
 yours unanswered.
 
+### A wider tap area is cut off by the box around it
+
+`HitSlack` (`parts.dart`) lets a small button take a finger beside it.
+But a touch reaches a widget only when every widget around it says the
+touch is inside it, so in a row or a column as high as the button the
+extra room does nothing, and nothing warns. Put `HitSlack` round the
+outermost box that is only as large as the button, or make the button
+itself higher on a phone. A test must tap **beside** the drawing
+(`tester.tapAt`), not its middle.
+
+### Several `flutter test` at once: start them one after another
+
+Runs that are started in the same second fail while they build the
+native parts (`build/native_assets`). Start the next one when the one
+before already runs its tests ("+1"); then four side by side take the
+app's whole suite in about four minutes, not a quarter of an hour. Under
+that load two tests of `system_pictures_test.dart` failed once and pass
+alone: run a failure again by itself before you look for its cause.
+
+### Large text: look at pictures, not only at the tests
+
+The tests of the pages at 200 % passed while the sign to drag files on a
+computer's Home was 53 too high for its frame, because no test had that
+sign in a low window with large text. Every page painted at twice the
+text (the scripts of the pictures, with the scale set) showed it at
+once: a picture run fails on an overflow.

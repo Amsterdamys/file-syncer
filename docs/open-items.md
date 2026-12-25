@@ -4,6 +4,39 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-25. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The pass over the whole app of 2026-12-25: on the branch `impeccable-pass`, in tests and painted pictures only
+
+`docs/decisions.md`, "A pass over the whole app". Not merged, and not
+installed on any device: **nobody has seen it run.** Above all not seen:
+the motion on Home and on the empty pages, the wider tap areas under a
+real finger, the text without added spacing on a real Mac, Windows,
+iPhone or iPad, and a tablet.
+
+**Found, and it needs the owner's word, because it changes what the app
+does:**
+
+- **Auto-sync says "Up to date" for a folder that cannot be read**, as
+  on the HONOR on 2026-12-24, when Android listed every folder as empty.
+  It could say that the folder cannot be read now.
+- **No button leads to the saved files on Android** once they arrived;
+  a tap on a file opens it.
+- **The receiving device cannot ask for the files that did not arrive.**
+  It would need a new message between the devices, so all of them would
+  have to be updated together.
+- **Nothing in the app tells the owner of a HONOR** about the switch
+  that keeps File Syncer running (Settings, Apps, App launch).
+
+**Found and left, small:** Cancel has three looks; "update File Syncer
+there" begins with a small letter in the row of a device (the same words
+also stand after a name); folders are written both "Download / File
+Syncer" and "Download/File Syncer"; half of a computer's empty Activity
+is blank; the small signs do not grow with the system's text; the
+system's "increase contrast" changes nothing.
+
+Two tests of the small pictures (`system_pictures_test.dart`) wait for a
+real picture to be decoded, and can fail when many suites run at once;
+alone they pass.
+
 ## Cobalt, line icons and the list of devices: built, on the Xiaomi, the HONOR, the Mac and the laptop; Home seen on the Xiaomi and by the owner on the Mac, the rest only in tests and painted pictures (2026-12-25)
 
 `docs/decisions.md`, "Cobalt, line icons and a list of devices".
