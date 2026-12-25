@@ -2129,6 +2129,99 @@ void main() {
     });
   });
 
+  group('motion', () {
+    Color ground(WidgetTester tester, String id) =>
+        (tester
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: tile(id),
+                        matching: find.byKey(const ValueKey('tile-surface')),
+                      ),
+                    )
+                    .painter!
+                as SoftPainter)
+            .fill
+            .first;
+    double tick(WidgetTester tester, String id) => tester
+        .widget<Transform>(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: tile(id),
+                  matching: find.byKey(const ValueKey('tile-mark')),
+                ),
+                matching: find.byType(Transform),
+              )
+              .first,
+        )
+        .transform
+        .entry(0, 0);
+
+    testWidgets('a tick grows into its place while its row takes the colour '
+        'of the chosen ones; neither moves when the list opens', (
+      tester,
+    ) async {
+      send.rows = devices(3, chosen: 1);
+      await pump(tester, list());
+      const p = Palette.light;
+      // Opened: as it stands, at once.
+      expect(ground(tester, 'd0'), p.chosen.first);
+      expect(tick(tester, 'd0'), 1);
+      send.rows = devices(3, chosen: 2);
+      send.set();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tick(tester, 'd1'), inExclusiveRange(0.5, 1));
+      expect(ground(tester, 'd1'), isNot(p.surface));
+      expect(ground(tester, 'd1'), isNot(p.chosen.first));
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(tick(tester, 'd1'), 1);
+      expect(ground(tester, 'd1'), p.chosen.first);
+    });
+
+    testWidgets('with less motion asked for, both are there at once', (
+      tester,
+    ) async {
+      send.rows = devices(3, chosen: 1);
+      await pump(tester, list(), still: true);
+      send.rows = devices(3, chosen: 2);
+      send.set();
+      await tester.pump();
+      expect(tick(tester, 'd1'), 1);
+      expect(ground(tester, 'd1'), Palette.light.chosen.first);
+    });
+
+    for (final still in [false, true]) {
+      testWidgets('the cards wake up when they can be used'
+          '${still ? ', at once with less motion' : ''}', (tester) async {
+        Widget cards(VoidCallback? on) => SendActions(s: en, onFile: on);
+        double seen() => tester
+            .widget<FadeTransition>(
+              find
+                  .ancestor(
+                    of: find.text('Files'),
+                    matching: find.byType(FadeTransition),
+                  )
+                  .first,
+            )
+            .opacity
+            .value;
+        await pump(tester, cards(null), still: still);
+        final off = seen();
+        expect(off, lessThan(0.8));
+        var taps = 0;
+        await pump(tester, cards(() => taps++), still: still);
+        // It answers from the first moment, whatever is still drawn.
+        await tester.tap(find.text('Files'));
+        expect(taps, 1);
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(seen(), still ? 1 : inExclusiveRange(off, 1));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(seen(), 1);
+      });
+    }
+  });
+
   group('the order of the devices', () {
     setUp(() => send = TickingSend(app, now: () => now));
 
@@ -3793,8 +3886,11 @@ void main() {
         // Paler and less coloured, as the design's card that is off.
         expect(
           tester
-              .widget<Opacity>(
-                find.descendant(of: card(key), matching: find.byType(Opacity)),
+              .widget<AnimatedOpacity>(
+                find.descendant(
+                  of: card(key),
+                  matching: find.byType(AnimatedOpacity),
+                ),
               )
               .opacity,
           0.67,
@@ -4083,7 +4179,9 @@ void main() {
         expect(
           find.descendant(
             of: card('action-recent'),
-            matching: find.byType(Opacity),
+            matching: find.byWidgetPredicate(
+              (w) => w is AnimatedOpacity && w.opacity < 1,
+            ),
           ),
           findsOneWidget,
         );

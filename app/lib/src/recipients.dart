@@ -2478,15 +2478,20 @@ class _RecipientTileState extends State<RecipientTile> {
   /// What stands at the row's end, [side] wide: the tick of a chosen
   /// device, an empty ring where a tap would tick it, and nothing for a
   /// device that cannot be ticked.
-  Widget _mark(Palette p, double side) {
+  ///
+  /// [on] is how far it is on, 0 to 1: the tick grows into its place.
+  Widget _mark(Palette p, double side, double on) {
     if (widget.choice.chosen) {
-      return Container(
-        key: const ValueKey('tile-mark'),
-        width: side,
-        height: side,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: p.selection, shape: BoxShape.circle),
-        child: SymbolIcon(Symbol.check, size: side * 0.72, color: p.onAccent),
+      return Transform.scale(
+        scale: 0.55 + 0.45 * on,
+        child: Container(
+          key: const ValueKey('tile-mark'),
+          width: side,
+          height: side,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: p.selection, shape: BoxShape.circle),
+          child: SymbolIcon(Symbol.check, size: side * 0.72, color: p.onAccent),
+        ),
       );
     }
     if (!widget.choice.selectable) return SizedBox.square(dimension: side);
@@ -2506,7 +2511,7 @@ class _RecipientTileState extends State<RecipientTile> {
 
   /// The row: the drawing, the name with what is known about the device
   /// under it, and the ring.
-  Widget _row(Palette p, Color dotColor, Color presenceColor) {
+  Widget _row(Palette p, Color dotColor, Color presenceColor, double on) {
     final choice = widget.choice;
     final words = widget.words;
     final style = widget.style;
@@ -2579,7 +2584,7 @@ class _RecipientTileState extends State<RecipientTile> {
               ],
               Expanded(child: copy),
               const SizedBox(width: TileStyle.markGap),
-              _mark(p, style.mark),
+              _mark(p, style.mark, on),
             ],
           ),
         ),
@@ -2632,12 +2637,10 @@ class _RecipientTileState extends State<RecipientTile> {
         ? null
         : (ring ? p.ink : (target || widget.lifted ? p.selection : null));
     final radius = widget.lifted ? style.radius : 0.0;
-    final ground = chosen
-        ? p.chosen
-        : (_hover && !off
-              ? List.filled(2, Color.lerp(p.surface, p.tint, 0.55)!)
-              : [p.surface, p.surface]);
-    final tile = DecoratedBox(
+    final plain = _hover && !off
+        ? Color.lerp(p.surface, p.tint, 0.55)!
+        : p.surface;
+    Widget tile(double on) => DecoratedBox(
       decoration: widget.lifted
           ? BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
@@ -2653,7 +2656,7 @@ class _RecipientTileState extends State<RecipientTile> {
       child: CustomPaint(
         key: const ValueKey('tile-surface'),
         painter: SoftPainter(
-          fill: ground,
+          fill: [for (final full in p.chosen) Color.lerp(plain, full, on)!],
           degrees: 40,
           radius: radius,
           border: edge,
@@ -2678,7 +2681,9 @@ class _RecipientTileState extends State<RecipientTile> {
             onTap: widget.onTap,
             onHover: (over) => setState(() => _hover = over),
             onFocusChange: (focused) => setState(() => _focused = focused),
-            child: ExcludeSemantics(child: _row(p, dotColor, presenceColor)),
+            child: ExcludeSemantics(
+              child: _row(p, dotColor, presenceColor, on),
+            ),
           ),
         ),
       ),
@@ -2710,7 +2715,13 @@ class _RecipientTileState extends State<RecipientTile> {
                       CustomSemanticsAction(label: widget.s.reorderDevices):
                           ?reorder.onPartner,
                     },
-              child: tile,
+              child: TweenAnimationBuilder<double>(
+                // From how it stands: nothing moves when the list opens.
+                tween: Tween(end: chosen ? 1 : 0),
+                duration: tickMotion(context, on: chosen),
+                curve: Curves.easeOutCubic,
+                builder: (context, on, _) => tile(on),
+              ),
             ),
           ),
         ),
@@ -3430,6 +3441,14 @@ class _Dashes extends CustomPainter {
   bool shouldRepaint(_Dashes old) => old.color != color;
 }
 
+/// How long a tick, the ground of its row and the cards that it turns on
+/// take to come ([on]) or go; no time where the system asks for less
+/// motion.
+Duration tickMotion(BuildContext context, {required bool on}) =>
+    MediaQuery.disableAnimationsOf(context)
+    ? Duration.zero
+    : Duration(milliseconds: on ? 180 : 120);
+
 /// What takes most of the colour out of a card that is off, as the
 /// design's `saturate(.62)`.
 const ColorFilter _paler = ColorFilter.matrix(<double>[
@@ -3500,67 +3519,71 @@ class _ActionCardState extends State<_ActionCard> {
       textAlign: TextAlign.center,
       style: widget.style.copyWith(color: p.actionLabel),
     );
-    final card = Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: widget.said ?? widget.label,
-      child: CustomPaint(
-        painter: SoftPainter(
-          fill: p.action,
-          radius: widget.radius,
-          rim: ring ? null : p.actionRim,
-          border: ring ? p.accent : null,
-          borderWidth: 2.5,
+    final card = CustomPaint(
+      painter: SoftPainter(
+        fill: p.action,
+        radius: widget.radius,
+        rim: ring ? null : p.actionRim,
+        border: ring ? p.accent : null,
+        borderWidth: 2.5,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(widget.radius),
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(widget.radius),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            hoverColor: p.ink.withValues(alpha: 0.04),
-            onFocusChange: (focused) => setState(() => _focused = focused),
-            child: ExcludeSemantics(
-              child: Container(
-                constraints: BoxConstraints(minHeight: widget.height),
-                padding: EdgeInsets.symmetric(
-                  horizontal: widget.pad,
-                  vertical: widget.beside ? 6 : 10,
-                ),
-                // The words wrap with no limit; the card grows to hold
-                // them.
-                child: widget.beside
-                    ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          ActionArt(widget.picture, size: widget.art),
-                          SizedBox(width: widget.gap),
-                          Flexible(child: words),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: ActionArt(widget.picture, size: widget.art),
-                          ),
-                          SizedBox(height: widget.gap),
-                          words,
-                        ],
-                      ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: p.ink.withValues(alpha: 0.04),
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: BoxConstraints(minHeight: widget.height),
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.pad,
+                vertical: widget.beside ? 6 : 10,
               ),
+              // The words wrap with no limit; the card grows to hold
+              // them.
+              child: widget.beside
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ActionArt(widget.picture, size: widget.art),
+                        SizedBox(width: widget.gap),
+                        Flexible(child: words),
+                      ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: ActionArt(widget.picture, size: widget.art),
+                        ),
+                        SizedBox(height: widget.gap),
+                        words,
+                      ],
+                    ),
             ),
           ),
         ),
       ),
     );
-    if (onTap != null) return card;
-    return Opacity(
-      opacity: 0.67,
-      child: ColorFiltered(colorFilter: _paler, child: card),
+    // It takes a tap from the first moment; only its colour comes up.
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: widget.said ?? widget.label,
+      child: AnimatedOpacity(
+        opacity: onTap == null ? 0.67 : 1,
+        duration: tickMotion(context, on: onTap != null),
+        curve: Curves.easeOutCubic,
+        child: onTap == null
+            ? ColorFiltered(colorFilter: _paler, child: card)
+            : card,
+      ),
     );
   }
 }
