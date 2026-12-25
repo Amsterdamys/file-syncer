@@ -468,27 +468,12 @@ class _DeskHomeState extends State<DeskHome> {
                   constraints: BoxConstraints(
                     minHeight: panelCount > 0 ? 0 : (broad ? 470 : 410),
                   ),
-                  child: Stack(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(width: left + lane, child: listBox),
-                          SizedBox(width: gap - lane),
-                          Expanded(child: actions),
-                        ],
-                      ),
-                      // The hairline between the devices and the cards.
-                      Positioned(
-                        left: left + gap / 2,
-                        top: 4,
-                        bottom: 7,
-                        child: Container(
-                          key: const ValueKey('home-hairline'),
-                          width: 1,
-                          color: p.line,
-                        ),
-                      ),
+                      SizedBox(width: left + lane, child: listBox),
+                      SizedBox(width: gap - lane),
+                      Expanded(child: actions),
                     ],
                   ),
                 ),
@@ -533,7 +518,8 @@ class _DeskHomeState extends State<DeskHome> {
                 fit: StackFit.expand,
                 children: [
                   // The devices' side of a wide window has a ground of
-                  // its own, a little deeper than the page.
+                  // its own, a little deeper than the page, and a
+                  // hairline at its edge from its top to its foot.
                   if (rail != null)
                     Positioned.fromRect(
                       rect: rail,
@@ -541,6 +527,14 @@ class _DeskHomeState extends State<DeskHome> {
                         child: ColoredBox(
                           key: const ValueKey('home-rail'),
                           color: Color.lerp(p.paper, p.soft, 0.75)!,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: Container(
+                              key: const ValueKey('home-hairline'),
+                              width: 1,
+                              color: p.line,
+                            ),
+                          ),
                         ),
                       ),
                     ),

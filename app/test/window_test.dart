@@ -330,6 +330,8 @@ void main() {
     testWidgets('at 810 wide the cards stand beside the devices, a '
         'hairline between them', (tester) async {
       await pump(tester);
+      // The ground is found after the first frame.
+      await tester.pumpAndSettle();
       final list = tester.getRect(find.byType(RecipientList));
       final cards = tester.getRect(find.byType(SendActions));
       expect(cards.left, greaterThan(list.right));
@@ -340,6 +342,11 @@ void main() {
       final line = tester.getRect(find.byKey(const ValueKey('home-hairline')));
       expect(line.left, greaterThan(list.right));
       expect(line.right, lessThan(cards.left));
+      // It is the edge of the devices' ground, as high as the ground is.
+      final rail = tester.getRect(find.byKey(const ValueKey('home-rail')));
+      expect((line.top, line.bottom), (rail.top, rail.bottom));
+      expect(line.right, rail.right);
+      expect(rail.bottom, usual.height);
       // The cards have more of the width than the devices: a row of
       // the list needs less room than four cards.
       expect(list.width, lessThan(cards.width));
