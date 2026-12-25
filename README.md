@@ -730,9 +730,10 @@ A folder can be copied to your other devices by itself: every new file
 that appears in it goes to the devices you chose, with nothing to tap.
 Screenshots are the usual case.
 
-- **Set it up** on the device that has the folder: the line **Set up
-  auto-sync** under the devices on Home, or **Settings → Devices
-  → Auto-sync folders**. Once there are folders, that line of Home says
+- **Set it up** on the device that has the folder: the row **Set up
+  auto-sync** on Home (at the foot on a phone, under the devices on a
+  computer), or **Settings → Devices
+  → Auto-sync folders**. Once there are folders, that row of Home says
   how they stand ("Auto-sync: 3 folders · Active") and opens them. Choose the folder, choose **New files only**
   or **Existing and new files**, choose the devices, review, **Start
   auto-sync**. On the review of a folder you were about to send there
@@ -930,12 +931,14 @@ receives.
 
 ## What home says
 
-Under **Send to** each device is a tile: its name, **Online** or
-**Offline** (with "Last seen 12m ago" when it was reached before), and a
-tick when it is chosen. A green dot on a tile means the device is
+Under **Send to** the devices are a list, one to a row: a small
+drawing of the device, its name, **Online** or
+**Offline** (with when it was last reached), and a
+ring at the end that holds a tick when the device is chosen. A green dot
+in a row means the device is
 online, a red ring that it is offline. An offline device can be ticked too: what you
 send waits for it, up to 10 minutes. A device that goes to sleep sends
-no goodbye: its tile turns **Offline** at the latest a minute later, and
+no goodbye: its row turns **Offline** at the latest a minute later, and
 at once when something you send finds no connection to it. When you
 press **Files**, **Text**, **Media** or **Folders**, the ticked devices
 are also asked whether they are still there, so a sleeping one is
@@ -946,7 +949,7 @@ line counts them
 devices only while you use it: a phone while its app is open, a computer
 when you bring its window to the front. In the background it only waits
 to receive. With more devices
-than fit, the devices scroll by themselves and "1–9 of 12" jumps to the
+than fit, the devices scroll by themselves and "1–4 of 12" jumps to the
 next ones.
 
 Above the devices stands a panel for each thing that runs or needs a
