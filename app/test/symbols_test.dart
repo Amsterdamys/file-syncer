@@ -87,8 +87,8 @@ void main() {
     );
   });
 
-  testWidgets('the app\'s icon is the white mark on the violet-to-pink '
-      'square', (tester) async {
+  testWidgets('the app\'s icon is the white mark on the blue square, which '
+      'grows deeper towards its lower right corner', (tester) async {
     await tester.pumpWidget(
       const Directionality(
         textDirection: TextDirection.ltr,
@@ -117,11 +117,14 @@ void main() {
 
     // The corner is outside the rounded square.
     expect(at(0, 0).a, 0);
-    // Near the top left the square is violet, near the bottom right pink.
-    final violet = at(12, 8);
-    final pink = at(54, 56);
-    expect(violet.b, greaterThan(violet.r));
-    expect(pink.r, greaterThan(pink.b));
+    // Blue in both corners, no violet and no pink (the owner, 2026-12-25).
+    final upper = at(12, 8);
+    final lower = at(54, 56);
+    for (final c in [upper, lower]) {
+      expect(c.b, greaterThan(c.g));
+      expect(c.g, greaterThan(c.r));
+    }
+    expect(lower.b, lessThan(upper.b));
     // The phone of the mark is all but white: (60..102, 110..196) of 256.
     final phone = at(19, 37);
     expect(phone.r, greaterThan(0.95));

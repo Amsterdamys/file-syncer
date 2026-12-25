@@ -475,9 +475,11 @@ class BrandMark extends StatelessWidget {
       _drawn(context, _markPaths, size, color, 1.85);
 }
 
-/// The app's icon: the white mark on a rounded square that runs from violet
-/// to pink, as next to the app's name in the top bars. Drawn from the
-/// design's `app-icon.svg`, without its faint lines in the background.
+/// The app's icon: the white mark on a rounded blue square that grows
+/// deeper towards its lower right corner, as next to the app's name in the
+/// top bars. The mark is the one of the design's `app-icon.svg`; the
+/// square was violet to pink until the owner chose the Cobalt colours
+/// (2026-12-25).
 class AppIcon extends StatelessWidget {
   const AppIcon({super.key, this.size = 32});
 
@@ -539,13 +541,8 @@ class _AppIconPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment(0.76, 1),
-          colors: [
-            Color(0xFF332C97),
-            Color(0xFF6843CE),
-            Color(0xFFA242BE),
-            Color(0xFFD34C99),
-          ],
-          stops: [0, 0.46, 0.79, 1],
+          colors: [Color(0xFF3472F2), Color(0xFF1F57D6), Color(0xFF163FA8)],
+          stops: [0, 0.5, 1],
         ).createShader(_tile.outerRect),
     );
     final line = Paint()
@@ -562,7 +559,7 @@ class _AppIconPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment(1, 0.9),
-          colors: [Color(0x69DDD5FF), Color(0x0FEBBDFF)],
+          colors: [Color(0x69D5E3FF), Color(0x0FBDD4FF)],
         ).createShader(_screen.outerRect),
     );
     canvas.drawRRect(_screen, line);
@@ -570,7 +567,7 @@ class _AppIconPainter extends CustomPainter {
     canvas.restore();
     line.strokeWidth = 9;
     canvas.drawPath(_arrow, line..color = const Color(0xFFFFFFFF));
-    canvas.drawPath(_arrowBehind, line..color = const Color(0xFFF2CFFF));
+    canvas.drawPath(_arrowBehind, line..color = const Color(0xFFBFD4FF));
     canvas.drawPath(_phone, Paint()..color = _white);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
