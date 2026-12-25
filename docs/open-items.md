@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-25. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Cobalt, line icons and the list of devices: built, seen only in tests and painted pictures (2026-12-25)
+## Cobalt, line icons and the list of devices: built; Home seen on the Xiaomi, the rest only in tests and painted pictures (2026-12-25)
 
 `docs/decisions.md`, "Cobalt, line icons and a list of devices".
 
@@ -33,11 +33,21 @@ tiles on 2026-12-22 (the entry "Two devices to a row and the ticked
 first" below describes the tiles that are gone). It is one number,
 `RecipientList.phoneRows`.
 
-**Not seen on any device:** dragging a row of the list to reorder with
-a finger and with a mouse, the list's scroll mark, a ticked row in the
-dark look, the rows at the system's largest text, the blue icon on a
-launcher, in the Dock and in the taskbar, and all of it on an iPhone,
-an iPad and Windows.
+**Seen on the Xiaomi** (test version 2.7.9, installed over the app):
+Home in blue with the list (six devices: three rows show under the
+note about devices that are waited for, the scroll mark beside them,
+"1–3 of 6"), a swipe inside the list moving it by whole rows, the dark
+look, the row **Set up auto-sync** at the foot opening its page, and
+Home lying on its side with the cards beside the list. Nothing was
+sent or received with this build.
+
+**Not seen on any device:** all of a computer's Home (the four cards
+in a row, the devices' side with its ground), dragging a row of the
+list to reorder with a finger and with a mouse, the quiet panels while
+something really runs, the rows at the system's largest text, the blue
+icon on a launcher, in the Dock and in the taskbar, and all of it on
+the HONOR, the Mac, an iPhone, an iPad and Windows. The HONOR, the Mac
+and the laptop still have earlier builds.
 
 ## Auto-sync on the HONOR copied nothing: Android listed every folder as empty there; a restart of the phone ended it (2026-12-24)
 
