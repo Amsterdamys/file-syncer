@@ -509,6 +509,45 @@ void main() {
       expect(button, findsNothing);
     });
 
+    testWidgets('on an Android phone Get the rest has the room of Show in '
+        'folder until it was asked, and is as wide as Done', (tester) async {
+      await pumpHost(tester, app, send, wordFont: true);
+      await show(
+        tester,
+        Arrival(
+          from: 'iPad',
+          fromId: 'ipad',
+          request: 'r7',
+          count: 2,
+          bytes: 6000,
+          over: true,
+          saved: 1,
+          folder: '/storage/emulated/0/Download/File Syncer',
+          files: const [
+            FileView(
+              name: 'Lake.jpg',
+              bytes: 3000,
+              stage: FileStage.done,
+              source: '/storage/emulated/0/Download/File Syncer/Lake.jpg',
+            ),
+            FileView(name: 'Town.jpg', bytes: 3000, index: 1),
+          ],
+        ),
+      );
+      Finder key(String name) => find.byKey(ValueKey('arrival-$name'));
+      double wide(String name) => tester.getSize(key(name)).width;
+      expect(key('show'), findsNothing);
+      expect(wide('rest'), moreOrLessEquals(wide('done'), epsilon: 1));
+      app.restAnswer = RestAnswer.accepted;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(key('rest'));
+      await rest(tester);
+      expect(key('rest'), findsNothing);
+      expect(wide('show'), moreOrLessEquals(wide('done'), epsilon: 1));
+      // One line.
+      expect(tester.getSize(find.text('Show in folder')).height, lessThan(24));
+    });
+
     testWidgets('no Get the rest where the user stopped it, or everything '
         'came', (tester) async {
       await pump(tester);

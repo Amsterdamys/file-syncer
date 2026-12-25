@@ -322,11 +322,12 @@ class ArrivalDetailState extends State<ArrivalDetail> {
         : app.apple != null
         ? s.openInFiles
         : null;
-    // An Android phone opens the folder of one file.
-    final path = showLabel == null && over && app.shell.revealsFiles
+    final canAsk = arrival.canGetRest && _askAgain;
+    // An Android phone opens the folder of one file. Three buttons would
+    // stand one under the other there: getting the rest comes first.
+    final path = showLabel == null && over && !canAsk && app.shell.revealsFiles
         ? _saved(arrival)
         : null;
-    final canAsk = arrival.canGetRest && _askAgain;
     // What comes new (the end of the arrival) waits again before its
     // buttons act.
     return Steady(
@@ -365,7 +366,7 @@ class ArrivalDetailState extends State<ArrivalDetail> {
               warning: true,
             ),
         ],
-        lead: over ? 0.65 : 1,
+        lead: over && showLabel != null && !canAsk ? 0.65 : 1,
         actions: over
             ? [
                 if (showLabel != null && arrival.canShowSaved)
