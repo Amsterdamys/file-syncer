@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-22. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Auto-sync on the HONOR copies nothing: Android lists every folder as empty there; not solved (2026-12-24)
+## Auto-sync on the HONOR copied nothing: Android listed every folder as empty there; a restart of the phone ended it (2026-12-24)
 
 The owner took three screenshots on the HONOR (test version 2.7.9) at
 07:54; none reached the Mac, also not after the app was opened.
@@ -28,9 +28,13 @@ The owner took three screenshots on the HONOR (test version 2.7.9) at
   lists nothing as well.
 - Nothing was saved twice or lost: the files stay on the phone.
 
-**Not known:** why the service sees nothing, and whether a restart of
-the phone brings it back (the owner was asked to restart it). Whether
-it comes again afterwards.
+**A restart of the phone ended it.** The HONOR was restarted that
+morning; read on 2026-12-25, all nine screenshots it took on the 24th
+are on the Mac, the three of 07:54 among them, and the app's Home says
+"Auto-sync: 2 folders · Active".
+
+**Not known:** why the service saw nothing, and whether it comes again
+when the phone has been up for long.
 
 **Not built:** the app takes an empty list for the truth and says "Up
 to date". A folder that had files and suddenly has none could be shown
@@ -45,7 +49,10 @@ Google Play.
 files there"; `docs/how-it-works.md`, "An Android phone's files". No
 release has it. Test version 2.7.9 (build 20) is on the Xiaomi, the
 HONOR, the Mac and the laptop since 22:38 that day, for the owner to
-try; the iPad has not got it. The next release must be build 21 or
+try; the iPad has not got it. Built again under the same number with
+what the critique and the audit of 2026-12-24 changed: on the Xiaomi
+since that evening, on the HONOR and the Mac since 2026-12-25; the
+laptop still has the build of the 22nd. The next release must be build 21 or
 higher.
 
 **Seen on the emulator** (Android 15, debug builds, the other device
@@ -4657,11 +4664,14 @@ back to Home). Not seen, or left:
 - **Android's Back on the question about incoming files, and on
   "Preparing files".** Tests only. Whether declining by Back feels
   right, or is pressed by accident, the owner has not said.
-- **The Mac's menus were not seen in a running app.** The app was built
-  and the menus were read from the built app; ⌘W and ⌘? were never
-  pressed, the Russian and Serbian words were never seen in the menu
-  bar, and nobody checked that Undo, Redo and Delete of the Edit menu
-  do something in a text field. **Enter Full Screen** stays in macOS's
+- **The Mac's menus were read, not used.** On the owner's Mac
+  (2026-12-25, in English) the running app's menu bar has what was
+  meant: **Close Window** in Window, **File Syncer Help** alone in
+  Help, no dead items in Edit (macOS adds its own Writing Tools,
+  AutoFill, Dictation and Emoji there). ⌘W and ⌘? were never pressed,
+  the Russian and Serbian words were never seen in the menu bar, and
+  nobody checked that Undo, Redo and Delete of the Edit menu do
+  something in a text field. **Enter Full Screen** stays in macOS's
   own language.
 - **The switch on a dark screen** was not seen on a computer or an
   iPhone, only painted.
