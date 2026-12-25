@@ -945,7 +945,7 @@ are also asked whether they are still there, so a sleeping one is
 offline by the time you have chosen what to send. Under the devices a
 line counts them
 ("2 online · 1 offline"), and **Search again** looks for them once more
-(a phone also searches when you pull the page down). The app looks for
+(a phone also searches when you pull the page down from anywhere but the list of devices). The app looks for
 devices only while you use it: a phone while its app is open, a computer
 when you bring its window to the front. In the background it only waits
 to receive. With more devices

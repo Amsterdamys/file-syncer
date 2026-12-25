@@ -268,6 +268,15 @@ double _height(
 /// What stands after a part of the line under a name, before the next.
 const String _sep = '·';
 
+/// Marks a part of Home on which a swipe down does not pull the page
+/// to search again (`PullToSearch` in `home_screen.dart`): the list of
+/// devices. The owner on 2026-12-25: scrolling the devices back to
+/// their top went on into a search far too easily; the pull should
+/// work "only if I swipe on empty place, not on the devices".
+class NoPull {
+  const NoPull();
+}
+
 /// The room between two parts of the line under a name.
 const double _partGap = 5;
 
@@ -1568,20 +1577,25 @@ class _RecipientListState extends State<RecipientList>
       heightFactor: 1,
       child: SizedBox(
         width: tileW,
-        child: DecoratedBox(
-          key: const ValueKey('recipients-card'),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: corners,
-            boxShadow: p.shade,
-          ),
+        // A swipe down that starts on the devices is theirs alone.
+        child: MetaData(
+          metaData: const NoPull(),
+          behavior: HitTestBehavior.translucent,
           child: DecoratedBox(
-            position: DecorationPosition.foreground,
+            key: const ValueKey('recipients-card'),
             decoration: BoxDecoration(
+              color: p.surface,
               borderRadius: corners,
-              border: Border.all(color: p.line),
+              boxShadow: p.shade,
             ),
-            child: ClipRRect(borderRadius: corners, child: child),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: corners,
+                border: Border.all(color: p.line),
+              ),
+              child: ClipRRect(borderRadius: corners, child: child),
+            ),
           ),
         ),
       ),

@@ -1562,18 +1562,71 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('from the list of devices too, and from the foot', (
+    testWidgets('from the foot too, and from the line under the devices', (
       tester,
     ) async {
       send.rows = [row('mac1', 'MacBook Pro', chosen: true)];
       await pump(tester);
       send.calls.clear();
-      await pull(tester, find.text('MacBook Pro'));
-      await tester.pumpAndSettle();
-      expect(send.calls, ['search']);
       await pull(tester, find.text('What to send'));
       await tester.pumpAndSettle();
+      expect(send.calls, ['search']);
+      await pull(tester, find.text('1 online'));
+      await tester.pumpAndSettle();
       expect(send.calls, ['search', 'search']);
+    });
+
+    testWidgets('not from a device: a pull that starts on a row of the '
+        'list moves nothing and searches nothing, and the device keeps '
+        'its tap', (tester) async {
+      send.rows = [
+        row('mac1', 'MacBook Pro', chosen: true),
+        row('ipad', 'iPad'),
+      ];
+      await pump(tester);
+      send.calls.clear();
+      final heading = tester.getTopLeft(find.text('Send to')).dy;
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text('iPad')),
+      );
+      await finger.moveBy(const Offset(0, 40));
+      await finger.moveBy(const Offset(0, 200));
+      await tester.pump();
+      expect(tester.getTopLeft(find.text('Send to')).dy, heading);
+      expect(find.byKey(const ValueKey('pull-sign')), findsNothing);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(send.calls, isEmpty);
+      // The next pull, from an empty place, searches as ever.
+      await pull(tester, find.text('What to send'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['search']);
+      send.calls.clear();
+      await tester.tap(find.text('iPad'));
+      await tester.pump();
+      expect(send.calls, ['toggle ipad']);
+    });
+
+    testWidgets('not from a list that scrolls and stands at its top: a '
+        'swipe down inside it, which would scroll it back, searches '
+        'nothing; scrolled down and swiped back to the top, it stops '
+        'there', (tester) async {
+      send.rows = [for (var i = 0; i < 12; i++) typedRow(i, chosen: i == 0)];
+      await pump(tester, size: const Size(396, 840), wordFont: true);
+      send.calls.clear();
+      await pull(tester, find.text('Device 1'));
+      await tester.pumpAndSettle();
+      expect(send.calls, isEmpty);
+      expect(rangeOf(tester), '1–4 of 12');
+      // Down four rows, and back with one long swipe.
+      final row = tester.getSize(find.byKey(const ValueKey('d0'))).height;
+      await tester.drag(find.text('Device 2'), Offset(0, -4 * row));
+      await tester.pumpAndSettle();
+      expect(rangeOf(tester), '5–8 of 12');
+      await pull(tester, find.text('Device 5'));
+      await tester.pumpAndSettle();
+      expect(rangeOf(tester), '1–4 of 12');
+      expect(send.calls, isEmpty);
     });
 
     testWidgets('on a page that scrolls as a whole (a small phone with '
@@ -1612,9 +1665,9 @@ void main() {
       final device = top('MacBook Pro');
       final foot = top('What to send');
 
-      // Pulled from the list of devices: everything moves, not the list.
+      // Pulled from the heading: everything moves, the list too.
       final finger = await tester.startGesture(
-        tester.getCenter(find.text('MacBook Pro')),
+        tester.getCenter(find.text('Send to')),
       );
       await finger.moveBy(const Offset(0, 40));
       await finger.moveBy(const Offset(0, 200));
@@ -2834,8 +2887,8 @@ void main() {
       expect(cards(tester), before);
     });
 
-    testWidgets('a finger that pulls down on a tile pulls the page, as '
-        'before: nothing lifts', (tester) async {
+    testWidgets('a finger that pulls down on a row lifts nothing, and '
+        'searches nothing', (tester) async {
       await pump(tester, wordFont: true);
       final finger = await tester.startGesture(tester.getCenter(tile('d1')));
       await tester.pump(const Duration(milliseconds: 80));
@@ -2847,7 +2900,7 @@ void main() {
       await finger.up();
       await tester.pumpAndSettle();
       expect(app.order, isNull);
-      expect(send.calls, ['search']);
+      expect(send.calls, isEmpty);
     });
 
     testWidgets('Help → Reorder devices comes back to Home choosing two '
@@ -2867,10 +2920,7 @@ void main() {
       expect(find.text('Done'), findsOneWidget);
       await tester.tap(tile('d2'));
       await tester.pump();
-      expect(
-        find.text('Swap ${names[2]} with which device?'),
-        findsOneWidget,
-      );
+      expect(find.text('Swap ${names[2]} with which device?'), findsOneWidget);
       await tester.tap(tile('d0'));
       await tester.pumpAndSettle();
       expect(order(), ['d2', 'd1', 'd0', 'd3', 'd4', 'd5']);

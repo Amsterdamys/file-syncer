@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/gestures.dart' show HitTestResult;
+import 'package:flutter/rendering.dart' show RenderMetaData, ScrollDirection;
 import 'package:flutter/scheduler.dart';
 
 import 'compose_page.dart';
@@ -487,8 +488,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 /// finger, as a web page does, stays down a little under the turning sign
 /// while the search runs, and goes back when it has ended.
 ///
-/// The pull may start on the page or on anything that scrolls inside it
-/// once that is at its top; nothing inside stretches or glows by itself.
+/// The pull may start anywhere on the page but on the devices
+/// ([NoPull]): a swipe down that starts there scrolls their list, or
+/// does nothing, and never searches. Nothing inside stretches or glows
+/// by itself.
 class PullToSearch extends StatefulWidget {
   const PullToSearch({super.key, required this.onSearch, required this.child});
 
@@ -511,6 +514,19 @@ class _PullToSearchState extends State<PullToSearch> {
   bool _dragging = false;
   bool _searching = false;
 
+  /// Whether the finger that is down came down on a part that does not
+  /// pull ([NoPull]).
+  bool _barred = false;
+
+  void _down(PointerDownEvent event) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, event.position, event.viewId);
+    _barred = result.path.any((entry) {
+      final target = entry.target;
+      return target is RenderMetaData && target.metaData is NoPull;
+    });
+  }
+
   /// How far down the page stands for a pull of [_pull].
   double get _pulled => math.min(PullToSearch.most, _pull * 0.6);
 
@@ -520,6 +536,7 @@ class _PullToSearchState extends State<PullToSearch> {
     var dragging = _dragging;
     var search = false;
     if (n is OverscrollNotification &&
+        !_barred &&
         n.dragDetails != null &&
         n.overscroll < 0 &&
         n.metrics.extentBefore == 0) {
@@ -562,55 +579,58 @@ class _PullToSearchState extends State<PullToSearch> {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final down = _dragging ? _pulled : (_searching ? PullToSearch.held : 0.0);
-    return NotificationListener<ScrollNotification>(
-      onNotification: _seen,
-      child: ScrollConfiguration(
-        // The same on every system: the page moves, not its parts.
-        behavior: ScrollConfiguration.of(
-          context,
-        ).copyWith(overscroll: false, physics: const ClampingScrollPhysics()),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: down),
-          duration: _dragging
-              ? Duration.zero
-              : const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-          builder: (context, at, child) {
-            final shown = math.max(0.0, at);
-            return Stack(
-              children: [
-                // The sign stands in the room the page leaves: it fills
-                // as the page is pulled, and turns while the search runs.
-                if (shown > 6)
-                  Positioned(
-                    top: (shown - 28) / 2,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Opacity(
-                        opacity: math.min(1, shown / PullToSearch.held),
-                        child: SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: ExcludeSemantics(
-                            child: CircularProgressIndicator(
-                              key: const ValueKey('pull-sign'),
-                              strokeWidth: 3,
-                              color: p.accent,
-                              value: _searching && !_dragging
-                                  ? null
-                                  : math.min(1, shown / PullToSearch.held),
+    return Listener(
+      onPointerDown: _down,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _seen,
+        child: ScrollConfiguration(
+          // The same on every system: the page moves, not its parts.
+          behavior: ScrollConfiguration.of(
+            context,
+          ).copyWith(overscroll: false, physics: const ClampingScrollPhysics()),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: down),
+            duration: _dragging
+                ? Duration.zero
+                : const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            builder: (context, at, child) {
+              final shown = math.max(0.0, at);
+              return Stack(
+                children: [
+                  // The sign stands in the room the page leaves: it fills
+                  // as the page is pulled, and turns while the search runs.
+                  if (shown > 6)
+                    Positioned(
+                      top: (shown - 28) / 2,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Opacity(
+                          opacity: math.min(1, shown / PullToSearch.held),
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: ExcludeSemantics(
+                              child: CircularProgressIndicator(
+                                key: const ValueKey('pull-sign'),
+                                strokeWidth: 3,
+                                color: p.accent,
+                                value: _searching && !_dragging
+                                    ? null
+                                    : math.min(1, shown / PullToSearch.held),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                Transform.translate(offset: Offset(0, shown), child: child),
-              ],
-            );
-          },
-          child: widget.child,
+                  Transform.translate(offset: Offset(0, shown), child: child),
+                ],
+              );
+            },
+            child: widget.child,
+          ),
         ),
       ),
     );

@@ -4919,3 +4919,19 @@ auto-sync is not pinned to the foot of a computer's window, and there
 is no **Add another device** under a computer's list; the headings
 keep their sizes. The tutorial film is still violet.
 
+## A pull down searches only from an empty place, not from the devices (2026-12-25)
+
+The owner, with the list of devices on the phone: "now it's really easy
+to swipe down. Even when I scroll through my devices and the scroll is
+in the topmost position, then I swipe down and it begins it, which I
+don't want. So it should be like that only if I swipe on empty place,
+not on the devices." A swipe down that starts on the card of the
+devices (`NoPull` round it in `recipients.dart`) scrolls their list, or
+does nothing where the list does not scroll, and never pulls the page
+(`PullToSearch` in `home_screen.dart` looks at where the finger came
+down). From everywhere else on Home the pull searches as before: the
+heading, the line under the devices, the empty room, **What to send**
+and its cards. **Search again** is unchanged. This narrows "Pull down
+to search again on the phone" above, where the pull could start on
+anything.
+

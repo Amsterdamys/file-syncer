@@ -140,7 +140,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
   - **Search again** searches; while a search that was asked for runs it
     reads "Searching" with three dots (still with reduced motion). The
     searches the app starts by itself show nothing. A phone also
-    searches on a pull down. With no device there is a card with **Add a
+    searches on a pull down that starts anywhere but on the list of devices (`NoPull`). With no device there is a card with **Add a
     device** (the same flow as in the settings), and **Check
     connection** stands beside **Search again**.
   - The cards under **What to send** are off with no device ticked that
