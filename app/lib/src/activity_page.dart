@@ -1518,13 +1518,20 @@ class _Choice extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  height: 1.25,
-                  fontWeight: FontWeight.w600,
-                  color: chosen ? p.accent : p.ink,
+              // The tile's least height is more than the words need:
+              // without this they are stretched to it and the letters
+              // stand at its top, with all the spare room under them.
+              child: Align(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                    color: chosen ? p.accent : p.ink,
+                  ),
                 ),
               ),
             ),

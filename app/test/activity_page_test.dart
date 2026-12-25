@@ -637,6 +637,27 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('the words of a choice of the filter stand in its middle: '
+        'as much room over them as under them', (tester) async {
+      seed(history);
+      await pump(tester);
+      await tester.tap(find.byTooltip('Filter activity'));
+      await tester.pumpAndSettle();
+      for (final key in ['filter-all', 'filter-text']) {
+        final tile = tester.getRect(find.byKey(ValueKey(key)));
+        final words = tester.getRect(
+          find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(Text),
+          ),
+        );
+        // The words are as high as their line, not stretched to the
+        // tile's least height with the letters at the top.
+        expect(words.height, closeTo(14.5 * 1.25, 0.5), reason: key);
+        expect(words.center.dy, closeTo(tile.center.dy, 0.01), reason: key);
+      }
+    });
+
     testWidgets('Back from the filter gives the choices up; Reset puts '
         'them back to all', (tester) async {
       seed(history);
