@@ -1,11 +1,13 @@
 # Pictures of the apps as they are
 
 One picture of each page of the app, as it is on the branch `tutorial` on
-24 December 2026 (test version 2.7.9, what was built after 2.7.0, with
-what the critique of that day changed): 19 of
+25 December 2026 (test version 2.7.9, what was built after 2.7.0, with
+the look of that day: the Cobalt colours, the line drawings and the
+list of devices): 19 of
 the Android phone and 19 of the Mac, in the light look and in English.
-The sets before this one (14 December 2026 and earlier, 227 pictures
-with every state) are in the repository's history.
+The sets before this one (the same pages in violet on 24 December 2026,
+and 227 pictures with every state on 14 December 2026 and earlier) are
+in the repository's history.
 
 **Every picture is painted:** the app's own screens, drawn into a
 picture on the build Mac by widget tests, with sample devices and files
@@ -17,7 +19,7 @@ Not pictured: the dark look, Russian and Serbian, the other states of
 each page (errors, questions, empty lists), the notifications, the
 systems' own choosers, Windows (its window holds what the Mac's holds,
 in Windows' own frame) and the iPhone and iPad (they look like the
-phone). 972 such pictures were painted the same day and not kept.
+phone). Every state was painted the same day (976 pictures) and not kept.
 
 ## The phone
 
@@ -26,9 +28,9 @@ phone). 972 such pictures were painted the same day and not kept.
 | <img src="mobile/android-first-start.png" width="240"> | **Connect your devices:** the first start, with **Set up my first device**, **Join my devices** and the film. |
 | <img src="mobile/android-add-device.png" width="240"> | **Add another device:** the six digits to type on the new device, and how long they are good for. |
 | <img src="mobile/android-join.png" width="240"> | **Join my devices:** where the six digits of the other device are typed. |
-| <img src="mobile/android-home.png" width="240"> | **Home:** **Send to** with a tile for each device (a green dot online, a red ring offline), the line that opens **Auto-sync folders**, and **What to send** with its cards and **By link**. |
+| <img src="mobile/android-home.png" width="240"> | **Home:** **Send to** with a row for each device (its drawing, a green dot and "Online" or a red ring and "Offline", a tick for the chosen ones), **What to send** with its cards and **By link**, and the row that opens **Auto-sync folders**. |
 | <img src="mobile/android-review.png" width="240"> | **Review before sending:** what is new, what the other device already has, and the two links **Share by link** and **Auto-sync this folder**. |
-| <img src="mobile/android-sending.png" width="240"> | **Sending:** a tile for each device, how far the one in front is, the files that move and those that wait. |
+| <img src="mobile/android-sending.png" width="240"> | **Sending:** a tile for each device, the quiet panel that says how far the one in front is, the files that move and those that wait. |
 | <img src="mobile/android-incoming-offer.png" width="240"> | **Save incoming files?** Who sends, each file, and where they would be saved. |
 | <img src="mobile/android-compose.png" width="240"> | **Send text:** who gets it, the box, and **Paste**. |
 | <img src="mobile/android-received-text.png" width="240"> | **Received text,** with **Copy** and **Save as file**. |
@@ -50,9 +52,9 @@ phone). 972 such pictures were painted the same day and not kept.
 | <img src="desktop/mac-first-start.png" width="400"> | **Connect your devices:** the first start, with **Set up my first device**, **Join my devices** and the film. |
 | <img src="desktop/mac-add-device.png" width="400"> | **Add another device:** the six digits to type on the new device, and how long they are good for. |
 | <img src="desktop/mac-join.png" width="400"> | **Join my devices:** where the six digits of the other device are typed. |
-| <img src="desktop/mac-home.png" width="400"> | **Home:** **Send to** with a tile for each device (a green dot online, a red ring offline), the line that opens **Auto-sync folders**, and **What to send** with its cards and **By link**. |
+| <img src="desktop/mac-home.png" width="400"> | **Home:** **Send to** with a row for each device (its drawing, a green dot and "Online" or a red ring and "Offline", a tick for the chosen ones), **What to send** with its cards and **By link**, and the row that opens **Auto-sync folders**. |
 | <img src="desktop/mac-review.png" width="400"> | **Review before sending:** what is new, what the other device already has, and the two links **Share by link** and **Auto-sync this folder**. |
-| <img src="desktop/mac-sending.png" width="400"> | **Sending:** a tile for each device, how far the one in front is, the files that move and those that wait. |
+| <img src="desktop/mac-sending.png" width="400"> | **Sending:** a tile for each device, the quiet panel that says how far the one in front is, the files that move and those that wait. |
 | <img src="desktop/mac-incoming-offer.png" width="400"> | **Save incoming files?** Who sends, each file, and where they would be saved. |
 | <img src="desktop/mac-compose.png" width="400"> | **Send text:** who gets it, the box, and **Paste**. |
 | <img src="desktop/mac-received-text.png" width="400"> | **Received text,** with **Copy** and **Save as file**. |

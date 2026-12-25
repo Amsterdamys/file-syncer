@@ -4899,6 +4899,5 @@ them): the "i" beside **By link** stays on Home; a computer's cards
 keep their arrangement (Recent files wide over the three); the row of
 auto-sync is not pinned to the foot of a computer's window, and there
 is no **Add another device** under a computer's list; the headings
-keep their sizes. The tutorial film and the pictures of the README
-are still violet.
+keep their sizes. The tutorial film is still violet.
 

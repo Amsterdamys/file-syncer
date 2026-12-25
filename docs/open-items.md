@@ -24,9 +24,10 @@ leave something behind.
   and were looked at only as painted pictures.
 
 **Still violet:** the tutorial film (`designs/video/`,
-`app/assets/tutorial/`) and its first frame, the pictures of the
-README, and `designs/redesign/assets/app-icon-1024.png`, which the film
-uses. The app's icon itself is blue on every system.
+`app/assets/tutorial/`) with its first frame, which also still shows
+the tiles of devices, and `designs/redesign/assets/app-icon-1024.png`,
+which the film uses. The app's icon itself is blue on every system, and
+the two pictures of the README are the new ones.
 
 **Changes an earlier decision without the owner's own word on it:** a
 phone shows four rows of devices, where the owner chose one row of
