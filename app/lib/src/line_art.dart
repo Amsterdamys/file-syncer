@@ -33,8 +33,21 @@ enum LineArt {
   devices,
 }
 
-/// How wide the lines are, in the grid's units.
+/// How wide the lines are at the most, in the grid's units: in a drawing
+/// 24 large.
 const double kLineArtStroke = 1.5;
+
+/// How wide the lines of a drawing [size] large are, on the screen. They
+/// do not grow with the drawing: a card's drawing, twice as large as an
+/// icon of the top bar, has lines of nearly the same width, so the two
+/// are of one hand. A line that grew with it was 3.4 wide in a card and
+/// looked "thick" and without sharpness (the owner, 2026-12-25).
+double lineArtStroke(double size) =>
+    (1.1 + size * 0.02).clamp(1.5, 2.25).toDouble();
+
+/// The air round a shape that lies in front, on the screen: the lines
+/// behind it stop this far from its own.
+double lineArtAir(double size) => lineArtStroke(size) * 0.9;
 
 /// What a shape of a drawing is.
 enum _As {
@@ -157,21 +170,32 @@ class LineArtPainter extends CustomPainter {
     final layered = shapes.any((shape) => shape.as == _As.front);
     if (layered) canvas.saveLayer(Offset.zero & size, Paint());
     canvas.save();
-    canvas.scale(size.shortestSide / 24);
+    final side = size.shortestSide;
+    final scale = side / 24;
+    canvas.scale(scale);
+    // The widths are those of the screen, whatever the drawing's size.
+    final wide = lineArtStroke(side) / scale;
     final line = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = kLineArtStroke
+      ..strokeWidth = wide
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final solid = Paint()..color = color;
     final away = Paint()..blendMode = BlendMode.clear;
+    // Takes away a band round the shape too: its line and the air.
+    final awayRound = Paint()
+      ..blendMode = BlendMode.clear
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = wide + 2 * lineArtAir(side) / scale
+      ..strokeJoin = StrokeJoin.round;
     for (final shape in shapes) {
       switch (shape.as) {
         case _As.line:
           canvas.drawPath(shape.path, line);
         case _As.front:
           canvas.drawPath(shape.path, away);
+          canvas.drawPath(shape.path, awayRound);
           canvas.drawPath(shape.path, line);
         case _As.solid:
           canvas.drawPath(shape.path, solid);

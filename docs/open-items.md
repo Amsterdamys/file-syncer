@@ -10,8 +10,6 @@ leave something behind.
 
 **Drawn on the page the owner chose from and not built:**
 
-- The "i" beside **By link** was to move to the page of a shared link.
-  It is still on Home: the owner was asked and did not say.
 - A computer's row of auto-sync was drawn at the foot of the devices'
   side, with **Add another device** over it. The row stands under the
   devices and there is no such link; the devices' side has only its
@@ -26,12 +24,6 @@ leave something behind.
 the tiles of devices, and `designs/redesign/assets/app-icon-1024.png`,
 which the film uses. The app's icon itself is blue on every system, and
 the two pictures of the README are the new ones.
-
-**Changes an earlier decision without the owner's own word on it:** a
-phone shows four rows of devices, where the owner chose one row of
-tiles on 2026-12-22 (the entry "Two devices to a row and the ticked
-first" below describes the tiles that are gone). It is one number,
-`RecipientList.phoneRows`.
 
 **Seen on the Xiaomi** (test version 2.7.9, installed over the app):
 Home in blue with the list (six devices: three rows show under the

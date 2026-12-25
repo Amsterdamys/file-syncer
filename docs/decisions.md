@@ -4845,6 +4845,13 @@ same day: "Good. Implement the new design now."
   laptop (before: a monitor); a device whose type is not known is a
   laptop with a phone before it. A device that is not there is drawn
   in the quiet colour.
+- **The lines do not grow with the drawing.** The first build scaled
+  them, so a card's drawing had lines 3.4 wide; the owner the same
+  day: "Those icons look somewhat thick ... missing sharpness". A
+  line is 1.5 wide in a small drawing and at most 2.25 in a large one
+  (`lineArtStroke`), as the icons of the top bar have it, and a shape
+  that lies in front has a little air round it (`lineArtAir`), where
+  the lines behind it stop.
 - **The devices are a list** (`RecipientList`): one device to a row,
   the rows in one card with a thin line between them. A row has the
   drawing, the name, under it whether the device is there **in a
@@ -4855,10 +4862,9 @@ same day: "Good. Implement the new design now."
 - **A phone shows four rows.** This changes "Two devices to a row, and
   the ticked ones first" of 2026-12-22, where the owner took a fuller
   grid back ("A little bit messy. Too much information") and kept one
-  row of tiles with a scroll. The list was drawn with four rows and
-  the question was put to the owner twice; the answer was to build it.
-  If four is too many, it is one number
-  (`RecipientList.phoneRows`). A computer's wide window shows as many
+  row of tiles with a scroll. The list was drawn with four rows; asked
+  again after seeing it built, the owner said: "Yes, four rows is
+  fine." It is one number (`RecipientList.phoneRows`). A computer's wide window shows as many
   rows as it has room for (`RecipientList.deskRows`, three to twelve),
   its small window three.
 - **Nothing of Home was dropped.** The owner, when the first drawings
@@ -4902,8 +4908,13 @@ same day: "Good. Implement the new design now."
   top bars: the same drawing on a blue square
   (`designs/redesign/assets/app-icon.svg`, `tool/make_icons.sh`).
 
+- **Home has no "i" beside By link** any more, as drawn (the owner:
+  "Do as recommended"). How sharing by link works is said on the page
+  the button opens, by the "i" of that page's bar, which was there
+  already.
+
 Drawn and not built, each for a reason (`docs/open-items.md` has
-them): the "i" beside **By link** stays on Home; the row of
+them): the row of
 auto-sync is not pinned to the foot of a computer's window, and there
 is no **Add another device** under a computer's list; the headings
 keep their sizes. The tutorial film is still violet.

@@ -655,8 +655,8 @@ is not what the app is made for.
 - **Share by link.** For somebody who does not have File Syncer. Press
   **By link** beside **What to send** and choose the files (or press
   **Share by link** on **Review before sending**, or under files that
-  another app shared). The **i** beside **By link** says in short how it
-  works. The page shows a link and a six-digit code:
+  another app shared). The **i** at the top of the page that opens says
+  in short how it works. The page shows a link and a six-digit code:
   **Send link and code** opens the phone's list of apps, **Copy link and
   code** puts both on the clipboard for any messenger. The other person
   opens the link in a browser on the same Wi-Fi, types the code and

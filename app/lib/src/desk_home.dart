@@ -7,7 +7,6 @@ import 'controller.dart';
 import 'design.dart';
 import 'fit_column.dart';
 import 'l10n.dart';
-import 'link_page.dart';
 import 'parts.dart';
 import 'home_sync_line.dart';
 import 'recipients.dart';
@@ -391,7 +390,6 @@ class _DeskHomeState extends State<DeskHome> {
               onText: widget.onSendText,
               onRecent: widget.onSendRecent,
               onLink: widget.onShareLink,
-              onLinkHow: () => showLinkHow(context, app),
             ),
           );
           _findZone(wide);

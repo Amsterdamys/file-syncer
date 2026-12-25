@@ -758,8 +758,7 @@ class PhoneShell implements Shell {
     if (listed == null || top.isEmpty || top.startsWith('.')) return const [];
     final rows = [
       for (final row in listed.rows)
-        if (!row.parts.any((part) => part.isEmpty || part.startsWith('.')))
-          row,
+        if (!row.parts.any((part) => part.isEmpty || part.startsWith('.'))) row,
     ]..sort(_byPlace);
     return [
       for (final row in rows)
@@ -830,7 +829,9 @@ class PhoneShell implements Shell {
     if (problem != null) {
       return _Listing(
         const [],
-        problem: problem == 'gone' ? SourceProblem.gone : SourceProblem.noAccess,
+        problem: problem == 'gone'
+            ? SourceProblem.gone
+            : SourceProblem.noAccess,
       );
     }
     final names = said['names'];
@@ -885,10 +886,8 @@ class PhoneShell implements Shell {
   /// ([kept]): it keeps the user's leave for those also after a restart.
   /// For the folders they copied from before and no longer do ([gone])
   /// it lets go of the leave it kept, unless one of [kept] needs it.
-  Future<void> keepFolders(
-    List<String> kept, {
-    List<String> gone = const [],
-  }) => _tell('docFolders', {'kept': kept, 'gone': gone});
+  Future<void> keepFolders(List<String> kept, {List<String> gone = const []}) =>
+      _tell('docFolders', {'kept': kept, 'gone': gone});
 
   /// The system's folder chooser, for the folder an auto-sync rule
   /// copies from: its path. The phone keeps the user's leave for it, so
@@ -1028,9 +1027,7 @@ class PhoneShell implements Shell {
   /// place nothing lies at, in a folder of its own, so that two
   /// documents of one name stay two.
   String _documentPath(String name) {
-    final plain = name
-        .replaceAll(RegExp(r'[/\\\x00-\x1f]'), '_')
-        .trim();
+    final plain = name.replaceAll(RegExp(r'[/\\\x00-\x1f]'), '_').trim();
     return '$kDocumentsRoot/${++_document}/${plain.isEmpty ? 'file' : plain}';
   }
 
@@ -1111,7 +1108,6 @@ class PhoneShell implements Shell {
     if (before != null && _noticed == null) _cancelNotice('text');
   }
 }
-
 
 /// One file as the phone's own part lists it in a folder: its place
 /// inside the folder ([rel], its [parts] joined with `/`), its size and

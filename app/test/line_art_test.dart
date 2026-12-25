@@ -95,6 +95,49 @@ void main() {
     expect((await pixel(tester, art, const Offset(90, 8))).a, 0);
   });
 
+  test('the lines do not grow with the drawing: 1.5 wide in a small one, '
+      'a little more in a large one, and never more than 2.25', () {
+    expect(lineArtStroke(16), 1.5);
+    expect(lineArtStroke(20), 1.5);
+    var last = 0.0;
+    for (var size = 16.0; size <= 160; size += 2) {
+      final wide = lineArtStroke(size);
+      expect(wide, greaterThanOrEqualTo(last), reason: '$size');
+      expect(wide, inInclusiveRange(1.5, 2.25), reason: '$size');
+      last = wide;
+    }
+    // A card's drawing: far thinner than the 3.4 a scaled line had.
+    expect(lineArtStroke(54), lessThan(2.3));
+  });
+
+  testWidgets('a large drawing has thin lines: the foot of a laptop 96 '
+      'large is a line some 2 wide, not 6', (tester) async {
+    await tester.pumpWidget(
+      host(const LineArtIcon(LineArt.laptop, size: 96, color: blue)),
+    );
+    final art = find.byType(LineArtIcon);
+    // The foot lies at 18.8 of 24: 75.2 of 96.
+    expect((await pixel(tester, art, const Offset(48, 75))).a, 1);
+    expect((await pixel(tester, art, const Offset(48, 72))).a, 0);
+    expect((await pixel(tester, art, const Offset(48, 78))).a, 0);
+  });
+
+  testWidgets('what lies in front has a little air round it: the line of '
+      'the page behind stops short of the front page of Files', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(const LineArtIcon(LineArt.files, size: 96, color: blue)),
+    );
+    final art = find.byType(LineArtIcon);
+    // The back page's foot lies at 17 of 24 (68 of 96) and the front
+    // page's left edge at 8 of 24 (32 of 96).
+    // (Its straight part begins at 24.8, after the corner.)
+    expect((await pixel(tester, art, const Offset(26, 68))).a, 1);
+    expect((await pixel(tester, art, const Offset(29.5, 68))).a, 0);
+    expect((await pixel(tester, art, const Offset(32, 60))).a, 1);
+  });
+
   testWidgets('a drawing says nothing to a screen reader', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(host(const LineArtIcon(LineArt.laptop)));

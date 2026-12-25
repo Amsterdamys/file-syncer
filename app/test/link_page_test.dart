@@ -549,21 +549,16 @@ void main() {
       await end(tester);
     });
 
-    testWidgets('has an "i" beside By link that says how it works, on the '
-        'same page; Close closes it, and so does a tap beside it', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
+    testWidgets('has no "i" beside By link: how it works is said on the '
+        'page the button opens, by the "i" in its bar', (tester) async {
       await pump(tester, wordFont: true);
-      final info = key('link-info');
-      final link = tester.getRect(key('action-link'));
-      expect(tester.getRect(info).center.dy, closeTo(link.center.dy, 1));
-      expect(tester.getRect(info).left, greaterThanOrEqualTo(link.right - 1));
-      expect(tester.getSize(info).shortestSide, greaterThanOrEqualTo(44));
-      expect(find.bySemanticsLabel(en.linkHowTitle), findsOneWidget);
-      await tester.tap(info);
+      expect(key('action-link'), findsOneWidget);
+      expect(key('link-info'), findsNothing);
+      await tester.tap(key('action-link'));
       await tester.pumpAndSettle();
-      expect(find.byType(LinkPage), findsNothing);
+      expect(find.byType(LinkPage), findsOneWidget);
+      await tester.tap(key('link-info'));
+      await tester.pumpAndSettle();
       expect(
         find.descendant(
           of: key('link-how'),
@@ -574,27 +569,17 @@ void main() {
       for (final point in en.linkHow) {
         expect(find.text(point), findsOneWidget, reason: point);
       }
-      await tester.tap(key('link-how-close'));
-      await tester.pumpAndSettle();
-      expect(key('link-how'), findsNothing);
-      await tester.tap(info);
-      await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(195, 20));
-      await tester.pumpAndSettle();
-      expect(key('link-how'), findsNothing);
-      expect(find.byType(LinkPage), findsNothing);
-      semantics.dispose();
     });
 
     for (final lang in Lang.values) {
       for (final width in const [360.0, 390.0, 412.0]) {
-        testWidgets('in ${lang.code}, $width wide: By link and its "i" keep '
-            'their place beside What to send', (tester) async {
+        testWidgets('in ${lang.code}, $width wide: By link keeps its place '
+            'beside What to send', (tester) async {
           app.current = app.current.copyWith(language: lang.code);
           await pump(tester, size: Size(width, 844), wordFont: true);
           final s = stringsOf(lang);
           final heading = tester.getRect(find.text(s.whatToSend));
-          for (final name in ['action-link', 'link-info']) {
+          for (final name in ['action-link']) {
             expect(
               tester.getCenter(key(name)).dy,
               closeTo(heading.center.dy, 1),
@@ -738,6 +723,9 @@ void main() {
             find.text(stringsOf(lang).linkButton),
             'the words of the button',
           );
+          // How it works: the "i" of the page the button opens.
+          await tester.tap(key('action-link'));
+          await tester.pumpAndSettle();
           await fit.reachable(tester, key('link-info'), size, 'the "i"');
           await tester.tap(key('link-info'));
           await tester.pumpAndSettle();

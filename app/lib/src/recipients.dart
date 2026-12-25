@@ -2954,7 +2954,6 @@ class SendActions extends StatelessWidget {
     this.onText,
     this.onRecent,
     this.onLink,
-    this.onLinkHow,
     this.text = true,
     this.folder = false,
     this.media = false,
@@ -2967,11 +2966,9 @@ class SendActions extends StatelessWidget {
   /// Opens **Share by link**, which needs no ticked device: so it is not
   /// one of the cards, and stays on while they are off. Beside the
   /// heading, or, with no heading, over the cards. Without it there is no
-  /// such button.
+  /// such button. How it works is said on the page it opens, by the "i"
+  /// of that page's bar (on Home until 2026-12-25).
   final VoidCallback? onLink;
-
-  /// Explains **Share by link**: the "i" beside its button.
-  final VoidCallback? onLinkHow;
 
   /// How many panels Home has above: with them the cards are lower.
   final int panels;
@@ -3219,13 +3216,6 @@ class SendActions extends StatelessWidget {
                   onPressed: onLink,
                 ),
               ),
-              if (onLinkHow case final onLinkHow?)
-                InfoButton(
-                  key: const ValueKey('link-info'),
-                  label: s.linkHowTitle,
-                  side: 44,
-                  onPressed: onLinkHow,
-                ),
             ],
           );
     return Column(
