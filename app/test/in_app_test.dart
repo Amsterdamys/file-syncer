@@ -62,6 +62,7 @@ void main() {
     WidgetTester tester, {
     bool phone = false,
     Size size = const Size(810, 620),
+    bool wordFont = false,
   }) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -70,7 +71,9 @@ void main() {
       Device(
         phone: phone,
         child: MaterialApp(
-          theme: appTheme(Brightness.light),
+          theme: wordFont
+              ? fit.inWordFont(appTheme(Brightness.light))
+              : appTheme(Brightness.light),
           navigatorKey: navigator,
           home: const Scaffold(body: Text('home')),
         ),
@@ -772,6 +775,42 @@ void main() {
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       await shown;
+    });
+
+    testWidgets('on $where the button itself says Copied, with a tick, and '
+        'after a moment it is Copy again', (tester) async {
+      final handle = tester.ensureSemantics();
+      // In real letters, so that the button is as wide as it is for a user.
+      await pump(tester, phone: phone, size: size, wordFont: true);
+      final shown = showText(en);
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('text-copy'));
+      final before = tester.getRect(button);
+      await tester.tap(button);
+      await tester.pump();
+      expect(
+        find.descendant(of: button, matching: find.text('Copied')),
+        findsOneWidget,
+      );
+      expect(tester.getRect(button), before);
+      // A screen reader is told.
+      expect(
+        tester
+            .getSemantics(find.byKey(const ValueKey('copy-said')))
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+      );
+      await tester.pump(const Duration(seconds: 3));
+      expect(
+        find.descendant(of: button, matching: find.text('Copy')),
+        findsOneWidget,
+      );
+      expect(find.text('Copied'), findsNothing);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await shown;
+      handle.dispose();
     });
 
     testWidgets('on $where a Copy or a Save that fails says so, and the '

@@ -439,19 +439,34 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
   /// While one of the two is at work, neither starts again.
   bool _busy = false;
 
-  Future<void> _act(Future<(String, bool)> Function() what) async {
+  /// Runs while the button says that the text was copied.
+  Timer? _copied;
+  static const _copiedFor = Duration(milliseconds: 2500);
+
+  @override
+  void dispose() {
+    _copied?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _act(Future<(String?, bool)> Function() what) async {
     if (_busy) return;
     _busy = true;
-    (String, bool) said;
+    (String?, bool) said;
     try {
       said = await what();
     } finally {
       _busy = false;
     }
     if (!mounted) return;
+    _copied?.cancel();
     setState(() {
       _note = said.$1;
       _bad = said.$2;
+      // Only a text that was copied has no line of its own.
+      _copied = said.$1 != null
+          ? null
+          : Timer(_copiedFor, () => setState(() => _copied = null));
     });
   }
 
@@ -463,7 +478,8 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
     } catch (_) {
       done = false;
     }
-    return done ? (s.copiedText, false) : (s.cantCopy, true);
+    // The button says it, where the finger or the pointer is.
+    return done ? (null, false) : (s.cantCopy, true);
   });
 
   Future<void> _save() => _act(() async {
@@ -536,6 +552,12 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
             ],
           ),
           StatusNote(_note, bad: _bad),
+          Semantics(
+            key: const ValueKey('copy-said'),
+            liveRegion: true,
+            label: _copied == null ? '' : s.copiedText,
+            child: const SizedBox(height: 1),
+          ),
         ],
         // Copy is what a text is opened for: the main button, beside Close.
         lead: 0.65,
@@ -543,8 +565,8 @@ class _ReceivedTextPageState extends State<ReceivedTextPage> {
           TideAction(label: s.close, onPressed: close),
           TideAction(
             key: const ValueKey('text-copy'),
-            label: s.copy,
-            symbol: Symbol.copy,
+            label: _copied == null ? s.copy : s.copiedText,
+            symbol: _copied == null ? Symbol.copy : Symbol.check,
             primary: true,
             onPressed: _copy,
           ),
