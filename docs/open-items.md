@@ -4,25 +4,32 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-25. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The pass over the whole app of 2026-12-25, and the four things the owner said yes to: on the Xiaomi only
+## The pass over the whole app of 2026-12-25, and the four things the owner said yes to: on four devices, hardly tried
 
 `docs/decisions.md`, "A pass over the whole app" and "Four answers after
-the pass". Merged into `tutorial`. The pass itself is on the Xiaomi since
-that day; the HONOR, the Mac and the laptop have the build before it.
+the pass". Merged into `tutorial`. All of it is on the Xiaomi, the HONOR, the Mac and
+the laptop since that evening (test version 2.7.9, build 20); the iPad
+has an older one. Seen there: Home and the review on the Xiaomi. The other
+three were only seen to start and listen.
 **Not seen on any device:** the motion on Home and on the empty pages,
 the wider tap areas under a real finger, the text without added spacing
 on a real Mac, Windows, iPhone or iPad, and a tablet.
 
-**Of the four, only in tests and painted pictures:**
+**Of the four, not seen on a device:**
 
 - **Get the rest** between two real devices: a transfer that breaks off,
-  the button, the files that come. Both devices need this version; with
+  the button, the files that come. Tried halfway: a send from the Xiaomi
+  to the Mac was broken off on purpose (the Mac app was stopped for a
+  minute). The phone said "Delivery incomplete", the Mac's log
+  "interrupted, 1 of 3 files saved"; nobody has pressed the button yet.
+  Both devices need this version; with
   an older one on either side the page says to send them again from
   there, as before.
 - **"No files found in this folder"** on a phone whose folder service
   lists nothing. It cannot be brought about at will.
 - **The hint for HONOR phones**: the maker's name comes from Android
-  (`Build.MANUFACTURER`), and no HONOR has run this build.
+  (`Build.MANUFACTURER`); the HONOR has the build, and nobody has looked
+  whether the hint is there.
 - **Show in folder** with the file managers of real phones.
 
 **Get the rest does not work** once File Syncer was closed on the sending
