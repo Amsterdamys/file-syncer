@@ -34,7 +34,7 @@ reaches strangers with the next release: `docs/releasing.md`.
 | `docs/lessons.md` | What went wrong before and how it was solved: macOS, Android, Flutter, the network, the shell. Also the recipes for checking a build on real devices. |
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
 | `docs/releasing.md` | How a version is published, and the three keys that must never change or be lost. Read before building anything that is given to people. |
-| [Designs](designs/README.md) | Where the current design (V03 Soft Colors, with the packages for Activity, auto-sync folders, the order of the devices, the check for duplicates and the tutorial) is kept, and the pictures of the apps as they are. |
+| [Designs](designs/README.md) | The look since 2026-12-25 (Cobalt colours, line icons, a list of devices: the page it was chosen from is `designs/cobalt/`), where the design before it (V03 Soft Colors, with the packages for Activity, auto-sync folders, the order of the devices, the check for duplicates and the tutorial) is kept, and the pictures of the apps as they are. |
 | [File Syncer video skill](.agents/skills/file-syncer-video/SKILL.md) | Use `$file-syncer-video` when reviewing, changing, translating or exporting the animated tutorial. It covers the approved direction, source files, render commands and playback checks. |
 | `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
 
@@ -94,7 +94,10 @@ reaches strangers with the next release: `docs/releasing.md`.
 - `designs/screenshots/` holds pictures of the apps as they are, with a
   page that says what each shows and how it was taken.
   `designs/redesign/assets/` holds the three drawings every icon is made
-  from. The current design (V03 Soft Colors, 14 and 15 December 2026)
+  from. `designs/cobalt/` is the page the look of 2026-12-25 was
+  chosen from (Cobalt colours, line icons, a list of devices). The
+  design before it (V03 Soft Colors, 14 and 15 December 2026), which
+  everything else still follows,
   is too large for git: [the designs' page](designs/README.md) says
   where it is. The designs before it were removed on 2026-12-24; the
   one of 11 December is in the history.
@@ -125,8 +128,8 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-24: protocol 207 tests, receiver 331,
-app 4863. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-25: protocol 207 tests, receiver 331,
+app 4873. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

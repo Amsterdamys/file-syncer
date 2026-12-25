@@ -67,10 +67,12 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `prefs_parts.dart` | What the settings and the pages of pairing are built of: `Segmented` (the control with segments; they stand one under the other where a word would not fit), `PrefsCard`, `PrefsHeading`, `PrefsLine`, `PrefsSwitch`, `PrefsLink`, `PrefsNote`, `NoticeBox`, and `CodePath`, the picture of two devices with the arrow the way the digits go, drawn in code. |
 | `widgets.dart` | Pieces both use: the page **Rename this device** (`showNameBox`) and the field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **Set up my first device** and **Join my devices**), joining (`showJoinDevices`; the six digits typed with `CodeFormatter`; the warning that this device leaves its devices stands on the page), **Add another device** (`showAddDevice`: the digits, then Connected, Code expired or Too many attempts, the last two with **Show a new code**), **Encryption & recovery** (`showRecovery`, `RecoveryPage`: the explanation, the question before **Reset encryption**, and "New key created"). All are pages in the frame of `TidePage`, on a computer too. `confirmBox` stays for the questions of home's panels. |
-| `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the heading with the count and **Select all**, the grid of tiles, the line under it with **Search again**; the card that stands for no devices: on Home **No devices yet**, how one is added and **Add another device** as its main button, and only **No devices nearby** where nothing can be added from it; `under`, what Home puts under the devices), `RecipientTile` (a device with its presence and its tick: a green dot online, a red ring offline, so that the two differ by shape too; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**What to send**: the cards **Files**, **Folder**, **Media** and **Text**, of which a system has three or four: `Shell.sendsFolders`, `Shell.sendsMedia`). |
-| `design.dart` | The colours of the design "V03 Soft Colors" for light and dark (`Palette`: one pair for a phone and a computer, each the design's own; besides single colours it holds the gradients of Home's ground, of a chosen tile and of a card that sends, and the card's shadow of its look), the shapes (`Tide`: the radii, the heights of buttons; the name is the earlier design's) and the theme made of them. `PageGround` is the one place that draws Home's wash (the phone's Home, and a computer's window while it shows Home, bar included; with `wash: false` the plain page); `SoftPainter` and `cssGradient` draw a gradient at a CSS angle with a rim or a border. `veilOf`, `dangerFillOf` and `pdfBadgeOf` are the few colours that depend on the look and are not in the palette. Which look is shown is `Settings.appearance` (`Appearance`: system, light, dark), turned into `MaterialApp.themeMode` by `LocalizedApp` (`widgets.dart`, `themeModeOf`): a change repaints in place, the pages and their state stay. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
-| `symbols.dart` | The design's own icons, the app's mark in one colour (`BrandMark`) and the app's icon on its violet-to-pink square (`AppIcon`), drawn from path data. |
-| `art.dart` | The pictures of Home's four cards (`ActionArt`, `ActionKind`: files, text, media, folders), drawn in code from the design's `assets/action-*.svg` in their own colours for each look (`ActionPaints`). `SendArt` is the earlier one-colour line picture; nothing in the app draws it since the cards have their own. |
+| `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the heading with the count and **Select all**, the list of devices, one to a row in one card, the line under it with **Search again**; the card that stands for no devices: on Home **No devices yet**, how one is added and **Add another device** as its main button, and only **No devices nearby** where nothing can be added from it; `under`, what a computer's Home puts under the devices), `RecipientTile` (a device's row: its line drawing, its name, under it its presence in a word with a green dot online and a red ring offline, so that the two differ by shape too, and at the end a ring that a tick fills; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**What to send**: the cards **Files**, **Folder**, **Media** and **Text**, of which a system has three or four: `Shell.sendsFolders`, `Shell.sendsMedia`). |
+| `design.dart` | The colours, "Cobalt" since 2026-12-25 (blue; before it the violet of "V03 Soft Colors"), for light and dark (`Palette`: one pair for a phone and a computer; besides single colours it holds the gradients of Home's ground, of a chosen row and of a card that sends, and the card's shadow of its look), the shapes (`Tide`: the radii, the heights of buttons; the name is the earlier design's) and the theme made of them. `PageGround` is the one place that draws Home's wash (the phone's Home, and a computer's window while it shows Home, bar included; with `wash: false` the plain page); `SoftPainter` and `cssGradient` draw a gradient at a CSS angle with a rim or a border. `veilOf`, `dangerFillOf` and `pdfBadgeOf` are the few colours that depend on the look and are not in the palette. Which look is shown is `Settings.appearance` (`Appearance`: system, light, dark), turned into `MaterialApp.themeMode` by `LocalizedApp` (`widgets.dart`, `themeModeOf`): a change repaints in place, the pages and their state stay. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
+| `symbols.dart` | The design's own icons, the app's mark in one colour (`BrandMark`) and the app's icon on its blue square (`AppIcon`), drawn from path data. |
+| `line_art.dart` | The line drawings of what is sent and of the devices (`LineArt`, `LineArtIcon`): one colour, one width of line, a 24-unit grid, in the hand of the top bar's icons. A shape that lies in front takes away what is behind it, so a drawing reads on any ground. Since 2026-12-25, in place of the pastel pictures of the cards and the glossy devices. |
+| `art.dart` | The pictures of Home's cards (`ActionArt`, `ActionKind`: recent, files, text, media, folders): each its line drawing in the accent. `SendArt` is an earlier line picture; nothing in the app draws it. |
+| `device_art.dart` | The picture of a device (`DeviceArt`): its line drawing by type (`deviceLineArt`: a laptop for a computer, a laptop with a phone for a type that is not known), in the accent, or in the quiet colour for a device that is not there. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
 | `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. Also what every top bar is made of, a computer's too: the icon with the name (`BarBrand`), the square button (`BarButton`) and the button that changes the look (`AppearanceButton`: a moon or a sun before Help, on Home's bar). And the two boxes that give a finger its 48 on a phone without moving anything: `TapRoom` (a bar's button is drawn 44 square at its edge of the bar and answers on 48 by 48, the room it gains lying in the gap beside it, which `BarButton.gap` makes 4 narrower) and `HitSlack` (a line with a link 40 high answers 4 further up and down; `HomeLink` has it on a phone, and `HomeLink.slackOf` gives it to the line that holds a link; with `beside`, to the sides as well; `HitSlack.onPhone` gives it on a phone only, as the segments of the settings, the choices of Activity's filter, the tabs of the transfers' page and the sign that opens a file have it. It reaches only into the padding and the gaps of what it stands in, so one is often needed round the row as well as round each button). A link of the settings (`PrefsLink`) is simply 48 high on a phone, and the buttons that sort a list are 42 there. `Openable` is what opens when pressed and is no button: a tap or a click, and Enter or Space once Tab has reached it, with a ring (the row of a saved file, the picture of a record). |
 | `settings_parts.dart` | The six digits of **Add another device** with how long they still work (`CodeTicket`), and the titled group that other pages still use (`SectionTitle`, `SettingsGroup`). |
@@ -125,13 +127,16 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
   - A tick calls `toggle`, which saves at once. A running send keeps the
     devices it was made with. The tiles are keyed by the device's id, so
     a tile keeps its focus when the order changes.
-  - On a phone one or two devices share a row and three or more stand in
-    three columns; on a computer in two. Where a name or a label would
-    be cut (large text, a narrow window), there are fewer columns
-    (`wordsFit`). Three rows show; with panels above, two (on a computer
-    in a small window one under two panels). More devices scroll inside
-    the grid, the link "1–9 of 12" jumps to the next set and back to the
-    top, and nothing else on the page moves.
+  - The devices are a list, one to a row, since 2026-12-25 (before:
+    tiles, three to a row on a phone and two on a computer). Where a
+    word of a name would be cut (large text, a narrow window), the
+    rows' pictures make way (`wordsFit`). A phone shows four rows
+    (`RecipientList.phoneRows`), fewer where it has less room; a
+    computer's wide window as many as it has room for
+    (`RecipientList.deskRows`), its small window three, two under one
+    panel and one under two. More devices scroll inside the list, the
+    link "1–4 of 12" jumps to the next set and back to the top, and
+    nothing else on the page moves.
   - **Search again** searches; while a search that was asked for runs it
     reads "Searching" with three dots (still with reduced motion). The
     searches the app starts by itself show nothing. A phone also
@@ -1495,16 +1500,17 @@ a database a device does not say `sync` at all.
 
 **The pages.** Settings → Devices has **Auto-sync folders** (not a
 source on an iPhone or iPad: one line says so); Settings → Receiving
-has **Incoming folders**. Home has a line under the devices that opens
-the same (`HomeSyncLine` in `home_sync_line.dart`, since 2026-12-24):
+has **Incoming folders**. Home has a row that opens the same
+(`HomeSyncLine` in `home_sync_line.dart`, since 2026-12-24; a row of
+its own at the foot of a phone's Home since 2026-12-25, under the
+devices on a computer):
 **Set up auto-sync** with no folder yet, and with folders how many
 there are and how they stand, in the same words as the row of the
 settings (`syncStanding` in `sync_parts.dart`). It is there only on a
 device that can be a source and has at least one device listed, and on
-a phone not under a panel. On a phone it takes its 44 from Home's air
-and none from the devices (`_body` in `home_screen.dart` says how the
-sum is made), and on a low phone the cards are as under two panels, so
-that the same rows of devices show. A new question opens as a page by itself
+a phone not under a panel. On a phone it stands under the cards, which
+keep their size, and the list of devices gives its room (`_body` in
+`home_screen.dart`); on a low phone the cards are as under two panels. A new question opens as a page by itself
 (`SyncHost`, in the window on a computer, over the app on a phone),
 one at a time, never while the question about files sent by hand is
 open (`AppController.asking`), and it stays in **Incoming folders**
@@ -2068,10 +2074,10 @@ Home's `SendController`). Alt with an arrow is a key handler around
 each tile; a screen reader gets three custom actions per tile and one
 announcement per move.
 
-Home's list of devices is `RecipientList` in `recipients.dart`: tiles
-(`RecipientTile`, measured by `TileStyle`) in a grid that shows two rows
-on a phone and three on a computer and scrolls inside itself a row at a
-time. Home puts it into a `FitColumn` (`fit_column.dart`), a column of
+Home's list of devices is `RecipientList` in `recipients.dart`: rows
+(`RecipientTile`, measured by `TileStyle`) in one card, which shows
+four of them on a phone and as many as fit on a computer and scrolls
+inside itself a row at a time. Home puts it into a `FitColumn` (`fit_column.dart`), a column of
 one screen's height in which one child gives way: the cards of what to
 send are laid out first and stand at the foot, the list gets what is
 left, and inside the list a second `FitColumn` gives that to the grid,

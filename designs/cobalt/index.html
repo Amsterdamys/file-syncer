@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>File Syncer: a better look, options to compare</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+:root{--doc-bg:#ececee;--doc-card:#f7f7f8;--doc-ink:#1b1c20;--doc-muted:#5b5d66;--doc-line:#d3d4d9;--doc-key:#1b1c20}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--doc-bg);color:var(--doc-ink);font:16px/1.55 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:#1b1c20;color:#fff}
+.wrap{max-width:1340px;margin:0 auto;padding:0 32px}
+header.top{padding:56px 0 28px}
+h1{font-size:44px;line-height:1.08;letter-spacing:-.022em;margin:0 0 14px;max-width:18ch;text-wrap:balance}
+.lede{font-size:19px;line-height:1.5;color:var(--doc-muted);max-width:68ch;margin:0}
+.lede b{color:var(--doc-ink);font-weight:600}
+h2{font-size:30px;line-height:1.15;letter-spacing:-.018em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:20px;line-height:1.25;letter-spacing:-.01em;margin:0 0 8px}
+h4{font-size:13px;font-weight:600;color:var(--doc-muted);margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+section{padding:54px 0 12px;border-top:1px solid var(--doc-line)}
+section>p.intro{font-size:17.5px;color:var(--doc-muted);margin-bottom:26px}
+ul{margin:0 0 14px;padding-left:20px;max-width:70ch}
+li{margin:0 0 7px}
+li b,p b{font-weight:600}
+code{font:13.5px/1 ui-monospace,Menlo,monospace;background:#dfe0e4;padding:2px 5px;border-radius:5px}
+
+/* the controls that stay at the top */
+.ctl{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--doc-bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--doc-line)}
+.ctl .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding-top:10px;padding-bottom:10px}
+.ctl nav{display:flex;gap:16px;margin-right:auto;font-size:14px;font-weight:600}
+.ctl nav a{color:var(--doc-muted);text-decoration:none}
+.ctl nav a:hover{color:var(--doc-ink)}
+.grpc{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--doc-muted);font-weight:600}
+.seg{display:inline-flex;background:#dcdde2;border-radius:10px;padding:3px}
+.seg button{font:600 13px/1 inherit;font-family:inherit;border:0;background:transparent;color:var(--doc-muted);padding:7px 11px;border-radius:8px;cursor:pointer}
+.seg button:hover{color:var(--doc-ink)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--doc-ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.seg button:focus-visible,.ctl a:focus-visible{outline:2px solid var(--doc-ink);outline-offset:2px}
+.follows{font-size:13px;color:var(--doc-muted);background:#e0e1e6;border-radius:8px;padding:6px 10px;display:inline-block;margin:0 0 18px}
+
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:44px;align-items:start;margin-bottom:38px}
+.two.flip{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.shots{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.shot{margin:0}
+.ann{position:relative}
+.shot img{display:block;border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.14),0 18px 40px -22px rgba(0,0,0,.45);max-width:100%}
+.shot figcaption,.crop figcaption{font-size:12.5px;color:var(--doc-muted);margin-top:8px;max-width:34ch}
+.box{position:absolute;border:2px dashed #d4380d;border-radius:8px;background:rgba(212,56,13,.08)}
+.box span{position:absolute;left:6px;top:4px;font:600 11.5px/1.2 system-ui;color:#a82a08;background:#fff;padding:2px 6px;border-radius:5px}
+.pin{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#d4380d;color:#fff;font:700 12px/22px system-ui;text-align:center;box-shadow:0 0 0 2px #fff}
+.crops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 16px}
+.crop{margin:0}
+.crop img{display:block;width:100%;height:96px;object-fit:cover;object-position:left top;border-radius:10px;box-shadow:0 0 0 1px rgba(0,0,0,.12);background:#fff}
+.jobs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.jobs span{display:inline-flex;align-items:center;gap:7px;font-size:13px;background:#fff;border-radius:8px;padding:5px 9px 5px 6px;box-shadow:0 0 0 1px rgba(0,0,0,.1)}
+.jobs i{width:16px;height:16px;border-radius:5px;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+
+/* a colour scheme, an icon style, a layout: one block each */
+.opt{display:grid;grid-template-columns:300px minmax(0,1fr);gap:36px;padding:30px 0 34px;border-top:1px solid var(--doc-line)}
+.opt:first-of-type{border-top:0;padding-top:6px}
+.opt .say p{font-size:15.5px}
+.opt .say .risk{color:var(--doc-muted)}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;background:#1b1c20;color:#fff;border-radius:6px;padding:3px 8px;margin:0 0 10px}
+.frames{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-start}
+.swrow{display:flex;align-items:center;gap:5px;margin:0 0 6px}
+.swrow em{font-style:normal;font-size:12px;color:var(--doc-muted);width:38px}
+.swrow i{width:24px;height:24px;border-radius:7px;display:block;box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)}
+.nums{font-size:12.5px;color:var(--doc-muted);margin-top:8px}
+
+.board{width:400px;background:var(--paper);color:var(--ink);padding:18px;border-radius:18px;font:400 14px/1.3 Roboto,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(0,0,0,.14)}
+.board .grp{margin-bottom:16px}
+.board h4{font:600 12px/1 Roboto,system-ui,sans-serif;color:var(--muted);margin:0 0 10px}
+.igrid{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 8px 10px}
+.igrid span{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--accent)}
+.igrid small{font-size:11px;color:var(--muted)}
+.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:8px 0 30px}
+.styles h3{margin-top:10px}
+.styles p{font-size:15px}
+
+.keep{width:100%;border-collapse:collapse;font-size:14.5px;margin:10px 0 30px;background:var(--doc-card);border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--doc-line)}
+.keep th{text-align:left;font-size:12.5px;color:var(--doc-muted);font-weight:600;padding:10px 16px;border-bottom:1px solid var(--doc-line)}
+.keep td{padding:9px 16px;border-top:1px solid var(--doc-line);vertical-align:top;line-height:1.45}
+.keep td:first-child{width:44%}
+.keep td:last-child{width:70px;color:var(--doc-muted);font-size:12.5px;white-space:nowrap}
+.keep tr.grp td{background:#e4e5e9;font-weight:600;font-size:13px;border-top:0;width:auto;color:var(--doc-ink)}
+.fr.cap figcaption{max-width:250px;margin-left:auto;margin-right:auto}
+.pick ul{padding-left:18px}
+.pick{background:#1b1c20;color:#f2f2f4;border-radius:20px;padding:34px 36px;margin:10px 0 40px}
+.pick h2{color:#fff}
+.pick p,.pick li{color:#d6d7dc;max-width:74ch}
+.pick b{color:#fff}
+.pick .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 44px;margin-top:18px}
+footer{padding:26px 0 60px;color:var(--doc-muted);font-size:13.5px}
+@media (max-width:1000px){.two,.two.flip,.opt,.styles,.pick .cols{grid-template-columns:1fr}.crops{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:34px}}
+</style>
+</head>
+<body data-scheme="cobalt" data-theme="light">
+
+<div class="wrap">
+<header class="top">
+  <h1>File Syncer: a better look, options to compare</h1>
+  <p class="lede">You chose <b>Cobalt colours, Line icons and the List layout</b>. The first part below draws that choice in the states Home already has, scroll bar included. After it comes what I saw in the app as it is, and all the options you chose from. <b>Nothing in the app has changed:</b> these are drawings, and the bar below lets you mix them.</p>
+</header>
+</div>
+
+<div class="ctl"><div class="wrap">
+  <nav><a href="#chosen">Chosen</a><a href="#today">Today</a><a href="#colours">Colours</a><a href="#icons">Icons</a><a href="#home">Home</a><a href="#mix">Mix</a><a href="#pick">Open points</a></nav>
+  <span class="grpc">Colours <span class="seg">
+    <button data-set="scheme=now" aria-pressed="false">Today</button><button data-set="scheme=iris" aria-pressed="false">Iris</button><button data-set="scheme=cobalt" aria-pressed="true">Cobalt</button><button data-set="scheme=lagoon" aria-pressed="false">Lagoon</button></span></span>
+  <span class="grpc"><span class="seg">
+    <button data-set="theme=light" aria-pressed="true">Light</button><button data-set="theme=dark" aria-pressed="false">Dark</button></span></span>
+  <span class="grpc">Icons <span class="seg">
+    <button data-set="icons=paired" aria-pressed="false">As paired</button><button data-set="icons=line" aria-pressed="true">Line</button><button data-set="icons=duo" aria-pressed="false">Duotone</button><button data-set="icons=solid" aria-pressed="false">Solid</button></span></span>
+  <span class="grpc">Home <span class="seg">
+    <button data-set="layout=1" aria-pressed="true">List</button><button data-set="layout=2" aria-pressed="false">Tidy</button><button data-set="layout=3" aria-pressed="false">One button</button></span></span>
+  <span class="grpc">Content <span class="seg">
+    <button data-set="stress=" aria-pressed="true">3 devices</button><button data-set="stress=ru" aria-pressed="false">6 devices, Russian</button></span></span>
+</div></div>
+
+<div class="wrap">
+
+<section id="chosen" style="border-top:0;padding-top:38px">
+  <h2>Your choice, in the states Home already has</h2>
+  <p class="intro">Home is not one picture: it has about forty states today. These nine are the heavy ones. The first is the scroll bar I left out: it stands in a lane of its own beside the list, and its room is there whether the list scrolls or not, as you ruled on 21 December.</p>
+  <span class="follows">These follow Colours, Light / Dark and Icons in the bar above.</span>
+  <div class="frames" style="margin-bottom:10px">
+    <figure class="fr cap" data-screen="keep-phone" data-state="many" data-follow="scheme theme icons" data-z=".7"><figcaption>13 devices: four whole rows, the scroll bar in its lane, "1–4 of 13"</figcaption></figure>
+    <figure class="fr cap" data-screen="keep-phone" data-state="busy" data-follow="scheme theme icons" data-z=".7"><figcaption>Sending and receiving: quiet panels on top, "Next send", the cards dimmed</figcaption></figure>
+    <figure class="fr cap" data-screen="keep-phone" data-state="notes" data-follow="scheme theme icons" data-z=".7"><figcaption>A problem on top, an offline device ticked, two iPads told apart, a device that needs an update</figcaption></figure>
+    <figure class="fr cap" data-screen="keep-phone" data-state="order" data-follow="scheme theme icons" data-z=".7"><figcaption>Reordering: the held row, its free place, "Swap with Tablet"</figcaption></figure>
+    <figure class="fr cap" data-screen="keep-phone" data-state="empty" data-follow="scheme theme icons" data-z=".7"><figcaption>No devices yet</figcaption></figure>
+    <figure class="fr cap" data-screen="keep-phone" data-state="shared" data-follow="scheme theme icons" data-z=".7"><figcaption>Files shared from another app</figcaption></figure>
+    <figure class="fr cap" data-screen="panels" data-follow="scheme theme icons" data-z=".7"><figcaption>Every kind of panel: soft blue while it runs, green when saved, amber when it needs a look</figcaption></figure>
+  </div>
+  <div class="frames" style="margin-bottom:34px">
+    <figure class="fr cap" data-screen="keep-win" data-state="many" data-follow="scheme theme icons" data-z=".7"><figcaption>Computer, 13 devices: the list scrolls in its own column</figcaption></figure>
+    <figure class="fr cap" data-screen="keep-win" data-state="busy" data-follow="scheme theme icons" data-z=".7"><figcaption>Computer: a notice of the system and two transfers</figcaption></figure>
+    <figure class="fr cap" data-screen="keep-win" data-state="compact" data-follow="scheme theme icons" data-z=".7"><figcaption>Computer, small window: the list goes on top</figcaption></figure>
+  </div>
+
+  <h3>Everything Home does today, and where it goes</h3>
+  <p>From the decisions written down for Home and from the pictures of all its states. "Drawn" means it is in a picture above.</p>
+  <table class="keep">
+    <thead><tr><th>Today</th><th>In the List layout</th><th></th></tr></thead>
+    <tbody>
+      <tr class="grp"><td colspan="3">The devices</td></tr>
+      <tr><td>A scroll bar in a lane of its own beside the devices</td><td>The same, beside the list. Its room is kept when nothing scrolls, so nothing moves when a device comes.</td><td>Drawn</td></tr>
+      <tr><td>"1–6 of 13" under the devices; whole rows only, never half a row</td><td>The same line, the same rule. <b>The phone shows four rows</b> where today it shows one row of two or three tiles.</td><td>Drawn</td></tr>
+      <tr><td>Ticked devices stand first each time Home opens</td><td>The same.</td><td></td></tr>
+      <tr><td>Green dot or red ring, "3 hours ago", the full date under a mouse</td><td>The same, and every row also says Online or Offline in a word.</td><td>Drawn</td></tr>
+      <tr><td>Two devices of one name: "ID ending 5F60"</td><td>In the row's second line.</td><td>Drawn</td></tr>
+      <tr><td>A device of version 1: "update File Syncer there", cannot be ticked</td><td>The same, in amber, with no tick to press.</td><td>Drawn</td></tr>
+      <tr><td>An offline device can be ticked: "Wait up to 10 min for offline devices."</td><td>The same, under the list.</td><td>Drawn</td></tr>
+      <tr><td>"2 selected", Select all, Clear all</td><td>The same place, the heading. In Russian it wraps under the heading, as today.</td><td>Drawn</td></tr>
+      <tr><td>Search again, "Searching…", pulling down on a phone</td><td>The same.</td><td></td></tr>
+      <tr><td>One device as one wide tile; fewer tiles to a row for long names</td><td>No longer special: a row is always as wide as the list.</td><td></td></tr>
+      <tr><td>Hold and drag to reorder: the hint before the first move, "Swap with …", "Order saved on … Undo", "Couldn't save order", choosing two by tapping from Help, Alt with an arrow, a screen reader's actions</td><td>All kept. Rows move up and down only, which is simpler than a grid.</td><td>Drawn</td></tr>
+      <tr class="grp"><td colspan="3">Above the devices</td></tr>
+      <tr><td>The amber strip for a problem (port in use; on a computer also notifications off, or "other devices can't find this Mac")</td><td>The same, above everything.</td><td>Drawn</td></tr>
+      <tr><td>Panels for what runs or needs a look: sending, receiving, saved, waiting to be accepted, waiting for a device, interrupted, incomplete, a text. Two are shown, then "View all 3 transfers"</td><td>The same place and the same kinds, <b>drawn quietly</b>: a soft card with dark words, where today's are solid violet, green and brown. Side by side on a computer, as today.</td><td>Drawn</td></tr>
+      <tr><td>The heading reads "Next send" while a send runs</td><td>The same.</td><td>Drawn</td></tr>
+      <tr><td>An amber line that a tap puts away ("No files to send were found in that folder.")</td><td>The same, in the panels' place.</td><td></td></tr>
+      <tr class="grp"><td colspan="3">What to send</td></tr>
+      <tr><td>The cards go pale with no device ticked, with no devices, and while a send runs</td><td>The same.</td><td>Drawn</td></tr>
+      <tr><td>Files or a text shared from another app: "3 files ready to send", Review, Cancel, Share by link</td><td>The same, in the cards' place.</td><td>Drawn</td></tr>
+      <tr><td>Media on phones, Recent files on computers</td><td>The same.</td><td>Drawn</td></tr>
+      <tr><td>By link, with an ⓘ beside it that explains links</td><td>By link stays. <b>The ⓘ moves</b> to the Share by link page, which has one.</td><td>Drawn</td></tr>
+      <tr class="grp"><td colspan="3">The whole page</td></tr>
+      <tr><td>"No devices yet", Add another device, Search again, Check connection</td><td>The same, where the list would be.</td><td>Drawn</td></tr>
+      <tr><td>"Set up auto-sync" or "Auto-sync: 2 folders · Active"; hidden on a phone while a transfer's panel shows</td><td>Becomes the row at the bottom, with the same words and the same rule.</td><td>Drawn</td></tr>
+      <tr><td>Computer: files dropped anywhere on the window, with "Drop the files here to send them" over the whole window</td><td>The same.</td><td></td></tr>
+      <tr><td>Computer: a small window puts everything in one column; a wide one gives more room</td><td>The same: in a small window the list goes on top.</td><td>Drawn</td></tr>
+      <tr><td>The dark and light button, Activity, Settings</td><td>The same.</td><td>Drawn</td></tr>
+      <tr><td>English, Russian and Serbian; larger text</td><td>The same. Rows grow taller, nothing is cut.</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="today">
+  <h2>The design as it is today</h2>
+  <p class="intro">From the 38 pictures of the phone and the Mac app and from the colours in the code. I saw only the light look in pictures; the dark one I read from its colour values.</p>
+
+  <div class="two">
+    <div>
+      <h3>What works, and should stay</h3>
+      <ul>
+        <li><b>One shape language.</b> Rounded white cards, the back arrow and title in the same place, the main button at the bottom right: all 38 screens follow it.</li>
+        <li><b>States are said in words.</b> Active, Paused, Needs attention, Online, Offline: colour never carries the meaning alone.</li>
+        <li><b>Pairing needs no technical word.</b> The six digits in a big panel and the small "Here → Other" drawing explain it.</li>
+        <li><b>It is friendly.</b> Soft corners, generous buttons, plain sentences. The new look should keep that character.</li>
+      </ul>
+      <h3 style="margin-top:22px">Colours: violet has too many jobs</h3>
+      <ul>
+        <li><b>One violet does six things:</b> main buttons, links, what is selected, panels, the words on the cards and the wash behind Home. Nothing is left to stand out.</li>
+        <li><b>Even the greys are violet.</b> Text is a violet-navy and quiet text a violet-grey, so the whole app has a purple cast.</li>
+        <li><b>The lilac wash is only on Home,</b> and strongest at the bottom, right behind the main cards. Settings and every other page are flat white, so Home looks like another app.</li>
+        <li><b>Pink belongs to no system.</b> It is in one corner of the logo and in the soft red "Stop" buttons that stand beside violet ones. I think this is the "odd" you feel.</li>
+      </ul>
+      <div class="jobs">
+        <span><i style="background:#5B3BB3"></i>buttons, links, selection</span><span><i style="background:#2A224F"></i>text</span><span><i style="background:#54506B"></i>quiet text</span><span><i style="background:#CAB7FF"></i>Home's wash</span><span><i style="background:#F3EFFF"></i>selected ground</span><span><i style="background:#C24BB0"></i>logo corner</span><span><i style="background:#FFF1F1"></i>Stop buttons</span>
+      </div>
+    </div>
+    <div class="shots">
+      <figure class="shot" style="width:250px"><img src="img/android-home.jpg" alt="Home on the phone today"><figcaption>Home: a lilac wash, strongest at the bottom.</figcaption></figure>
+      <figure class="shot" style="width:250px"><img src="img/android-settings.jpg" alt="Settings on the phone today"><figcaption>Settings: flat white. The same app, a different ground.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="two flip">
+    <div>
+      <div class="crops">
+        <figure class="crop"><img src="img/now-bar.png" alt=""><figcaption>Thin lines, in the top bar and in lists.</figcaption></figure>
+        <figure class="crop"><img src="img/now-cards.png" alt="" style="object-position:center 18%"><figcaption>Pastel pictures in four different colours.</figcaption></figure>
+        <figure class="crop"><img src="img/now-devices.png" alt="" style="object-position:center 30%"><figcaption>Glossy 3D devices with a wallpaper and a shadow.</figcaption></figure>
+        <figure class="crop"><img src="img/now-pairing.png" alt="" style="object-position:right 12%"><figcaption>Half filled, half outline drawings for pairing.</figcaption></figure>
+        <figure class="crop"><img src="img/now-folders.png" alt=""><figcaption>Yellow folders.</figcaption></figure>
+        <figure class="crop"><img src="img/now-fruit.png" alt=""><figcaption>The system's emoji in Check connection.</figcaption></figure>
+      </div>
+    </div>
+    <div>
+      <h3>Icons: six ways of drawing in one app</h3>
+      <ul>
+        <li><b>You named two; there are six.</b> Each is fine alone. Together they look as if they came from different apps.</li>
+        <li><b>The glossy devices are the oldest-looking part.</b> Shine, wallpaper and drop shadow are a style of about ten years ago, and on the Mac they are shown so small that they turn into a smudge.</li>
+        <li><b>"MacBook Pro" is drawn as a desktop monitor.</b> The app knows only "Computer"; a laptop drawing would be right for most people.</li>
+        <li><b>The card pictures bring four more colours</b> (blue, purple, green, yellow) into a design that otherwise has one.</li>
+        <li><b>The fruit can stay as it is.</b> Those are pictures to compare, not icons.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="two">
+    <div>
+      <h3>Home: where things sit</h3>
+      <ul>
+        <li><b>A sixth of the phone's screen is empty,</b> between the devices and "What to send", when there are three devices. The cards you tap most sit at the very bottom.</li>
+        <li><b>Five small links stand in five places</b> (the red numbers): right of a heading, right under the devices, in the centre, at the left, right of the next heading. The eye has no one place to look for "other things I can do".</li>
+        <li><b>"Hold and drag to swap devices" stays until the first reorder.</b> Somebody who never reorders sees that line for ever.</li>
+        <li><b>Home has two headings of title size</b> ("Send to" at about 31 points, "What to send" at 25; a page title is 27 to 29). Every other page has one title. These two are only labels of a part, and they compete.</li>
+        <li><b>On the computer the two halves are out of balance.</b> The right one is full, and its dashed drop box is the largest object in the window; the left one ends at 60% and leaves the corner empty.</li>
+        <li><b>The phone has Media, the computer has Recent files,</b> so the cards form a different pattern on each: two by two here, one wide and three small there.</li>
+      </ul>
+      <h3 style="margin-top:22px">Things you did not name</h3>
+      <ul>
+        <li><b>Titles look squeezed.</b> The letters of "Check connection" and "Auto-sync folders" almost touch: the spacing between letters is pulled in by about 4%, the most that still reads, on a bold face.</li>
+        <li><b>Quiet buttons come in three looks</b> without a rule: Cancel is lilac on "Add another device" and grey on "Send text"; Stop is pink.</li>
+        <li><b>On the computer the button is far from its subject.</b> The content is a narrow column in the middle; "Add folder" sits in the window's far corner.</li>
+        <li><b>The computer's first start</b> has its two blocks low and apart, with the top half of the window empty.</li>
+        <li><b>Every card has a border and a shadow at once,</b> which makes edges a little fuzzy. One of the two is enough.</li>
+      </ul>
+    </div>
+    <div class="shots">
+      <figure class="shot" style="width:270px"><div class="ann"><img src="img/android-home.jpg" alt="Home on the phone, with notes">
+        <span class="box" style="left:4%;right:4%;top:49.4%;height:15.4%"><span>Empty: 16% of the screen</span></span>
+        <span class="pin" style="left:73%;top:15.6%">1</span><span class="pin" style="left:70%;top:38.1%">2</span><span class="pin" style="left:22%;top:42.9%">3</span><span class="pin" style="left:5%;top:47.5%">4</span><span class="pin" style="left:63%;top:66.5%">5</span></div>
+        <figcaption>Phone: the gap, and the five small links.</figcaption></figure>
+      <figure class="shot" style="width:440px"><div class="ann"><img src="img/mac-home.jpg" alt="Home on the Mac, with notes">
+        <span class="box" style="left:55%;top:52.6%;width:41%;height:44%"><span>Largest object in the window</span></span>
+        <span class="box" style="left:4%;top:76%;width:46%;height:21%"><span>Empty</span></span></div>
+        <figcaption>Computer: the drop box and the empty corner.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="colours">
+  <h2>Three colour schemes</h2>
+  <p class="intro">Each is shown light and dark, on Home and on Sending for the phone, and on Home and Auto-sync folders for the computer. In all three, colour has three jobs only: the main button, what is selected, and links. Greys are real greys. Online stays green, offline red, "needs attention" amber, so the main colour can be neither green, red nor orange.</p>
+
+  <div class="opt">
+    <div class="say">
+      <h3>Today, for comparison</h3>
+      <p>The real pictures of the app, so you can look back and forth.</p>
+    </div>
+    <div class="frames">
+      <figure class="shot" style="width:226px"><img src="img/android-home.jpg" alt=""></figure>
+      <figure class="shot" style="width:226px"><img src="img/android-sending.jpg" alt=""></figure>
+      <figure class="shot" style="width:430px"><img src="img/mac-home.jpg" alt=""></figure>
+    </div>
+  </div>
+
+  <div class="opt">
+    <div class="say">
+      <h3>Iris: today's violet, cleaned up</h3>
+      <p>Keeps the one colour no other app of this kind uses, and takes away what makes it odd: the pink, the lilac wash, and the violet in every grey.</p>
+      <p class="risk"><b>What it costs:</b> the least. The app icon, the tutorial film and the pictures in the README stay almost right. <b>The risk:</b> if it is violet itself that bothers you, this will not cure it.</p>
+      <p class="risk">Drawn with <b>Duotone</b> icons.</p>
+      <div data-swatches="iris"></div>
+    </div>
+    <div class="frames">
+      <figure class="fr" data-screen="home-phone" data-scheme="iris" data-theme="light" data-icons="duo" data-layout="2" data-z=".565"><figcaption>Home</figcaption></figure>
+      <figure class="fr" data-screen="home-phone" data-scheme="iris" data-theme="dark" data-icons="duo" data-layout="2" data-z=".565"><figcaption>Home, dark</figcaption></figure>
+      <figure class="fr" data-screen="sending" data-scheme="iris" data-theme="light" data-icons="duo" data-z=".565"><figcaption>Sending</figcaption></figure>
+      <figure class="fr" data-screen="sending" data-scheme="iris" data-theme="dark" data-icons="duo" data-z=".565"><figcaption>Sending, dark</figcaption></figure>
+      <figure class="fr" data-screen="home-win" data-scheme="iris" data-theme="light" data-icons="duo" data-layout="2" data-z=".54"><figcaption>Home on the computer</figcaption></figure>
+      <figure class="fr" data-screen="autosync" data-scheme="iris" data-theme="dark" data-icons="duo" data-z=".54"><figcaption>Auto-sync folders, dark</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="opt">
+    <div class="say">
+      <h3>Cobalt: clear blue</h3>
+      <p>The colour people already know from sharing on a phone and a computer, on a cool white ground. Calm and exact.</p>
+      <p class="risk"><b>What it costs:</b> the app icon and the tutorial film must be recoloured. <b>The risk:</b> it is the most familiar and the least your own. Apple's AirDrop and Google's Quick Share are both blue.</p>
+      <p class="risk">Drawn with <b>Line</b> icons.</p>
+      <div data-swatches="cobalt"></div>
+    </div>
+    <div class="frames">
+      <figure class="fr" data-screen="home-phone" data-scheme="cobalt" data-theme="light" data-icons="line" data-layout="2" data-z=".565"><figcaption>Home</figcaption></figure>
+      <figure class="fr" data-screen="home-phone" data-scheme="cobalt" data-theme="dark" data-icons="line" data-layout="2" data-z=".565"><figcaption>Home, dark</figcaption></figure>
+      <figure class="fr" data-screen="sending" data-scheme="cobalt" data-theme="light" data-icons="line" data-z=".565"><figcaption>Sending</figcaption></figure>
+      <figure class="fr" data-screen="sending" data-scheme="cobalt" data-theme="dark" data-icons="line" data-z=".565"><figcaption>Sending, dark</figcaption></figure>
+      <figure class="fr" data-screen="home-win" data-scheme="cobalt" data-theme="light" data-icons="line" data-layout="2" data-z=".54"><figcaption>Home on the computer</figcaption></figure>
+      <figure class="fr" data-screen="autosync" data-scheme="cobalt" data-theme="dark" data-icons="line" data-z=".54"><figcaption>Auto-sync folders, dark</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="opt">
+    <div class="say">
+      <h3>Lagoon: deep teal on warm paper</h3>
+      <p>A petrol blue-green for what you can press, on a warm, paper-like ground. The warmest of the three and the furthest from today.</p>
+      <p class="risk"><b>What it costs:</b> the app icon and the film must be recoloured. <b>The risks:</b> as far as I know LocalSend, the closest free alternative, is teal too. And teal sits next to the green of "Online": I moved that green towards leaf green and it always has its word, but judge it with your own eyes.</p>
+      <p class="risk">Drawn with <b>Solid</b> icons.</p>
+      <div data-swatches="lagoon"></div>
+    </div>
+    <div class="frames">
+      <figure class="fr" data-screen="home-phone" data-scheme="lagoon" data-theme="light" data-icons="solid" data-layout="2" data-z=".565"><figcaption>Home</figcaption></figure>
+      <figure class="fr" data-screen="home-phone" data-scheme="lagoon" data-theme="dark" data-icons="solid" data-layout="2" data-z=".565"><figcaption>Home, dark</figcaption></figure>
+      <figure class="fr" data-screen="sending" data-scheme="lagoon" data-theme="light" data-icons="solid" data-z=".565"><figcaption>Sending</figcaption></figure>
+      <figure class="fr" data-screen="sending" data-scheme="lagoon" data-theme="dark" data-icons="solid" data-z=".565"><figcaption>Sending, dark</figcaption></figure>
+      <figure class="fr" data-screen="home-win" data-scheme="lagoon" data-theme="light" data-icons="solid" data-layout="2" data-z=".54"><figcaption>Home on the computer</figcaption></figure>
+      <figure class="fr" data-screen="autosync" data-scheme="lagoon" data-theme="dark" data-icons="solid" data-z=".54"><figcaption>Auto-sync folders, dark</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="icons">
+  <h2>One way of drawing every icon</h2>
+  <p class="intro">Each thing is drawn once, on the same grid as the thin icons of the top bar, and then filled in one of three ways. So cards, devices and the top bar always match, and all take the scheme's one colour. The "computer" becomes a laptop.</p>
+  <span class="follows">These follow Colours and Light / Dark in the bar above.</span>
+  <div class="styles">
+    <div>
+      <figure class="fr" data-screen="icons" data-follow="scheme theme" data-icons="line" data-lock-icons="1" data-z=".86"></figure>
+      <h3>Line</h3>
+      <p>The top bar's thin lines, everywhere. The calmest and the easiest to keep consistent. At the size of a card it has the least character.</p>
+    </div>
+    <div>
+      <figure class="fr" data-screen="icons" data-follow="scheme theme" data-icons="duo" data-lock-icons="1" data-z=".86"></figure>
+      <h3>Duotone</h3>
+      <p>The same lines with a soft fill of the same colour. It keeps the softness of today's pictures, in one colour and not four.</p>
+    </div>
+    <div>
+      <figure class="fr" data-screen="icons" data-follow="scheme theme" data-icons="solid" data-lock-icons="1" data-z=".86"></figure>
+      <h3>Solid</h3>
+      <p>Filled shapes. The clearest from a distance and at small sizes, and the heaviest on a page with many of them.</p>
+    </div>
+  </div>
+</section>
+
+<section id="home">
+  <h2>Three layouts for Home</h2>
+  <p class="intro">In all three the small links get fixed homes. <b>Select all</b> stays in the "Send to" heading and <b>Search again</b> in the line under the devices, which also counts them, because both act on devices. <b>By link</b> stands with "What to send", as one more way to send. <b>Auto-sync</b> gets one row at the bottom that says how it stands. The drag hint stays as it is today, until the first reorder, and the ⓘ that explains links moves to the Share by link page, which has one already.</p>
+  <span class="follows">These follow Colours, Light / Dark, Icons and Content in the bar above. Try "6 devices, Russian".</span>
+
+  <div class="opt">
+    <div class="say">
+      <h3>List: devices as a list</h3>
+      <p>Each device is a row with its name, its state in words and a tick. On the computer the list becomes a column at the left that is always there, and the rest of the window is for what to send.</p>
+      <p><b>Why:</b> long names and six devices fit without shrinking or paging. The state is read in a word, not from a dot. On the phone the four cards fill what the list leaves, so there is no gap.</p>
+      <p class="risk"><b>The risk:</b> it looks the least like today. The big device pictures go.</p>
+    </div>
+    <div class="frames">
+      <figure class="fr" data-screen="home-phone" data-follow="scheme theme icons stress" data-layout="1" data-z=".74"><figcaption>Phone</figcaption></figure>
+      <figure class="fr" data-screen="home-win" data-follow="scheme theme icons stress" data-layout="1" data-z=".74"><figcaption>Computer</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="opt">
+    <div class="say">
+      <h3>Tidy: today's order, tightened</h3>
+      <p>Devices stay tiles and stay on top, the four cards follow at once and grow or shrink to fill the screen. The two headings become smaller, as labels of their part. On the computer the two halves get equal weight: the cards come first and the drop box takes what is left.</p>
+      <p><b>Why:</b> nothing has to be learned again. It cures the gap and the scattered links and changes nothing else.</p>
+      <p class="risk"><b>The risk:</b> three tiles to a row stay tight for long names. Look at "6 devices, Russian".</p>
+    </div>
+    <div class="frames">
+      <figure class="fr" data-screen="home-phone" data-follow="scheme theme icons stress" data-layout="2" data-z=".74"><figcaption>Phone</figcaption></figure>
+      <figure class="fr" data-screen="home-win" data-follow="scheme theme icons stress" data-layout="2" data-z=".74"><figcaption>Computer</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="opt">
+    <div class="say">
+      <h3>One button: choose devices, then Send</h3>
+      <p>Home on the phone is only the question "to whom?", so the devices get big tiles. One button, "Send to 2 devices", opens the choice of what to send, with sharing by link as its last line. On the computer the middle of the window is the place to drop files, with the four choices inside it.</p>
+      <p><b>Why:</b> one obvious next step for somebody who has never seen the app, and "By link" finally has a natural place.</p>
+      <p class="risk"><b>The risks:</b> one more tap for every send on the phone; for something you do many times a day, that adds up. And with only two or three devices the middle of the phone's screen stays empty.</p>
+    </div>
+    <div class="frames">
+      <figure class="fr" data-screen="home-phone" data-follow="scheme theme icons stress" data-layout="3" data-z=".74"><figcaption>Phone</figcaption></figure>
+      <figure class="fr" data-screen="home-phone" data-follow="scheme theme icons stress" data-layout="3" data-sheet="1" data-z=".74"><figcaption>After tapping Send</figcaption></figure>
+      <figure class="fr" data-screen="home-win" data-follow="scheme theme icons stress" data-layout="3" data-z=".74"><figcaption>Computer</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="mix">
+  <h2>Your mix</h2>
+  <p class="intro">Everything the bar above is set to, on four screens at once.</p>
+  <div class="frames" style="margin-bottom:34px">
+    <figure class="fr" data-screen="home-phone" data-follow="scheme theme icons layout stress" data-z=".8"><figcaption>Home</figcaption></figure>
+    <figure class="fr" data-screen="sending" data-follow="scheme theme icons" data-z=".8"><figcaption>Sending</figcaption></figure>
+    <figure class="fr" data-screen="home-win" data-follow="scheme theme icons layout stress" data-z=".8"><figcaption>Home on the computer</figcaption></figure>
+    <figure class="fr" data-screen="autosync" data-follow="scheme theme icons" data-z=".8"><figcaption>Auto-sync folders</figcaption></figure>
+  </div>
+</section>
+
+<section id="pick" style="border-top:0;padding-top:8px">
+  <div class="pick">
+    <h2>Settled, and still open</h2>
+    <p><b>Settled:</b> Cobalt colours, Line icons, the List layout, and everything in the table at the top of this page.</p>
+    <div class="cols">
+      <div>
+        <p><b>Four things change something you decided before.</b> I need your word on each.</p>
+        <ul>
+          <li><b>How many devices the phone shows.</b> On 22 December you tried a fuller grid, found it messy and went back to one row with a scroll. The list shows four rows. A list is calmer than tiles, but it is the same question.</li>
+          <li><b>The ⓘ beside "By link"</b> moves to the Share by link page.</li>
+          <li><b>"Computer" is drawn as a laptop,</b> not as a monitor.</li>
+          <li><b>The app icon, the tutorial film and the README pictures are violet.</b> With Cobalt they need recolouring, or they will not match.</li>
+        </ul>
+      </div>
+      <div>
+        <p><b>One thing I got wrong.</b> I wrote that the drag hint stays on Home for ever. It goes after the first reorder. It stays as it is.</p>
+        <p><b>Not drawn yet:</b> the other 17 pages, the iPhone and iPad, Windows, and the app icon in blue. Also not drawn: the fixes for squeezed titles, the three kinds of quiet button and the far-away button on the computer.</p>
+        <p><b>Next:</b> with your word on the four points I write the brief for building it. Nothing is built before you say so.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>Drawn on 25 December 2026 from the app's pictures in <code>designs/screenshots</code> and its colours in <code>app/lib/src/design.dart</code>. Sample names only. The Russian words are the app's own where it has them; the few new lines are close guesses, there to test the length.</footer>
+</div>
+
+<script src="schemes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

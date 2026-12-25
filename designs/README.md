@@ -1,6 +1,23 @@
 # File Syncer · designs
 
-## The current design: V03 Soft Colors (14 and 15 December 2026)
+## The look since 25 December 2026: Cobalt, line icons, a list of devices
+
+[`cobalt/index.html`](cobalt/index.html) is the page the owner chose
+it from: three colour schemes, three icon styles and three layouts of
+Home, drawn on Home and on one more screen, in light and dark, with a
+bar that mixes them. It opens on what was chosen (Cobalt, Line, List)
+and starts with Home in the states it already had. The owner then
+asked for quiet panels of transfers, which the page shows too.
+`docs/decisions.md`, "Cobalt, line icons and a list of devices", says
+what was decided, what changed an earlier decision, and what was drawn
+and not built. Only Home, the page of a transfer and Auto-sync folders
+were drawn; every other page has the new colours and icons from the
+app's palette, with no drawing of its own.
+
+## The design before it: V03 Soft Colors (14 and 15 December 2026)
+
+Everything but the colours, the pictures and Home's list still follows
+it.
 
 It is **not in this repository**: with its pictures, its interactive
 preview and its packages it is about 800 MB. It lies in the owner's

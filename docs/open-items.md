@@ -1,8 +1,44 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-22. Remove an entry when it is done or checked; add one when you
+2026-12-25. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## Cobalt, line icons and the list of devices: built, seen only in tests and painted pictures (2026-12-25)
+
+`docs/decisions.md`, "Cobalt, line icons and a list of devices".
+
+**Drawn on the page the owner chose from and not built:**
+
+- The "i" beside **By link** was to move to the page of a shared link.
+  It is still on Home: the owner was asked and did not say.
+- A computer's cards were drawn four in a row. They keep their
+  arrangement: Recent files wide over Files, Text and Folders.
+- A computer's row of auto-sync was drawn at the foot of the devices'
+  side, with **Add another device** over it. The row stands under the
+  devices and there is no such link; the devices' side has only its
+  ground.
+- The headings were drawn a little smaller. They keep their sizes.
+- Only Home, the page of a transfer and Auto-sync folders were drawn.
+  The other pages have the new colours and drawings from the palette
+  and were looked at only as painted pictures.
+
+**Still violet:** the tutorial film (`designs/video/`,
+`app/assets/tutorial/`) and its first frame, the pictures of the
+README, and `designs/redesign/assets/app-icon-1024.png`, which the film
+uses. The app's icon itself is blue on every system.
+
+**Changes an earlier decision without the owner's own word on it:** a
+phone shows four rows of devices, where the owner chose one row of
+tiles on 2026-12-22 (the entry "Two devices to a row and the ticked
+first" below describes the tiles that are gone). It is one number,
+`RecipientList.phoneRows`.
+
+**Not seen on any device:** dragging a row of the list to reorder with
+a finger and with a mouse, the list's scroll mark, a ticked row in the
+dark look, the rows at the system's largest text, the blue icon on a
+launcher, in the Dock and in the taskbar, and all of it on an iPhone,
+an iPad and Windows.
 
 ## Auto-sync on the HONOR copied nothing: Android listed every folder as empty there; a restart of the phone ended it (2026-12-24)
 

@@ -4811,3 +4811,94 @@ way:
   menus are in the app's language (`Strings.macMenu`). macOS names a
   few things itself, in its own language: the app's menu, what it adds
   to Services, Window and Help, and Enter Full Screen.
+
+## Cobalt, line icons and a list of devices (2026-12-25)
+
+The owner reopened the look of "V03 Soft Colors": "The violet and pink
+feel a bit odd to me", the pictures of the cards and of the devices
+"look old-fashioned, they don't match the colours, and they don't fit
+the thin line icons in the top bar", and Home's layout. Three colour
+schemes, three icon styles and three layouts of Home were drawn on one
+page to compare; the owner chose **Cobalt, Line and List**, and the
+same day: "Good. Implement the new design now."
+
+- **The colours are Cobalt** (`Palette` in `design.dart`): a clear
+  blue (`#1F57D6`, on a dark screen `#8DB1FF`) for links, what is on
+  and the main button, near-black ink, cool greys, and green, amber
+  and red for what went well, what needs a look and what is wrong.
+  Home's wash is all but flat. Every pair of text and ground is held
+  to 4.5 : 1 by `design_test.dart`, as before. The green of the dot of
+  a device that is there is a little deeper than drawn (`#0E9557`), so
+  that it has 3 : 1 on a ticked row.
+- **A panel of a transfer is quiet.** The owner on the solid blue
+  panels: "too heavy compared to other colors". Home's panels and the
+  big panel of the page of a transfer are a soft ground with dark
+  words: soft blue while something runs, soft green when it is saved,
+  soft amber when it needs a look. The sign, the percentage and the
+  bar are in the kind's full colour. Sending and receiving have the
+  same ground and are told apart by the arrow and the words.
+- **One hand for every picture: lines in the accent** (`line_art.dart`).
+  The pastel pictures of the cards and the glossy devices are gone;
+  the cards and the devices are drawn as the icons of the top bar are,
+  on a 24-unit grid. A shape that lies in front takes away what was
+  drawn behind it, so a drawing reads on any ground. A computer is a
+  laptop (before: a monitor); a device whose type is not known is a
+  laptop with a phone before it. A device that is not there is drawn
+  in the quiet colour.
+- **The devices are a list** (`RecipientList`): one device to a row,
+  the rows in one card with a thin line between them. A row has the
+  drawing, the name, under it whether the device is there **in a
+  word** on a phone too (before: a dot alone), when it last was and
+  what tells it from another of its name, and at its end a ring that a
+  tick fills. A chosen row has the chosen fill and its tick, and no
+  rim.
+- **A phone shows four rows.** This changes "Two devices to a row, and
+  the ticked ones first" of 2026-12-22, where the owner took a fuller
+  grid back ("A little bit messy. Too much information") and kept one
+  row of tiles with a scroll. The list was drawn with four rows and
+  the question was put to the owner twice; the answer was to build it.
+  If four is too many, it is one number
+  (`RecipientList.phoneRows`). A computer's wide window shows as many
+  rows as it has room for (`RecipientList.deskRows`, three to twelve),
+  its small window three.
+- **Nothing of Home was dropped.** The owner, when the first drawings
+  had no scroll bar: "Don't lose such things." Kept as they were: the
+  scroll mark in room of its own beside the list ("A scroll bar stands
+  beside what it scrolls"), whole rows only and "1–4 of 13", the
+  ticked ones first, **Select all** and the count, **Search again**,
+  the note about devices that are waited for, a device of version 1,
+  two devices of one name, the order of the devices with everything
+  that belongs to it, the problem strip, the panels, what another app
+  shared, the empty card, the drop of files on a computer.
+- **A lifted row and the list's edges.** A row is 56 high where a tile
+  was 126, so the band at the top and the foot of a list that scrolls
+  is three tenths of a row at the most (`RecipientList.edgeBandOf`):
+  with the old 36 the middle of the last row in view lay inside it,
+  and the list moved away under a row carried there. And the row a
+  lifted one is held over stays the one until the middle is 5 beyond
+  it (`holdMargin`): the rows touch, and half the gap, which was the
+  margin, is nothing.
+- **At very large text the pictures of the rows make way** where a
+  word of a name would be cut in two beside them. The grid had fewer
+  tiles to a row for that; a list has nothing else to give.
+- **Auto-sync is a row of its own** (`HomeSyncLine`): a quiet card
+  with its sign, its words and a chevron, at the foot of a phone's
+  Home under the cards, and under the devices on a computer. It was a
+  link under the devices since 2026-12-24. It still hides on a phone
+  while a panel shows. Where its longest word has no room the chevron
+  makes way, then the sign.
+- **A computer's wide window gives the devices' side a ground of its
+  own**, a little deeper than the page, from the window's edge to the
+  line between the devices and the cards.
+- **The app's icon is blue** on every system, and so is the mark in the
+  top bars: the same drawing on a blue square
+  (`designs/redesign/assets/app-icon.svg`, `tool/make_icons.sh`).
+
+Drawn and not built, each for a reason (`docs/open-items.md` has
+them): the "i" beside **By link** stays on Home; a computer's cards
+keep their arrangement (Recent files wide over the three); the row of
+auto-sync is not pinned to the foot of a computer's window, and there
+is no **Add another device** under a computer's list; the headings
+keep their sizes. The tutorial film and the pictures of the README
+are still violet.
+
