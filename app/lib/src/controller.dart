@@ -1889,6 +1889,21 @@ class AppController extends ChangeNotifier {
   Future<void> setRecentSquares(bool value) =>
       _save(_settings.copyWith(recentSquares: value));
 
+  /// Whether this phone ends or freezes apps that are not on its screen
+  /// until its owner changes a switch in its settings: a HONOR does
+  /// (`docs/lessons.md`). Set at the start.
+  bool stopsApps = false;
+
+  /// Whether [stopsApps] matters here: the phone is to receive while the
+  /// app is closed.
+  bool get mayBeStopped => stopsApps && settings.background;
+
+  /// The page that says how to keep the app running was opened.
+  Future<void> sawKeepRunning() async {
+    if (settings.keepRunningSeen) return;
+    await _save(_settings.copyWith(keepRunningSeen: true));
+  }
+
   /// Which look this device shows: the system's, or one that stays. It is
   /// saved here alone; the frame of the window takes it too, where the
   /// system draws one.

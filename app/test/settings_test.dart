@@ -143,6 +143,22 @@ void main() {
     expect((await store.load()).activityThumbnails, isTrue);
   });
 
+  test(
+    'what keeps the app running on a HONOR is told until it was seen',
+    () async {
+      expect((await store.load()).keepRunningSeen, isFalse);
+      await store.save(
+        const Settings(folder: '/x').copyWith(keepRunningSeen: true),
+      );
+      await store.save((await store.load()).copyWith(askFirst: true));
+      expect((await store.load()).keepRunningSeen, isTrue);
+      store.file.writeAsStringSync(
+        '{"id":"a1","name":"PC","folder":"/x","keepRunningSeen":"yes"}',
+      );
+      expect((await store.load()).keepRunningSeen, isFalse);
+    },
+  );
+
   test('Recent files as squares: a list until the user chooses, saved and '
       'loaded, and a list for a file that says nothing or nonsense', () async {
     expect(const Settings(folder: '/x').recentSquares, isFalse);

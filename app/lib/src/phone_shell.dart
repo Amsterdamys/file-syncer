@@ -162,6 +162,18 @@ const String kDocumentsRoot = '/content';
 Future<String> phoneDeviceName() async =>
     await phoneChannel.invokeMethod<String>('deviceName') ?? '';
 
+/// Who made the phone, as Android says it, e.g. "HONOR"; empty where it
+/// is not told.
+Future<String> phoneMaker() async {
+  try {
+    return await phoneChannel.invokeMethod<String>('maker') ?? '';
+  } on PlatformException {
+    return '';
+  } on MissingPluginException {
+    return '';
+  }
+}
+
 /// The real path of a document the user picked, so it can be sent from
 /// where it is instead of being copied first; `null` when it has none.
 ///

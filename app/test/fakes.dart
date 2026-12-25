@@ -911,6 +911,13 @@ class FakeApp extends AppController {
   }
 
   @override
+  Future<void> sawKeepRunning() async {
+    calls.add('sawKeepRunning');
+    current = current.copyWith(keepRunningSeen: true);
+    notifyListeners();
+  }
+
+  @override
   Future<void> setRecentSquares(bool value) async {
     calls.add('setRecentSquares $value');
     current = current.copyWith(recentSquares: value);

@@ -6,6 +6,7 @@ import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
+import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
@@ -81,6 +82,43 @@ void main() {
 
   List<String> ids() => [for (final p in homePanelsOf(app, send)) p.id];
   HomePanelView only() => homePanelsOf(app, send).single;
+
+  group('a phone that stops apps in the background (HONOR)', () {
+    setUp(() {
+      app.stopsApps = true;
+      send.rows = [
+        const DeviceChoice(
+          SavedDevice(id: 'mac1', name: 'MacBook Pro'),
+          found: true,
+          chosen: false,
+        ),
+      ];
+    });
+
+    test('Home says once how to keep File Syncer running', () async {
+      expect(ids(), ['keep-running']);
+      expect(only().title, 'Keep File Syncer running');
+      expect(only().meta, 'HONOR phones stop apps in the background.');
+      await app.sawKeepRunning();
+      expect(ids(), isEmpty);
+    });
+
+    test('not on another phone, not before a device is added, not where '
+        'it receives only while it is open, and not beside news', () {
+      app.stopsApps = false;
+      expect(ids(), isEmpty);
+      app.stopsApps = true;
+      final rows = send.rows;
+      send.rows = [];
+      expect(ids(), isEmpty);
+      send.rows = rows;
+      app.current = app.current.copyWith(background: false);
+      expect(ids(), isEmpty);
+      app.current = app.current.copyWith(background: true);
+      send.activeView = going([under('MacBook Pro')]);
+      expect(ids(), isNot(contains('keep-running')));
+    });
+  });
 
   group('what the panels say', () {
     test('nothing runs: no panel', () {

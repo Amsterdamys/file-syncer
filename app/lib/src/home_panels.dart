@@ -8,6 +8,7 @@ import 'arrival_page.dart';
 import 'circle_screens.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'keep_running.dart';
 import 'link_page.dart' show linkState, linkWhy;
 import 'link_share.dart';
 import 'parts.dart' show HitSlack;
@@ -97,7 +98,9 @@ int unsentCount(SendView view) {
 /// files that come in, a send that needs the other device's yes, a send
 /// that ended with something unsent, an arrival that did not all come,
 /// the sends that wait for their devices, and an arrival that went well
-/// for as long as the app keeps it (`AppController.resultStays`).
+/// for as long as the app keeps it (`AppController.resultStays`). On a
+/// phone that stops apps, and with nothing else to say, how to keep this
+/// one running (`keep-running`), until it was opened.
 ///
 /// A send or an arrival that went well leaves nothing here. [stopWaiting]
 /// asks whether to give up what waits, where its page cannot be opened.
@@ -110,6 +113,7 @@ List<HomePanelView> homePanelsOf(
   AppController app,
   SendController send, {
   VoidCallback? stopWaiting,
+  VoidCallback? keepRunning,
   SyncHome? sync,
 }) {
   final s = app.strings;
@@ -404,6 +408,23 @@ List<HomePanelView> homePanelsOf(
       ),
     );
   }
+  // Once, and only while there is no news.
+  if (panels.isEmpty &&
+      app.mayBeStopped &&
+      !app.settings.keepRunningSeen &&
+      send.recipients.isNotEmpty) {
+    panels.add(
+      HomePanelView(
+        id: 'keep-running',
+        title: s.keepRunningTitle,
+        meta: s.keepRunningMeta,
+        tone: PanelTone.held,
+        symbol: Symbol.alert,
+        onOpen: keepRunning,
+        hint: s.keepRunningHow,
+      ),
+    );
+  }
   return panels;
 }
 
@@ -579,6 +600,7 @@ class _HomePanelsState extends State<HomePanels> {
       widget.app,
       widget.send,
       stopWaiting: _stopWaiting,
+      keepRunning: () => unawaited(KeepRunningPage.open(context, widget.app)),
       sync: sync,
     );
     _count(all.any((panel) => panel.counts));

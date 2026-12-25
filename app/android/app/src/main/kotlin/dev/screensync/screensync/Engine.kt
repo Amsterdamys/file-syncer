@@ -72,6 +72,7 @@ object Engine {
     private fun handle(app: Context, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "deviceName" -> result.success(deviceName(app))
+            "maker" -> result.success(Build.MANUFACTURER ?: "")
             "pickFiles" -> activity?.pickFiles(result) ?: result.success(emptyList<Any>())
             "pickMedia" -> activity?.pickMedia(result) ?: result.success(emptyList<Any>())
             "pickFolder" -> activity?.pickFolder(

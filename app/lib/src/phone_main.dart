@@ -115,6 +115,8 @@ Future<void> phoneMain() async {
     folderUsable: (folder) async =>
         await shell.sdk() < 30 || canReceiveInto(folder),
     updates: true,
+    // Seen on a HONOR (2026-12-23); others may do the same.
+    stopsApps: (await phoneMaker()).toLowerCase() == 'honor',
   );
 }
 
@@ -166,6 +168,7 @@ Future<void> _run({
   FutureOr<bool> Function(String folder)? folderUsable,
   bool updates = false,
   bool canSync = true,
+  bool stopsApps = false,
 }) async {
   final temp = await getTemporaryDirectory();
   // Copies of picked documents that an earlier run didn't get to delete.
@@ -200,6 +203,7 @@ Future<void> _run({
     keepAwake: awake.receiving,
     log: log,
   );
+  app.stopsApps = stopsApps;
   app.journal = journal;
   attachJournal(
     app.events,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'activity_privacy.dart';
 import 'logs_page.dart';
 
@@ -14,6 +16,7 @@ import 'device_art.dart';
 import 'device_type_page.dart';
 import 'file_names.dart';
 import 'joiner.dart';
+import 'keep_running.dart';
 import 'l10n.dart';
 import 'phone_shell.dart';
 import 'prefs_parts.dart';
@@ -521,6 +524,16 @@ class _SettingsBodyState extends State<SettingsBody> {
           ],
         ),
         PrefsNote(settings.background ? s.phoneNoteBackground : s.phoneNote),
+        if (app.mayBeStopped)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: PrefsLink(
+              key: const ValueKey('receiving-keep-running'),
+              label: s.keepRunningTitle,
+              after: Symbol.arrowRight,
+              onPressed: () => unawaited(KeepRunningPage.open(context, app)),
+            ),
+          ),
       ],
     ];
   }

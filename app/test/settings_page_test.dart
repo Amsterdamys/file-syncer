@@ -918,6 +918,25 @@ void main() {
       expect(key('receiving-after'), findsNothing);
     });
 
+    testWidgets('on a phone that stops apps, Receiving leads to how File '
+        'Syncer is kept running, while it receives when closed', (
+      tester,
+    ) async {
+      await pump(tester, On.android);
+      await go(tester, SettingsTab.receiving);
+      expect(key('receiving-keep-running'), findsNothing);
+      app.stopsApps = true;
+      app.set();
+      await tester.pump();
+      await tap(tester, key('receiving-keep-running'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open App launch'), findsOneWidget);
+      await tap(tester, key('keep-running-done'));
+      await tester.pumpAndSettle();
+      await tap(tester, key('receiving-background'));
+      expect(key('receiving-keep-running'), findsNothing);
+    });
+
     testWidgets('with notifications off, the top of Receiving says what '
         'that costs, on an amber ground', (tester) async {
       await pump(tester, On.android);

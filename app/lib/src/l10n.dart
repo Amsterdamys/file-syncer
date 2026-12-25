@@ -1284,6 +1284,9 @@ abstract class Strings {
   /// with a line under it.
   List<(String, String)> get syncSteps;
 
+  /// The three steps of [keepRunningTitle], in the settings of a HONOR.
+  List<(String, String)> get keepRunningSteps;
+
   /// The line of Home that opens **Auto-sync folders**: with no folder
   /// yet, and with [standing], how the folders stand ("3 folders · Up to
   /// date").
@@ -1605,6 +1608,21 @@ abstract class Strings {
 
   /// **Show in folder** on a phone that has no app for it.
   String get cantShowFolder;
+
+  /// How to keep the app from being stopped by the phone.
+  String get keepRunningTitle;
+
+  /// Under [keepRunningTitle], on Home of a HONOR phone.
+  String get keepRunningMeta;
+
+  /// What a tap on the panel does, for a screen reader.
+  String get keepRunningHow;
+
+  /// What [keepRunningTitle] is about.
+  String get keepRunningText;
+
+  /// Under the steps of [keepRunningTitle].
+  String get keepRunningNames;
   String get selectFileHint;
   String get viewActivity;
   String get helpActivityText;
@@ -3239,6 +3257,15 @@ class _En extends Strings {
     ),
   ];
   @override
+  List<(String, String)> get keepRunningSteps => const [
+    ('Open App launch', 'In the phone’s settings: Apps → App launch.'),
+    ('Find File Syncer', 'Turn off Manage automatically.'),
+    (
+      'Leave all three switches on',
+      'Auto-launch, Secondary launch and Run in background. Then tap OK.',
+    ),
+  ];
+  @override
   String get syncHomeSetUp => 'Set up auto-sync';
   @override
   String syncHomeLine(String standing) => 'Auto-sync: $standing';
@@ -3913,6 +3940,17 @@ class _En extends Strings {
       'The file couldn’t be opened from here. It is still at the location shown above.';
   @override
   String get cantShowFolder => 'This phone has no app that opens folders.';
+  @override
+  String get keepRunningTitle => 'Keep File Syncer running';
+  @override
+  String get keepRunningMeta => 'HONOR phones stop apps in the background.';
+  @override
+  String get keepRunningHow => 'Show how';
+  @override
+  String get keepRunningText =>
+      'This phone stops apps that are not on the screen. File Syncer then receives nothing, and auto-sync waits. One switch in the phone’s settings changes that.';
+  @override
+  String get keepRunningNames => 'The names may differ a little on your phone.';
   @override
   String get selectFileHint => 'Select a file to see it here.';
   @override
@@ -5696,6 +5734,18 @@ class _Ru extends Strings {
     ),
   ];
   @override
+  List<(String, String)> get keepRunningSteps => const [
+    (
+      'Откройте «Запуск приложений»',
+      'В настройках телефона: Приложения → Запуск приложений.',
+    ),
+    ('Найдите File Syncer', 'Выключите автоматическое управление.'),
+    (
+      'Оставьте включёнными все три переключателя',
+      'Автозапуск, косвенный запуск и работа в фоне. Затем нажмите OK.',
+    ),
+  ];
+  @override
   String get syncHomeSetUp => 'Настроить автокопирование';
   @override
   String syncHomeLine(String standing) => 'Автокопирование: $standing';
@@ -6380,6 +6430,19 @@ class _Ru extends Strings {
   @override
   String get cantShowFolder =>
       'На этом телефоне нет приложения, которое открывает папки.';
+  @override
+  String get keepRunningTitle => 'Чтобы File Syncer не закрывался';
+  @override
+  String get keepRunningMeta =>
+      'Телефоны HONOR останавливают приложения в фоне.';
+  @override
+  String get keepRunningHow => 'Показать, как';
+  @override
+  String get keepRunningText =>
+      'Этот телефон останавливает приложения, которых нет на экране. Тогда File Syncer ничего не принимает, а автокопирование ждёт. Это меняет один переключатель в настройках телефона.';
+  @override
+  String get keepRunningNames =>
+      'На вашем телефоне названия могут немного отличаться.';
   @override
   String get selectFileHint => 'Выберите файл, чтобы увидеть его здесь.';
   @override
@@ -8161,6 +8224,18 @@ class _Sr extends Strings {
     ),
   ];
   @override
+  List<(String, String)> get keepRunningSteps => const [
+    (
+      'Otvorite „Pokretanje aplikacija“',
+      'U podešavanjima telefona: Aplikacije → Pokretanje aplikacija.',
+    ),
+    ('Pronađite File Syncer', 'Isključite automatsko upravljanje.'),
+    (
+      'Ostavite uključena sva tri prekidača',
+      'Automatsko pokretanje, sekundarno pokretanje i rad u pozadini. Zatim dodirnite OK.',
+    ),
+  ];
+  @override
   String get syncHomeSetUp => 'Podesite automatsko kopiranje';
   @override
   String syncHomeLine(String standing) => 'Automatsko kopiranje: $standing';
@@ -8841,6 +8916,19 @@ class _Sr extends Strings {
   @override
   String get cantShowFolder =>
       'Na ovom telefonu nema aplikacije koja otvara fascikle.';
+  @override
+  String get keepRunningTitle => 'Da se File Syncer ne gasi';
+  @override
+  String get keepRunningMeta =>
+      'HONOR telefoni zaustavljaju aplikacije u pozadini.';
+  @override
+  String get keepRunningHow => 'Prikaži kako';
+  @override
+  String get keepRunningText =>
+      'Ovaj telefon zaustavlja aplikacije koje nisu na ekranu. File Syncer tada ništa ne prima, a automatsko kopiranje čeka. To menja jedan prekidač u podešavanjima telefona.';
+  @override
+  String get keepRunningNames =>
+      'Nazivi na vašem telefonu mogu malo da se razlikuju.';
   @override
   String get selectFileHint => 'Izaberite fajl da ga vidite ovde.';
   @override

@@ -73,6 +73,7 @@ class Settings {
     this.showOnReceive = false,
     this.activityThumbnails = true,
     this.recentSquares = false,
+    this.keepRunningSeen = false,
     this.targets = const [],
     this.language,
     this.background = true,
@@ -119,6 +120,10 @@ class Settings {
 
   /// **Recent files** shows the files as squares, not one under the other.
   final bool recentSquares;
+
+  /// On a phone that stops apps in the background: its owner opened the
+  /// page that says how to keep this one running, and Home says it no more.
+  final bool keepRunningSeen;
 
   /// The devices this one sends to, in the order they were chosen in;
   /// none before the first choice. Only the user chooses them: a device
@@ -187,6 +192,7 @@ class Settings {
     bool? showOnReceive,
     bool? activityThumbnails,
     bool? recentSquares,
+    bool? keepRunningSeen,
     // The one device to send to, in place of all that were chosen.
     SavedDevice? target,
     // Every device to send to; an empty list chooses none.
@@ -214,6 +220,7 @@ class Settings {
     showOnReceive: showOnReceive ?? this.showOnReceive,
     activityThumbnails: activityThumbnails ?? this.activityThumbnails,
     recentSquares: recentSquares ?? this.recentSquares,
+    keepRunningSeen: keepRunningSeen ?? this.keepRunningSeen,
     targets: targets ?? (target != null ? [target] : this.targets),
     language: identical(language, _keep) ? this.language : language as String?,
     background: background ?? this.background,
@@ -352,6 +359,7 @@ class SettingsStore {
           ? activityThumbnails
           : true,
       recentSquares: recentSquares is bool ? recentSquares : false,
+      keepRunningSeen: map['keepRunningSeen'] == true,
       targets: targets,
       language: language is String && language.isNotEmpty ? language : null,
       background: canBackground && (background is bool ? background : true),
@@ -406,6 +414,7 @@ class SettingsStore {
       'showOnReceive': s.showOnReceive,
       'activityThumbnails': s.activityThumbnails,
       'recentSquares': s.recentSquares,
+      'keepRunningSeen': s.keepRunningSeen,
       // The first one also as a version from before the list reads
       // it: that version then still has its device.
       if (s.target != null) 'target': s.target!.toJson(),
