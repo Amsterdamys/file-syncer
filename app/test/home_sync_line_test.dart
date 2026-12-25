@@ -8,6 +8,7 @@ import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/sync_manager.dart';
 import 'package:screensync/src/sync_pages.dart';
 import 'package:screensync/src/sync_parts.dart';
@@ -27,9 +28,11 @@ List<DeviceChoice> rows(int count) => [
     ),
 ];
 
-/// The line of Home that opens **Auto-sync folders**: what tells File
+/// The row of Home that opens **Auto-sync folders**: what tells File
 /// Syncer from the others had no way in from Home, only from the
 /// settings (the critique of 2026-12-24, and the owner's word that day).
+/// Since 2026-12-25 it is a row of its own, at the foot of a phone's
+/// Home.
 void main() {
   setUpAll(fit.loadWordFont);
 
@@ -77,21 +80,28 @@ void main() {
     return bench;
   }
 
+  /// The colour of the row's words.
   Color colourOf(WidgetTester tester) => tester
-      .widget<TextButton>(
-        find.descendant(
-          of: find.byKey(line),
-          matching: find.byType(TextButton),
-        ),
+      .widget<Text>(
+        find.descendant(of: find.byKey(line), matching: find.byType(Text)),
       )
       .style!
-      .foregroundColor!
-      .resolve({})!;
+      .color!;
+
+  /// The colour of the sign before them.
+  Color signOf(WidgetTester tester) => tester
+      .widget<SymbolIcon>(
+        find
+            .descendant(of: find.byKey(line), matching: find.byType(SymbolIcon))
+            .first,
+      )
+      .color!;
 
   for (final system in [On.android, On.mac]) {
     testWidgets('with no folder yet it offers to set auto-sync up, in the '
-        'accent, under the devices and over What to send; a press opens '
-        'the first folder (${system.name})', (tester) async {
+        'accent: a row at the foot of a phone\'s Home, under the cards, and '
+        'under the devices on a computer; a press opens the first folder '
+        '(${system.name})', (tester) async {
       await home(tester, system);
       expect(find.byKey(line), findsOneWidget);
       expect(
@@ -111,10 +121,11 @@ void main() {
       );
       if (system == On.android) {
         expect(
-          at.bottom,
-          lessThanOrEqualTo(tester.getRect(find.byType(SendActions)).top),
+          at.top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(SendActions)).bottom),
         );
       }
+      expect(signOf(tester), Palette.light.accent);
       await tester.tap(find.byKey(line));
       await tester.pumpAndSettle();
       expect(find.byType(SyncEditorPage), findsOneWidget);
@@ -133,7 +144,8 @@ void main() {
         ],
       );
       expect(find.text('Auto-sync: 2 folders · Active'), findsOneWidget);
-      expect(colourOf(tester), Palette.light.muted);
+      expect(colourOf(tester), Palette.light.ink);
+      expect(signOf(tester), Palette.light.accent);
       await tester.tap(find.byKey(line));
       await tester.pumpAndSettle();
       expect(find.byType(SyncListPage), findsOneWidget);
@@ -152,10 +164,10 @@ void main() {
         find.text('Auto-sync: 1 folder · Needs attention'),
         findsOneWidget,
       );
-      // The warning that words on Home's wash are written in: deeper
-      // than the one of a card.
-      expect(colourOf(tester), Palette.light.warningOnWash);
-      expect(Palette.light.warningOnWash, isNot(Palette.light.warning));
+      // The row is a card: the warning of a card, on its words and on
+      // its sign.
+      expect(colourOf(tester), Palette.light.warning);
+      expect(signOf(tester), Palette.light.warning);
     });
   }
 
@@ -212,52 +224,55 @@ void main() {
     expect(find.byKey(line), findsNothing);
   });
 
-  testWidgets('the devices give the line none of their room: with it the '
-      'grid is as high as without it, also at a size where two rows only '
-      'just fit', (tester) async {
-    for (final high in [829.0, 835.0, 840.0, 873.0]) {
+  testWidgets('on a phone of the usual height the cards give the row none '
+      'of their room: with it they are as large as without it, and the '
+      'list of devices is what gives way', (tester) async {
+    for (final high in [829.0, 840.0, 873.0]) {
       final size = Size(411, high);
       await home(tester, On.iphone, devices: 6, size: size, wordFont: true);
-      final without = tester.getSize(
-        find.byKey(const ValueKey('recipients-grid')),
-      );
+      final without = tester.getSize(find.byType(SendActions));
       await tester.pumpWidget(const SizedBox());
       await home(tester, On.android, devices: 6, size: size, wordFont: true);
       expect(
-        tester.getSize(find.byKey(const ValueKey('recipients-grid'))),
+        tester.getSize(find.byType(SendActions)),
         without,
         reason: 'at $high',
       );
       expect(find.byKey(line), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     }
   });
 
-  testWidgets('a finger has 48 of it: it is drawn 40 high and answers 4 '
-      'under and over', (tester) async {
+  testWidgets('a finger has all of it: the row is 48 high or more, and a '
+      'tap near its edge opens the folders', (tester) async {
     await home(tester, On.android);
-    final at = tester.getRect(
-      find.descendant(of: find.byKey(line), matching: find.byType(TextButton)),
-    );
-    expect(at.height, 40);
-    await tester.tapAt(Offset(at.center.dx, at.bottom + 3));
+    final at = tester.getRect(find.byKey(line));
+    expect(at.height, greaterThanOrEqualTo(48));
+    await tester.tapAt(Offset(at.right - 6, at.bottom - 3));
     await tester.pumpAndSettle();
     expect(find.byType(SyncEditorPage), findsOneWidget);
   });
 
-  testWidgets('with twelve devices a phone still shows two rows of them '
-      'over the line, and the cards stay at the foot', (tester) async {
+  testWidgets('with twelve devices a phone shows four rows of them, the '
+      'cards under the list, and the row of auto-sync at the foot', (
+    tester,
+  ) async {
     const size = Size(396, 840);
     await home(tester, On.android, devices: 12, size: size, wordFont: true);
     expect(tester.takeException(), isNull);
-    expect(find.text('1–6 of 12'), findsOneWidget);
-    expect(find.text('Device 5').hitTestable(), findsOneWidget);
-    expect(tester.getRect(find.byType(SendActions)).bottom, size.height - 13);
-    await fit.reachable(tester, find.byKey(line), size, 'the line');
+    expect(find.text('1–4 of 12'), findsOneWidget);
+    expect(find.text('Device 3').hitTestable(), findsOneWidget);
+    expect(find.text('Device 4').hitTestable(), findsNothing);
+    final cards = tester.getRect(find.byType(SendActions));
+    final row = tester.getRect(find.byKey(line));
+    expect(row.top, greaterThan(cards.bottom));
+    expect(row.bottom, size.height - 13);
+    await fit.reachable(tester, find.byKey(line), size, 'the row');
   });
 
-  testWidgets('a phone as large as a Pixel 8, with its bars, shows six '
-      'devices in two rows with the hint about their order and the line', (
+  testWidgets('a phone as large as a Pixel 8, with its bars, shows four of '
+      'six devices with the hint about their order, the cards and the row', (
     tester,
   ) async {
     // 1080 by 2400 at 2.625, less the emulator's bars (132 and 65 of its
@@ -266,22 +281,23 @@ void main() {
     const size = Size(411, 829);
     await home(tester, On.android, devices: 6, size: size, wordFont: true);
     expect(tester.takeException(), isNull);
-    expect(find.text('Device 5').hitTestable(), findsOneWidget);
-    expect(find.textContaining('of 6'), findsNothing);
-    await fit.reachable(tester, find.byKey(line), size, 'the line');
+    expect(find.text('Device 3').hitTestable(), findsOneWidget);
+    expect(find.text('1–4 of 6'), findsOneWidget);
+    await fit.reachable(tester, find.byKey(line), size, 'the row');
   });
 
-  testWidgets('on a low phone a row of devices, the line and all the cards '
-      'are in view at once: the page does not scroll', (tester) async {
+  testWidgets('on a low phone the list gives way to fewer rows, and the '
+      'devices, all the cards and the row are in view at once: the page '
+      'does not scroll', (tester) async {
     const size = Size(375, 667);
     await home(tester, On.android, devices: 12, size: size, wordFont: true);
     expect(tester.takeException(), isNull);
-    expect(find.text('1–3 of 12'), findsOneWidget);
+    expect(find.text('1–2 of 12'), findsOneWidget);
     final page = tester
         .state<ScrollableState>(find.byType(Scrollable).first)
         .position;
     expect(page.maxScrollExtent, 0);
-    await fit.reachable(tester, find.byKey(line), size, 'the line');
+    await fit.reachable(tester, find.byKey(line), size, 'the row');
     await fit.reachable(tester, find.text('Folders'), size, 'Folders');
   });
 

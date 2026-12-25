@@ -540,14 +540,25 @@ void main() {
         ),
     ];
 
-    for (final (size, shape) in [
-      (smallest, 'in one row under the devices'),
-      (usual, 'in one row beside the devices'),
-      (const Size(1190, 735), 'in one row beside the devices'),
+    /// What the line under the devices says is in view: "1–6 of 12".
+    String rangeOf(WidgetTester tester) =>
+        tester.widget<HomeLink>(find.byKey(const ValueKey('range'))).label;
+
+    // A small window shows three rows of the list; a wide one as many as
+    // it has room for.
+    for (final (size, shape, first, last) in [
+      (smallest, 'in one row under the devices', '1–3 of 12', '10–12 of 12'),
+      (usual, 'in one row beside the devices', '1–6 of 12', '7–12 of 12'),
+      (
+        const Size(1190, 735),
+        'in one row beside the devices',
+        '1–7 of 12',
+        '6–12 of 12',
+      ),
     ]) {
       testWidgets('at ${size.width.toInt()} × ${size.height.toInt()} with '
-          'twelve devices: three rows of two show and the rest scrolls '
-          'inside the grid, the three cards of a computer (Files, Text, '
+          'twelve devices: the list shows $first and the rest scrolls '
+          'inside it, the three cards of a computer (Files, Text, '
           'Folders; no Media) stand $shape and do not move, and the window '
           'does not scroll', (tester) async {
         app.current = app.current.copyWith(target: phone);
@@ -556,7 +567,7 @@ void main() {
         send.rows = twelve();
         await pump(tester, size: size, wordFont: true);
         expect(tester.takeException(), isNull);
-        expect(find.text('1–6 of 12'), findsOneWidget);
+        expect(rangeOf(tester), first);
         expect(homePage(tester).maxScrollExtent, 0);
         expect(find.byKey(const ValueKey('action-media')), findsNothing);
         expect(find.text('Media'), findsNothing);
@@ -597,7 +608,7 @@ void main() {
           const Offset(0, -500),
         );
         await tester.pumpAndSettle();
-        expect(find.text('7–12 of 12'), findsOneWidget);
+        expect(rangeOf(tester), last);
         expect(find.text('Device 11').hitTestable(), findsOneWidget);
         expect([
           for (final name in ['file', 'text', 'folder']) card(name),
@@ -663,7 +674,7 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.byType(HomePanel), findsNWidgets(2));
-      expect(find.text('1–2 of 12'), findsOneWidget);
+      expect(rangeOf(tester), '1–1 of 12');
       final cards = tester.getRect(find.byType(SendActions));
       expect(cards.bottom, lessThanOrEqualTo(smallest.height));
       expect(homePage(tester).maxScrollExtent, 0);
@@ -673,16 +684,16 @@ void main() {
       );
     });
 
-    testWidgets('a window too low for three rows of devices: the grid '
-        'gives way to two, the cards stay at the foot, and the window does '
-        'not scroll', (tester) async {
+    testWidgets('a window too low for three rows of devices: the list '
+        'gives way to fewer, the cards stay at the foot, and the window '
+        'does not scroll', (tester) async {
       app.current = app.current.copyWith(target: phone);
       send.rows = twelve();
-      const low = Size(420, 470);
+      const low = Size(420, 400);
       await pump(tester, size: low, wordFont: true);
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.text('1–4 of 12'), findsOneWidget);
+      expect(rangeOf(tester), '1–2 of 12');
       expect(homePage(tester).maxScrollExtent, 0);
       final cards = tester.getRect(find.byType(SendActions));
       expect(cards.bottom, closeTo(low.height - 12, 0.5));
@@ -702,12 +713,14 @@ void main() {
         progress: const Transfer(done: 1000, total: 4000),
       );
       await pump(tester, wordFont: true);
+      // Six rows up.
+      final row = tester.getSize(find.byKey(const ValueKey('d0'))).height;
       await tester.drag(
         find.byKey(const ValueKey('recipients-grid')),
-        const Offset(0, -500),
+        Offset(0, -6 * row),
       );
       await tester.pumpAndSettle();
-      expect(find.text('7–12 of 12'), findsOneWidget);
+      expect(rangeOf(tester), '7–10 of 12');
       final list = tester.state(find.byType(RecipientList));
       for (final size in [smallest, const Size(1190, 735), usual]) {
         sized(tester, size);
@@ -722,7 +735,7 @@ void main() {
         expect(find.text('2 selected'), findsOneWidget);
         expect(find.byType(HomePanel), findsOneWidget);
       }
-      expect(find.text('7–12 of 12'), findsOneWidget);
+      expect(rangeOf(tester), '7–10 of 12');
     });
 
     testWidgets('maximized, home is centred and at most 1100 wide; the bar '

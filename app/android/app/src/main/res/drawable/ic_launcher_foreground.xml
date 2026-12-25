@@ -31,8 +31,8 @@
                         android:startY="66"
                         android:endX="208"
                         android:endY="154.35"
-                        android:startColor="#69DDD5FF"
-                        android:endColor="#0FEBBDFF" />
+                        android:startColor="#69D5E3FF"
+                        android:endColor="#0FBDD4FF" />
                 </aapt:attr>
             </path>
             <path
@@ -51,7 +51,7 @@
             android:strokeLineJoin="round" />
         <path
             android:pathData="M154,97 l16,16 l-16,16"
-            android:strokeColor="#FFF2CFFF"
+            android:strokeColor="#FFBFD4FF"
             android:strokeWidth="9"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />

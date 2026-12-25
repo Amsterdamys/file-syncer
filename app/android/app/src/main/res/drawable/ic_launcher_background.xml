@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon, the ground: the indigo-to-pink gradient and the faint route
+<!-- Launcher icon, the ground: the blue gradient and the faint route
      lines of designs/redesign/assets/app-icon.svg. The gradient runs across the
      middle 72 dp, the part a launcher shows; the lines keep the artwork's 256
      grid and are drawn out to the edges of the canvas. -->
@@ -17,10 +17,10 @@
                 android:startY="18"
                 android:endX="81.36"
                 android:endY="90">
-                <item android:offset="0" android:color="#FF332C97" />
-                <item android:offset="0.46" android:color="#FF6843CE" />
-                <item android:offset="0.79" android:color="#FFA242BE" />
-                <item android:offset="1" android:color="#FFD34C99" />
+                <item android:offset="0" android:color="#FF3472F2" />
+                <item android:offset="0.46" android:color="#FF2462E3" />
+                <item android:offset="0.79" android:color="#FF1A4DC4" />
+                <item android:offset="1" android:color="#FF163FA8" />
             </gradient>
         </aapt:attr>
     </path>

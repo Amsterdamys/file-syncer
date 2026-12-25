@@ -40,91 +40,56 @@ double _windowWidth(BuildContext context) => MediaQuery.sizeOf(context).width;
 /// A phone screen this narrow has tighter cards.
 const double _narrow = 345;
 
-/// How a tile is laid out and how large its parts are, as the design
-/// "V03 Soft Colors" has them: a phone's tile with the picture over the
-/// name and a mark in each upper corner, or a computer's with the picture
-/// at the left of the words.
+/// How large the parts of a device's row are: a line drawing of its
+/// type, its name with what is to be known about it under the name, and
+/// at the end the ring that a tick fills. A phone and a computer have the
+/// same row, in their own sizes.
 class TileStyle {
   const TileStyle({
     required this.desktop,
     required this.name,
     required this.presence,
-    required this.seen,
     required this.padX,
-    required this.padTop,
-    required this.padBottom,
     required this.gap,
     required this.cell,
-    required this.radius,
-    this.corner = 9,
-    this.mark = 21,
-    this.dot = 10,
-    this.picture = 44,
-    this.pictureGap = 8,
-    this.pictureShare = 0.72,
-    this.pictureMost = 81,
+    required this.picture,
+    required this.pictureGap,
+    this.padY = 6,
+    this.mark = 22,
+    this.dot = 8,
+    this.radius = 13,
   });
 
-  /// The style of a list of [count] devices under [panels] of Home's
-  /// panels.
+  /// The style of a list under [panels] of Home's panels.
   factory TileStyle.of(
     BuildContext context, {
     required bool desktop,
-    int count = 4,
     int panels = 0,
   }) {
     if (!desktop) {
-      if (panels > 0) {
-        // The tiles are lower while something runs above them.
-        return TileStyle(
-          desktop: false,
-          name: 14,
-          presence: 12.75,
-          seen: 12,
-          padX: 3,
-          padTop: 15,
-          padBottom: 8,
-          gap: 0,
-          cell: panels > 1 ? 86 : 93,
-          radius: 16,
-          corner: 7,
-          mark: 15,
-          dot: 9,
-        );
-      }
-      final few = count <= 3;
       return TileStyle(
         desktop: false,
-        name: 14,
-        presence: 12.75,
-        seen: 12,
-        padX: 3,
-        padTop: few ? 26 : 22,
-        padBottom: few ? 17 : 10,
-        gap: 3,
-        cell: few ? 146 : 126,
-        radius: Tide.deviceRadius,
-        pictureShare: few ? 0.8 : 0.72,
-        pictureMost: few ? 93 : 81,
+        name: 15,
+        presence: 13,
+        padX: 14,
+        gap: 2,
+        // A little lower while something runs above the list.
+        cell: panels > 0 ? 52 : 56,
+        picture: 42,
+        pictureGap: 11,
       );
     }
     final window = _windowWidth(context);
     if (window >= kDeskBroad) {
-      return TileStyle(
+      return const TileStyle(
         desktop: true,
-        name: 16,
-        presence: 14,
-        seen: 12.5,
-        padX: 13,
-        padTop: 5,
-        padBottom: 5,
-        gap: 5,
-        cell: panels > 0 ? 94 : 102,
-        radius: Tide.deviceRadius,
-        mark: 21,
-        dot: 6.5,
-        picture: 60,
-        pictureGap: 11,
+        name: 15.5,
+        presence: 13.5,
+        padX: 14,
+        gap: 2,
+        cell: 56,
+        picture: 45,
+        pictureGap: 12,
       );
     }
     final wide = window >= kDeskWide;
@@ -132,88 +97,95 @@ class TileStyle {
       desktop: true,
       name: 14,
       presence: 12.75,
-      seen: wide ? 12 : 11.5,
-      padX: wide ? 9 : 8,
-      padTop: wide ? 5 : 3,
-      padBottom: wide ? 5 : 3,
-      gap: wide ? 3 : 1,
-      cell: wide ? (panels > 0 ? 82 : 88) : 66,
-      radius: Tide.deviceRadius,
-      mark: 21,
-      dot: 6.5,
-      picture: wide ? 44 : 38,
+      padX: 12,
+      // A small window's rows are lower: less air over and under.
+      padY: wide ? 6 : 5,
+      gap: 1,
+      cell: wide ? 50 : 48,
+      picture: 39,
+      pictureGap: 10,
     );
   }
 
   final bool desktop;
   final double name;
-  final double presence;
-  final double seen;
-  final double padX;
-  final double padTop;
-  final double padBottom;
 
-  /// Between the lines of a tile.
+  /// The size of what stands under the name.
+  final double presence;
+
+  /// The room before the picture and after the ring.
+  final double padX;
+  final double padY;
+
+  /// Between the name and the line under it.
   final double gap;
 
-  /// How high the design has the tile; larger text makes it higher.
+  /// How high the design has the row; larger text makes it higher.
   final double cell;
-  final double radius;
 
-  /// A phone's two upper corners: how far in from the edges each stands,
-  /// the side of the corner, and of the dot in the left one. On a
-  /// computer [mark] is the side of the tick and [dot] that of the dot
-  /// before **Online**.
-  final double corner;
+  /// The side of the ring at the row's end, and of the dot before
+  /// **Online**.
   final double mark;
   final double dot;
 
-  /// A computer's picture: how wide, and the room after it.
+  /// The corners of a row that is drawn by itself: lifted, or with the
+  /// keyboard's ring.
+  final double radius;
+
+  /// The box of the picture: how wide (the drawing is two thirds of it),
+  /// and the room after it.
   final double picture;
   final double pictureGap;
-
-  /// A phone's picture: its share of the tile's width, and the most it is
-  /// wide.
-  final double pictureShare;
-  final double pictureMost;
 
   /// The room after the dot before **Online**.
   static const double dotGap = 5;
 
-  /// How far in from a computer's tile's corner the tick stands, and the
-  /// room a chosen tile's name leaves for it.
-  static const double markInset = 6;
-  static const double markRoom = 18;
-
-  /// The least a phone's picture is high.
-  static const double pictureLeast = 22;
+  /// The room before the ring at the row's end.
+  static const double markGap = 10;
 
   TextStyle nameStyle(Color color) => TextStyle(
     fontSize: name,
-    height: 18 / 14,
+    height: 1.25,
     fontWeight: FontWeight.w600,
-    letterSpacing: -0.35,
+    letterSpacing: -0.3,
     color: color,
   );
 
   TextStyle presenceStyle(Color color) => TextStyle(
     fontSize: presence,
-    height: 16 / 12.75,
+    height: 1.25,
     fontWeight: FontWeight.w500,
-    letterSpacing: -0.12,
+    letterSpacing: -0.1,
     color: color,
   );
 
   TextStyle seenStyle(Color color) => TextStyle(
-    fontSize: seen,
-    height: 14 / 12,
-    letterSpacing: -0.12,
+    fontSize: presence,
+    height: 1.25,
+    letterSpacing: -0.1,
     color: color,
   );
 
-  /// The room the words of a tile [width] wide have.
+  /// The room the words of a row [width] wide have.
   double room(double width) =>
-      width - 2 * padX - 2 - (desktop ? picture + pictureGap : 0);
+      width - 2 * padX - picture - pictureGap - markGap - mark;
+
+  /// The same row without its picture: for text so large that a word
+  /// would be cut in two beside it.
+  TileStyle withoutPicture() => TileStyle(
+    desktop: desktop,
+    name: name,
+    presence: presence,
+    padX: padX,
+    padY: padY,
+    gap: gap,
+    cell: cell,
+    mark: mark,
+    dot: dot,
+    radius: radius,
+    picture: 0,
+    pictureGap: 0,
+  );
 }
 
 /// What a tile says: the device's name, whether it is there, when it last
@@ -268,25 +240,6 @@ class TileWords {
 
   /// Everything, for a screen reader.
   late final String label;
-
-  /// What stands under the name on a phone, where no word says whether
-  /// the device is there: when it was last there, or what is wrong.
-  String? get under => outdated ? presence : seen;
-
-  /// Every text that must not have a word cut in two, with its size.
-  Iterable<(String, TextStyle)> texts(TileStyle style) {
-    const ink = Color(0xFF000000);
-    return [
-      (name, style.nameStyle(ink)),
-      if (style.desktop || outdated)
-        (
-          presence,
-          style.desktop ? style.presenceStyle(ink) : style.seenStyle(ink),
-        ),
-      if (seen case final seen?) (seen, style.seenStyle(ink)),
-      if (sameName) (tail, style.seenStyle(ink)),
-    ];
-  }
 }
 
 double _height(
@@ -312,132 +265,106 @@ double _height(
   return height;
 }
 
-/// How high the lines of the tiles of one grid are, so that every tile
-/// has them at the same place: the name (one line or two), what tells
-/// two devices of one name apart, and what stands under the name.
-class TileSlots {
-  const TileSlots({this.name = 18, this.tail = 0, this.under = 14});
+/// What stands after a part of the line under a name, before the next.
+const String _sep = '·';
 
-  /// Measured for [words] in tiles [width] wide.
-  factory TileSlots.of(
-    BuildContext context,
-    List<TileWords> words,
-    TileStyle style,
-    double width,
-  ) {
-    const ink = Color(0xFF000000);
-    final room = style.room(width);
-    var name = 0.0;
-    var tail = 0.0;
-    // A phone keeps the line under the name also where nothing stands
-    // on it: the names of a row then stand on one line.
-    var under = style.desktop
-        ? 0.0
-        : _height(context, ' ', style.seenStyle(ink), room);
-    for (final tile in words) {
-      name = math.max(
-        name,
-        _height(context, tile.name, style.nameStyle(ink), room, maxLines: 2),
-      );
-      if (tile.sameName) {
-        tail = math.max(
-          tail,
-          _height(context, tile.tail, style.seenStyle(ink), room),
-        );
-      }
-      final said = style.desktop ? tile.seen : tile.under;
-      if (said != null) {
-        under = math.max(
-          under,
-          _height(context, said, style.seenStyle(ink), room),
-        );
-      }
-    }
-    return TileSlots(
-      name: name.ceilToDouble(),
-      tail: tail.ceilToDouble(),
-      under: under.ceilToDouble(),
+/// The room between two parts of the line under a name.
+const double _partGap = 5;
+
+/// How high the line under a name is in [room]: its parts (whether the
+/// device is there, when it last was, what tells it from another of its
+/// name) stand beside each other while they have room, and go on in a
+/// next line as wholes where they have not; a part that is wider than
+/// the room is broken as any words. It is counted as it is laid out
+/// ([RecipientTile]), a little on the careful side.
+double _underHeight(
+  BuildContext context,
+  TileWords words,
+  TileStyle style,
+  double room,
+) {
+  const ink = Color(0xFF000000);
+  final parts = <(String, TextStyle, double)>[
+    (
+      words.presence,
+      style.presenceStyle(ink),
+      words.outdated ? 0 : style.dot + TileStyle.dotGap,
+    ),
+    if (words.seen case final seen?) ('$_sep $seen', style.seenStyle(ink), 0),
+    if (words.sameName) ('$_sep ${words.tail}', style.seenStyle(ink), 0),
+  ];
+  var height = 0.0;
+  var lineWidth = 0.0;
+  var lineHeight = 0.0;
+  for (final (text, textStyle, lead) in parts) {
+    final wide = math.min(
+      room,
+      lead + textWidths(context, text, textStyle).line.ceilToDouble() + 2,
     );
+    final high = _height(context, text, textStyle, room - lead - 2);
+    if (lineWidth > 0 && lineWidth + _partGap + wide > room) {
+      height += lineHeight;
+      lineWidth = 0;
+      lineHeight = 0;
+    }
+    lineWidth += (lineWidth > 0 ? _partGap : 0) + wide;
+    lineHeight = math.max(lineHeight, high);
   }
-
-  final double name;
-  final double tail;
-  final double under;
+  return height + lineHeight;
 }
 
-/// How high a tile [width] wide has to be for [words], with [slots].
+/// How high a row [width] wide has to be for [words]: its name (two
+/// lines at the most) and the line under it.
 double _tileNeed(
   BuildContext context,
   TileWords words,
   TileStyle style,
-  TileSlots slots,
   double width,
 ) {
-  if (!style.desktop) {
-    return style.padTop +
-        TileStyle.pictureLeast +
-        style.gap +
-        slots.name +
-        (slots.tail > 0 ? style.gap + slots.tail : 0) +
-        style.gap +
-        slots.under +
-        style.padBottom +
-        2;
-  }
   const ink = Color(0xFF000000);
   final room = style.room(width);
-  // As a ticked tile has it, with the tick beside the name: a tick does
-  // not make the tiles higher.
-  var height = _height(
-    context,
-    words.name,
-    style.nameStyle(ink),
-    room - TileStyle.markRoom,
-    maxLines: 2,
-  );
-  if (words.sameName) height += 1 + slots.tail;
-  height +=
+  return style.padY * 2 +
+      _height(context, words.name, style.nameStyle(ink), room, maxLines: 2) +
       style.gap +
-      _height(
-        context,
-        words.presence,
-        style.presenceStyle(ink),
-        room - (words.outdated ? 0 : style.dot + TileStyle.dotGap),
-      );
-  if (words.seen case final seen?) {
-    height += 2 + _height(context, seen, style.seenStyle(ink), room);
-  }
-  return height + style.padTop + style.padBottom + 2;
+      _underHeight(context, words, style, room) +
+      2;
 }
 
-/// The devices to send to, as home shows them (the design's
-/// `.recipients`): the heading with how many are ticked and **Select
-/// all**, one tile for each device with the picture of its type, and
-/// under them a quiet line with how many are there and **Search again**.
-/// Ticks apply at once ([SendController.toggle]).
+/// The devices to send to, as home shows them: the heading with how many
+/// are ticked and **Select all**, a list with one row for each device,
+/// and under it a quiet line with how many are there and **Search
+/// again**. Ticks apply at once ([SendController.toggle]).
 ///
-/// A phone has tiles with the picture over the name, three to a row (one
-/// or two devices share the row), and shows two rows; a computer
-/// ([desktop]) has two to a row, the picture at the left, and shows
-/// three. While [panels] stand above, the tiles are lower, and a
-/// computer's small window shows fewer rows. More devices than show
-/// scroll inside the grid, a row at a time, and the line under it says
-/// which are in view; a tap on that goes to the next ones, or from the
-/// last back to the first. Larger text makes the tiles higher, and fewer
-/// to a row where a word would not fit.
+/// The rows lie in one card, one under the other with a thin line
+/// between them (the owner chose the list on 2026-12-25, in place of the
+/// tiles that stood two and three to a row: `docs/decisions.md`, "Cobalt,
+/// line icons and a list of devices"). A row has the line drawing of the
+/// device's type, its name, under the name whether it is there, when it
+/// last was and what tells it from another of the same name, and at its
+/// end a ring that a tick fills.
 ///
-/// In a place of a set height (Home gives it one) the grid gives way
+/// A phone shows four rows at the most; a computer ([desktop]) as many as
+/// its window has room for, and in its small window three, two under one
+/// of Home's [panels] and one under two. More devices than show scroll
+/// inside the list, a row at a time; its scroll bar stands beside it, in
+/// room of its own that is there whether the list scrolls or not; and
+/// the line under it says which are in view: a tap on that goes to the
+/// next ones, or from the last back to the first. Larger text makes the
+/// rows higher.
+///
+/// In a place of a set height (Home gives it one) the list gives way
 /// first: it shows fewer rows, down to one, before anything else is cut
 /// ([FitColumn]).
 ///
 /// With two devices or more the user gives them an order of their own by
-/// exchanging two (the design "Device order"): a finger holds a tile
+/// exchanging two (the design "Device order"): a finger holds a row
 /// until it lifts ([liftAfter]) and drags it onto another, a mouse drags
-/// it at once; or two tiles are tapped one after the other
-/// ([SendController.reordering]); or Alt and an arrow exchange the tile
-/// that has the keyboard with its neighbour. A line under the grid says
+/// it at once; or two rows are tapped one after the other
+/// ([SendController.reordering]); or Alt and an arrow exchange the row
+/// that has the keyboard with its neighbour. A line under the list says
 /// what is going on, offers **Undo** after a move, and says when the
 /// order could not be saved. The ticks are never touched by any of it.
+///
 /// The words of a device's name that must not be cut in two: those that
 /// are not codes. A code has a digit, a hyphen, a line, a dot or a slash
 /// in it, or more than 12 letters ("DESKTOP-4F2K9QZ", "5G").
@@ -473,9 +400,23 @@ class RecipientList extends StatefulWidget {
   /// auto-sync.
   final Widget? under;
 
-  /// The room the grid keeps above and below its tiles inside what
-  /// scrolls, for what a tile draws around itself.
-  static const double gridPad = 3;
+  /// The room the list keeps above and below its rows inside what
+  /// scrolls: none, the rows fill their card.
+  static const double gridPad = 0;
+
+  /// The corners of the card the rows lie in.
+  static const double cardRadius = 16;
+
+  /// How many rows a phone shows at the most.
+  static const int phoneRows = 4;
+
+  /// How many rows a computer's wide window [height] high shows at the
+  /// most, each [cell] high: as many as fit beside what stands over and
+  /// under the list (the bar, the heading, the lines under the list, and
+  /// Home's [panels] when there are any), three at the least and twelve
+  /// at the most.
+  static int deskRows(double height, double cell, {int panels = 0}) =>
+      ((height - 310 - (panels > 0 ? 100 : 0)) / cell).floor().clamp(3, 12);
 
   /// The room at the end of the list, on a computer, that belongs to the
   /// grid's scroll bar alone. It is there whether the grid scrolls or not,
@@ -487,9 +428,19 @@ class RecipientList extends StatefulWidget {
   /// that moves before that scrolls.
   static const Duration liftAfter = Duration(milliseconds: 650);
 
-  /// A lifted tile held this near the top or the foot of a grid that
-  /// scrolls moves the grid.
+  /// A lifted row held this near the top or the foot of a list that
+  /// scrolls moves the list; less where the rows are low ([edgeBandOf]).
   static const double edgeBand = 36;
+
+  /// The band for rows [cell] high: three tenths of a row at the most,
+  /// so that the middle of the first and of the last row in view is
+  /// outside it, and a row can be carried onto either without the list
+  /// moving away under it.
+  static double edgeBandOf(double cell) => math.min(edgeBand, cell * 0.3);
+
+  /// How far beyond its place the middle of a lifted row may go before
+  /// the row it is held over is given up.
+  static const double holdMargin = 5;
 
   /// How long **Undo** is offered after a move, and how long where the
   /// system says the user needs more time.
@@ -531,8 +482,9 @@ class _Drag {
 
 /// How far outside a place the dashed rim is drawn that marks where the
 /// lifted tile would land: as far as the grid keeps free around its
-/// tiles ([RecipientList.gridPad]).
-const double kSlotRim = 3;
+/// tiles ([RecipientList.gridPad]). In a list the rows touch: the rim lies
+/// inside the place.
+const double kSlotRim = -3;
 
 /// A tile on its way to the place the lifted tile left, or back home:
 /// how far from its own place it is drawn, from where to where.
@@ -780,8 +732,9 @@ class _RecipientListState extends State<RecipientList>
   /// are those of the grid as it stood when the tile lifted, wherever
   /// the tiles are drawn meanwhile: a tile that has gone to the free
   /// place is still found at its own. And it stays the one until the
-  /// middle is clearly out of its place (half the gap beyond it), so
-  /// that a hand resting on an edge does not send it back and forth.
+  /// middle is clearly out of its place ([RecipientList.holdMargin]
+  /// beyond it: the rows of the list touch, so half the gap is nothing),
+  /// so that a hand resting on an edge does not send it back and forth.
   String? _targetOf(_Drag drag) {
     final middle = _liftedAt(drag) + Offset(_tileW / 2, _cell / 2);
     final held = drag.target;
@@ -796,7 +749,7 @@ class _RecipientListState extends State<RecipientList>
       if (index >= 0 &&
           (pane.localToGlobal(Offset.zero) & pane.size).contains(middle) &&
           (_place(index) & Size(_tileW, _cell))
-              .inflate(_gap / 2)
+              .inflate(math.max(_gap / 2, RecipientList.holdMargin))
               .contains(wrap.globalToLocal(middle))) {
         return held;
       }
@@ -928,7 +881,7 @@ class _RecipientListState extends State<RecipientList>
     if (!_scroll.hasClients || pane is! RenderBox || !pane.hasSize) return;
     final box = pane.localToGlobal(Offset.zero) & pane.size;
     if (!box.contains(drag.pointer)) return;
-    const band = RecipientList.edgeBand;
+    final band = RecipientList.edgeBandOf(_cell);
     final y = drag.pointer.dy;
     var by = 0.0;
     if (y < box.top + band) {
@@ -963,7 +916,6 @@ class _RecipientListState extends State<RecipientList>
       s: tile.s,
       words: tile.words,
       style: tile.style,
-      slots: tile.slots,
       width: tile.width,
       height: tile.height,
       onTap: null,
@@ -1430,12 +1382,7 @@ class _RecipientListState extends State<RecipientList>
       );
     }
 
-    final style = TileStyle.of(
-      context,
-      desktop: desktop,
-      count: n,
-      panels: panels,
-    );
+    var style = TileStyle.of(context, desktop: desktop, panels: panels);
     final now = send.now();
     final names = <String, int>{};
     for (final row in rows) {
@@ -1445,51 +1392,56 @@ class _RecipientListState extends State<RecipientList>
       for (final row in rows)
         TileWords(row, s, now: now, sameName: names[row.device.name]! > 1),
     ];
-    final broad = desktop && window >= kDeskBroad;
-    final gap = desktop ? (broad ? 14.0 : (compact ? 8.0 : 11.0)) : 9.0;
-    // As many to a row as the design has, fewer where a word of a tile
-    // would be cut in two at this text size. Below three, the codes in a
-    // device's name have no say ([nameWords]): a name can be one long
-    // code ("DESKTOP-…"), and one such name would else put every device
-    // in a row of its own. A code that has no room is cut.
-    var cols = math.min(n, desktop ? 2 : 3);
-    double tileWidth(int cols) =>
-        ((width - (cols - 1) * gap) / cols).floorToDouble();
-    bool fits(int cols) {
-      final room = style.room(tileWidth(cols));
+    // The rows touch: one under the other in their card.
+    const gap = 0.0;
+    const cols = 1;
+    final tileW = width;
+    // Where a word of a row would be cut in two at this text size, the
+    // pictures make way for the words. The codes in a device's name have
+    // no say ([nameWords]): a name can be one long code ("DESKTOP-…"),
+    // and a code that has no room is cut.
+    bool wordsWhole(TileStyle style) {
+      const ink = Color(0xFF000000);
+      final room = style.room(tileW);
       for (final tile in words) {
-        for (final (text, textStyle) in tile.texts(style)) {
-          final name = identical(text, tile.name);
-          final words = name && cols <= 2 ? nameWords(text) : text;
-          if (words.isEmpty) continue;
-          final extra =
-              desktop && identical(text, tile.presence) && !tile.outdated
-              ? style.dot + TileStyle.dotGap
-              : 0.0;
-          if (!wordsFit(context, words, textStyle, room - extra)) return false;
+        final name = nameWords(tile.name);
+        if (name.isNotEmpty &&
+            !wordsFit(context, name, style.nameStyle(ink), room)) {
+          return false;
+        }
+        final dot = tile.outdated ? 0.0 : style.dot + TileStyle.dotGap;
+        if (!wordsFit(
+          context,
+          tile.presence,
+          style.presenceStyle(ink),
+          room - dot,
+        )) {
+          return false;
         }
       }
       return true;
     }
 
-    while (cols > 1 && !fits(cols)) {
-      cols--;
-    }
-    final tileW = tileWidth(cols);
-    final slots = TileSlots.of(context, words, style, tileW);
-    // The design's height; larger text makes a tile as high as its words
-    // need.
+    if (!wordsWhole(style)) style = style.withoutPicture();
+    // The design's height; larger text makes a row as high as its words
+    // need, and every row as high as the highest.
     var cell = style.cell;
     for (final tile in words) {
-      cell = math.max(cell, _tileNeed(context, tile, style, slots, tileW));
+      cell = math.max(cell, _tileNeed(context, tile, style, tileW));
     }
     cell = cell.ceilToDouble();
-    // How many rows show at the most: two on a phone; three on a
-    // computer, and in its small window two under one panel and one
-    // under two.
+    // How many rows show at the most: four on a phone; on a computer as
+    // many as there is room for, and in its small window three, two
+    // under one panel and one under two.
     final mostRows = !desktop
-        ? 2
-        : (!compact || panels == 0 ? 3 : (panels > 1 ? 1 : 2));
+        ? RecipientList.phoneRows
+        : (!compact
+              ? RecipientList.deskRows(
+                  MediaQuery.sizeOf(context).height,
+                  cell,
+                  panels: panels,
+                )
+              : (panels == 0 ? 3 : (panels > 1 ? 1 : 2)));
     final totalRows = (n / cols).ceil();
     final step = cell + gap;
     if (step != _rowStep && _firstRow > 0 && _scroll.hasClients) {
@@ -1532,7 +1484,7 @@ class _RecipientListState extends State<RecipientList>
           s: s,
           words: words[i],
           style: style,
-          slots: slots,
+          last: i == n - 1,
           width: tileW,
           height: cell,
           // An outdated device is not ticked; one ticked from before can
@@ -1587,6 +1539,33 @@ class _RecipientListState extends State<RecipientList>
     );
     const pad = RecipientList.gridPad;
     double viewport(int rows) => rows * cell + (rows - 1) * gap + 2 * pad;
+    // The card the rows lie in: as wide as they are, so that on a
+    // computer the room of the scroll bar stays outside it. What scrolls
+    // is cut at its rounded corners.
+    final corners = BorderRadius.circular(RecipientList.cardRadius);
+    Widget card(Widget child) => Align(
+      alignment: AlignmentDirectional.topStart,
+      heightFactor: 1,
+      child: SizedBox(
+        width: tileW,
+        child: DecoratedBox(
+          key: const ValueKey('recipients-card'),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: corners,
+            boxShadow: p.shade,
+          ),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: corners,
+              border: Border.all(color: p.line),
+            ),
+            child: ClipRRect(borderRadius: corners, child: child),
+          ),
+        ),
+      ),
+    );
     // The rows that show are settled when the grid is laid out, by the
     // room it is given then.
     final grid = LayoutBuilder(
@@ -1603,19 +1582,17 @@ class _RecipientListState extends State<RecipientList>
             explicitChildNodes: true,
             child: KeyedSubtree(
               key: const ValueKey('recipients-grid'),
-              child: tiles,
+              child: card(tiles),
             ),
           );
         }
-        final scroller = SingleChildScrollView(
-          controller: _scroll,
-          physics: RowSnapPhysics(cell + gap),
-          padding: EdgeInsets.only(
-            top: pad,
-            bottom: pad,
-            right: desktop ? RecipientList.lane : 0,
+        final scroller = card(
+          SingleChildScrollView(
+            controller: _scroll,
+            physics: RowSnapPhysics(cell + gap),
+            padding: const EdgeInsets.symmetric(vertical: pad),
+            child: tiles,
           ),
-          child: tiles,
         );
         return Semantics(
           container: true,
@@ -1636,8 +1613,9 @@ class _RecipientListState extends State<RecipientList>
                           child: scroller,
                         ),
                       ),
-                      // The design's quiet mark of where the grid is, in
-                      // the gutter beside it.
+                      // The quiet mark of where the list is, in the
+                      // gutter beside it: a place of its own, never over
+                      // the rows.
                       PositionedDirectional(
                         end: -9,
                         top: 8,
@@ -2380,7 +2358,7 @@ class RecipientTile extends StatefulWidget {
     required this.width,
     required this.height,
     required this.onTap,
-    this.slots = const TileSlots(),
+    this.last = false,
     this.reorder,
     this.lifted = false,
   }) : super(
@@ -2403,8 +2381,8 @@ class RecipientTile extends StatefulWidget {
   final TileWords words;
   final TileStyle style;
 
-  /// How high its lines are, the same in every tile of the grid.
-  final TileSlots slots;
+  /// Whether it is the last row of the list: no line under it.
+  final bool last;
   final double width;
   final double height;
   final VoidCallback? onTap;
@@ -2460,191 +2438,122 @@ class _RecipientTileState extends State<RecipientTile> {
   /// Whether the device is known not to be there: its dot is a ring.
   bool get _away => !widget.choice.online && !widget.choice.outdated;
 
-  /// The tick of a chosen tile, [side] wide.
-  Widget _mark(Palette p, double side) => Container(
-    key: const ValueKey('tile-mark'),
-    width: side,
-    height: side,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(color: p.selection, shape: BoxShape.circle),
-    child: SymbolIcon(Symbol.check, size: side * 0.72, color: p.onAccent),
-  );
-
-  Widget _phone(Palette p, Color dotColor) {
-    final choice = widget.choice;
-    final words = widget.words;
-    final style = widget.style;
-    final slots = widget.slots;
-    final away = !choice.online || choice.outdated;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            style.padX,
-            style.padTop,
-            style.padX,
-            style.padBottom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: style.gap,
-            children: [
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) => Center(
-                    child: DeviceArt(
-                      choice.type,
-                      away: away,
-                      width: math.max(
-                        0,
-                        [
-                          widget.width * style.pictureShare,
-                          style.pictureMost,
-                          box.maxWidth,
-                          box.maxHeight * 1.5,
-                        ].reduce(math.min),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: slots.name,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Text(
-                    words.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: style.nameStyle(p.ink),
-                  ),
-                ),
-              ),
-              if (slots.tail > 0)
-                SizedBox(
-                  height: slots.tail,
-                  child: words.sameName
-                      ? Text(
-                          words.tail,
-                          textAlign: TextAlign.center,
-                          style: style.seenStyle(p.muted),
-                        )
-                      : null,
-                ),
-              SizedBox(
-                height: slots.under,
-                child: switch (words.under) {
-                  final under? => Text(
-                    under,
-                    key: const ValueKey('tile-seen'),
-                    textAlign: TextAlign.center,
-                    style: style.seenStyle(
-                      choice.outdated ? p.warning : p.muted,
-                    ),
-                  ),
-                  null => null,
-                },
-              ),
-            ],
-          ),
+  /// What stands at the row's end, [side] wide: the tick of a chosen
+  /// device, an empty ring where a tap would tick it, and nothing for a
+  /// device that cannot be ticked.
+  Widget _mark(Palette p, double side) {
+    if (widget.choice.chosen) {
+      return Container(
+        key: const ValueKey('tile-mark'),
+        width: side,
+        height: side,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: p.selection, shape: BoxShape.circle),
+        child: SymbolIcon(Symbol.check, size: side * 0.72, color: p.onAccent),
+      );
+    }
+    if (!widget.choice.selectable) return SizedBox.square(dimension: side);
+    return Container(
+      key: const ValueKey('tile-ring'),
+      width: side,
+      height: side,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Color.lerp(p.muted, p.surface, 0.35)!,
+          width: 1.5,
         ),
-        // The two corners: whether it is there, and whether it is chosen.
-        PositionedDirectional(
-          top: style.corner,
-          start: style.corner,
-          width: style.mark,
-          height: style.mark,
-          child: Center(
-            child: _dot(dotColor, style.dot, ring: true, hollow: _away),
-          ),
-        ),
-        if (choice.chosen)
-          PositionedDirectional(
-            top: style.corner,
-            end: style.corner,
-            child: _mark(p, style.mark),
-          ),
-      ],
+      ),
     );
   }
 
-  Widget _desk(Palette p, Color dotColor, Color presenceColor) {
+  /// The row: the drawing, the name with what is known about the device
+  /// under it, and the ring.
+  Widget _row(Palette p, Color dotColor, Color presenceColor) {
     final choice = widget.choice;
     final words = widget.words;
     final style = widget.style;
     final away = !choice.online || choice.outdated;
+    Widget part(Widget text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$_sep ', style: style.seenStyle(p.muted)),
+        Flexible(child: text),
+      ],
+    );
     final copy = Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          // The tick's room.
-          padding: EdgeInsetsDirectional.only(end: TileStyle.markRoom),
-          child: Text(
-            words.name,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: style.nameStyle(p.ink),
-          ),
+        Text(
+          words.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: style.nameStyle(p.ink),
         ),
-        if (words.sameName)
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Text(words.tail, style: style.seenStyle(p.muted)),
-          ),
         SizedBox(height: style.gap),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        Wrap(
+          spacing: _partGap,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (!choice.outdated) ...[
-              _dot(dotColor, style.dot, hollow: _away),
-              const SizedBox(width: TileStyle.dotGap),
-            ],
-            Flexible(
-              child: Text(
-                words.presence,
-                style: style.presenceStyle(presenceColor),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!choice.outdated) ...[
+                  _dot(dotColor, style.dot, hollow: _away),
+                  const SizedBox(width: TileStyle.dotGap),
+                ],
+                Flexible(
+                  child: Text(
+                    words.presence,
+                    style: style.presenceStyle(presenceColor),
+                  ),
+                ),
+              ],
             ),
+            if (words.seen case final seen?)
+              part(
+                Text(
+                  seen,
+                  key: const ValueKey('tile-seen'),
+                  style: style.seenStyle(p.muted),
+                ),
+              ),
+            if (words.sameName)
+              part(Text(words.tail, style: style.seenStyle(p.muted))),
           ],
         ),
-        if (words.seen case final seen?)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              seen,
-              key: const ValueKey('tile-seen'),
-              style: style.seenStyle(p.muted),
-            ),
-          ),
       ],
     );
     return Stack(
       fit: StackFit.expand,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            style.padX,
-            style.padTop,
-            style.padX,
-            style.padBottom,
+          padding: EdgeInsets.symmetric(
+            horizontal: style.padX,
+            vertical: style.padY,
           ),
           child: Row(
             children: [
-              DeviceArt(choice.type, away: away, width: style.picture),
-              SizedBox(width: style.pictureGap),
+              if (style.picture > 0) ...[
+                DeviceArt(choice.type, away: away, width: style.picture),
+                SizedBox(width: style.pictureGap),
+              ],
               Expanded(child: copy),
+              const SizedBox(width: TileStyle.markGap),
+              _mark(p, style.mark),
             ],
           ),
         ),
-        if (choice.chosen)
+        // The thin line between two rows of the card.
+        if (!widget.last && !widget.lifted)
           PositionedDirectional(
-            top: TileStyle.markInset,
-            end: TileStyle.markInset,
-            child: _mark(p, style.mark),
+            start: 0,
+            end: 0,
+            bottom: 0,
+            height: 1,
+            child: ColoredBox(key: const ValueKey('tile-line'), color: p.line),
           ),
       ],
     );
@@ -2675,24 +2584,26 @@ class _RecipientTileState extends State<RecipientTile> {
       dotColor = p.offlineDot;
     }
     final reorder = widget.reorder;
-    // Where the lifted tile would go: the violet rim, on any tile.
+    // Where the lifted row would go: the rim in the accent, on any row.
     final target = reorder?.target ?? false;
     final picked = reorder?.picked ?? false;
-    // The first of two tiles tapped to exchange has a dashed rim in
-    // place of any other, so that it reads on a chosen tile too.
-    final Color edge = picked
-        ? p.selection.withValues(alpha: 0)
-        : ring
-        ? p.ink
-        : (chosen || target
-              ? p.selection
-              : (_hover && !off
-                    ? Color.lerp(p.selection, p.surface, 0.5)!
-                    : p.line));
+    // A row lies in its card without a rim of its own: its tick and its
+    // fill say that it is chosen. A rim is drawn for the keyboard, for
+    // the row a lifted one is held over, and round the lifted one. The
+    // first of two rows tapped to exchange has a dashed one.
+    final Color? edge = picked
+        ? null
+        : (ring ? p.ink : (target || widget.lifted ? p.selection : null));
+    final radius = widget.lifted ? style.radius : 0.0;
+    final ground = chosen
+        ? p.chosen
+        : (_hover && !off
+              ? List.filled(2, Color.lerp(p.surface, p.tint, 0.55)!)
+              : [p.surface, p.surface]);
     final tile = DecoratedBox(
       decoration: widget.lifted
           ? BoxDecoration(
-              borderRadius: BorderRadius.circular(style.radius),
+              borderRadius: BorderRadius.circular(radius),
               boxShadow: [
                 BoxShadow(
                   color: p.selection.withValues(alpha: 0.28),
@@ -2701,31 +2612,21 @@ class _RecipientTileState extends State<RecipientTile> {
                 ),
               ],
             )
-          : (target
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(style.radius),
-                    boxShadow: [
-                      BoxShadow(
-                        color: p.selection.withValues(alpha: 0.3),
-                        spreadRadius: 3,
-                      ),
-                    ],
-                  )
-                : Tide.shadowOf(p, style.radius)),
+          : const BoxDecoration(),
       child: CustomPaint(
         key: const ValueKey('tile-surface'),
         painter: SoftPainter(
-          fill: chosen ? p.chosen : [p.surface, p.surface],
+          fill: ground,
           degrees: 40,
-          radius: style.radius,
+          radius: radius,
           border: edge,
-          borderWidth: picked ? 0 : (chosen || ring || target ? 3 : 1),
+          borderWidth: 2,
         ),
         foregroundPainter: picked
             ? _DashedBorder(
                 color: p.selection,
                 radius: style.radius,
-                width: 3,
+                width: 2,
                 dash: 7,
                 space: 6,
               )
@@ -2733,18 +2634,14 @@ class _RecipientTileState extends State<RecipientTile> {
         child: Material(
           type: MaterialType.transparency,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(style.radius),
+            borderRadius: BorderRadius.circular(radius),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onTap,
             onHover: (over) => setState(() => _hover = over),
             onFocusChange: (focused) => setState(() => _focused = focused),
-            child: ExcludeSemantics(
-              child: style.desktop
-                  ? _desk(p, dotColor, presenceColor)
-                  : _phone(p, dotColor),
-            ),
+            child: ExcludeSemantics(child: _row(p, dotColor, presenceColor)),
           ),
         ),
       ),
@@ -2891,8 +2788,8 @@ class _RecipientTileState extends State<RecipientTile> {
                   key: const ValueKey('drop-slot'),
                   painter: _DashedBorder(
                     color: Palette.of(context).selection,
-                    radius: widget.style.radius + kSlotRim,
-                    width: 3,
+                    radius: widget.style.radius,
+                    width: 2,
                     dash: 7,
                     space: 6,
                   ),

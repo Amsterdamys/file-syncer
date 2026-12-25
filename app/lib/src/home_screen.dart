@@ -336,9 +336,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // the cards are in view at once. With the card of recent files there
     // is one more to fit: as under two.
     final low = !sideways && height < _lowBelow;
-    // The line of auto-sync stands under the devices, where there are
-    // any, and not under a panel: there Home has no room to give, and
-    // what runs comes first.
+    // The row of auto-sync stands at the foot, under the cards, where
+    // there are devices, and not under a panel: there Home has no room
+    // to give, and what runs comes first.
     final syncLine = panelCount > 0
         ? null
         : HomeSyncLine.of(context, widget.app, send);
@@ -361,7 +361,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // low as under a panel.
       panels: low && recent ? math.max(panelCount, 1) : panelCount,
       onAddDevice: () => showAddDevice(context, widget.app),
-      under: syncLine,
     );
     final shell = widget.app.shell;
     final links = widget.app.links;
@@ -416,7 +415,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       1 => (16.0, 16.0, 14.0),
       _ => (10.0, 10.0, 13.0),
     };
-    final between = lined ? 0.0 : air;
+    final between = air;
+    // What stands at the foot: the cards (or what another app handed
+    // over), and under them the row of auto-sync.
+    final footed = lined
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [what, const SizedBox(height: 10), syncLine],
+          )
+        : what;
     final Widget content;
     if (sideways) {
       // The cards stand beside the devices, and the page scrolls.
@@ -433,7 +441,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               children: [
                 Expanded(flex: 125, child: list),
                 const SizedBox(width: 22),
-                Expanded(flex: 100, child: what),
+                Expanded(flex: 100, child: footed),
               ],
             ),
           ],
@@ -457,7 +465,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           list,
           Padding(
             padding: EdgeInsets.only(top: between),
-            child: what,
+            child: footed,
           ),
         ],
       );

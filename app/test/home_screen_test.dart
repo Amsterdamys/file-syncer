@@ -222,10 +222,18 @@ void main() {
       tester.getTopLeft(find.text('Media')).dy,
       greaterThan(tester.getTopLeft(find.text('Files')).dy),
     );
-    // The three share one row.
+    // The three stand one under the other: a list, one device to a row.
     expect(
       tester.getTopLeft(find.text('iPad')).dx,
-      greaterThan(tester.getTopLeft(find.text('MacBook Pro')).dx),
+      tester.getTopLeft(find.text('MacBook Pro')).dx,
+    );
+    expect(
+      tester.getTopLeft(find.text('iPad')).dy,
+      greaterThan(tester.getTopLeft(find.text('MacBook Pro')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Windows laptop')).dy,
+      greaterThan(tester.getTopLeft(find.text('iPad')).dy),
     );
     expect(find.text('Sent 4 to MacBook Pro.'), findsNothing);
     expect(find.byType(HomePanel), findsNothing);
@@ -421,6 +429,10 @@ void main() {
 
   /// The page of Home: what pulls down to search, and scrolls as a whole
   /// only where the screen is too small for it.
+  /// What the line under the devices says is in view: "1–4 of 12".
+  String rangeOf(WidgetTester tester) =>
+      tester.widget<HomeLink>(find.byKey(const ValueKey('range'))).label;
+
   ScrollPosition page(WidgetTester tester) => tester
       .state<ScrollableState>(
         find
@@ -443,8 +455,8 @@ void main() {
   );
 
   for (final brightness in Brightness.values) {
-    testWidgets('with twelve devices two rows show and the rest scrolls '
-        'inside the grid; What to send and its cards stand at the '
+    testWidgets('with twelve devices four rows show and the rest scrolls '
+        'inside the list; What to send and its cards stand at the '
         'foot and never move (${brightness.name})', (tester) async {
       send.rows = [for (var i = 0; i < 12; i++) typedRow(i, chosen: i == 0)];
       const size = Size(396, 840);
@@ -454,18 +466,20 @@ void main() {
       // At the foot, over the room the page keeps under it.
       expect(cards.bottom, size.height - 16);
       expect(page(tester).maxScrollExtent, 0);
-      expect(find.text('1–6 of 12'), findsOneWidget);
-      expect(find.text('Device 5').hitTestable(), findsOneWidget);
-      expect(find.text('Device 6').hitTestable(), findsNothing);
-      // The grid stands wholly above the cards.
+      expect(rangeOf(tester), '1–4 of 12');
+      expect(find.text('Device 3').hitTestable(), findsOneWidget);
+      expect(find.text('Device 4').hitTestable(), findsNothing);
+      // The list stands wholly above the cards.
       final grid = tester.getRect(
         find.byKey(const ValueKey('recipients-grid')),
       );
       expect(grid.bottom, lessThan(cards.top));
-      await tester.drag(find.text('Device 4'), const Offset(0, -300));
+      // Four rows up: the next four.
+      final row = tester.getSize(find.byKey(const ValueKey('d0'))).height;
+      await tester.drag(find.text('Device 2'), Offset(0, -4 * row));
       await tester.pumpAndSettle();
-      expect(find.text('Device 11').hitTestable(), findsOneWidget);
-      expect(find.text('7–12 of 12'), findsOneWidget);
+      expect(find.text('Device 7').hitTestable(), findsOneWidget);
+      expect(rangeOf(tester), '5–8 of 12');
       expect(tester.getRect(find.byType(SendActions)), cards);
       expect(page(tester).pixels, 0);
       for (final label in ['Files', 'Text', 'Media', 'Folders']) {
@@ -482,10 +496,10 @@ void main() {
     await pump(tester, size: const Size(396, 840), wordFont: true);
     expect(tester.getRect(find.byType(SendActions)).bottom, 840 - 22);
     expect(file().height, 112);
-    expect(find.text('1–6 of 12'), findsOneWidget);
+    expect(rangeOf(tester), '1–4 of 12');
     await pump(tester, size: const Size(375, 667), wordFont: true);
     expect(file().height, 103);
-    expect(find.text('1–3 of 12'), findsOneWidget);
+    expect(rangeOf(tester), '1–2 of 12');
     expect(page(tester).maxScrollExtent, 0);
   });
 
@@ -513,9 +527,9 @@ void main() {
     );
   });
 
-  testWidgets('with two panels of what runs above, the tiles are lower, '
-      'the grid still shows its rows, and the cards are at the foot, not '
-      'scrolled away', (tester) async {
+  testWidgets('with two panels of what runs above, the rows are lower, '
+      'the list still shows rows of them, and the cards are at the foot, '
+      'not scrolled away', (tester) async {
     send.rows = [for (var i = 0; i < 12; i++) typedRow(i, chosen: i == 0)];
     const size = Size(396, 840);
     await pump(tester, size: size, wordFont: true);
@@ -526,8 +540,8 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(panels(tester), hasLength(2));
-    expect(tester.getSize(find.byKey(const ValueKey('d0'))).height, 86);
-    expect(find.text('1–6 of 12'), findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey('d0'))).height, 52);
+    expect(rangeOf(tester), '1–3 of 12');
     final cards = tester.getRect(find.byType(SendActions));
     expect(cards.bottom, lessThanOrEqualTo(size.height));
     expect(cards.bottom, greaterThan(size.height - 30));
@@ -578,7 +592,7 @@ void main() {
   }
 
   testWidgets('on a low phone (375 × 667, with the top bar of an iPhone '
-      'SE) the grid gives way to one row and the cards are lower: a row of '
+      'SE) the list gives way to fewer rows and the cards are lower: the '
       'devices and all the cards are in view, and the page does not '
       'scroll', (tester) async {
     send.rows = [for (var i = 0; i < 12; i++) typedRow(i, chosen: i == 0)];
@@ -586,7 +600,7 @@ void main() {
     await pump(tester, size: size, wordFont: true);
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.text('1–3 of 12'), findsOneWidget);
+    expect(rangeOf(tester), '1–2 of 12');
     final cards = tester.getRect(find.byType(SendActions));
     expect(cards.bottom, lessThanOrEqualTo(size.height));
     expect(page(tester).maxScrollExtent, 0);
@@ -633,7 +647,8 @@ void main() {
     await pump(tester, size: size, wordFont: true);
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.text('1–3 of 12'), findsOneWidget);
+    // One row is the least the list shows.
+    expect(rangeOf(tester), '1–1 of 12');
     expect(page(tester).maxScrollExtent, greaterThan(0));
     await fit.reachable(tester, find.text('Folders'), size, 'Folders');
   });
@@ -2793,13 +2808,14 @@ void main() {
       final finger = await tester.startGesture(tester.getCenter(tile('d1')));
       await tester.pump(const Duration(milliseconds: 700));
       expect(lifted, findsOneWidget);
-      await finger.moveTo(tester.getCenter(tile('d5')));
+      // Onto the fourth row, the last of those in view.
+      await finger.moveTo(tester.getCenter(tile('d3')));
       await tester.pump();
-      expect(find.text('Swap with Desk'), findsOneWidget);
+      expect(find.text('Swap with ${names[3]}'), findsOneWidget);
       expect(cards(tester), before);
       await finger.up();
       await tester.pumpAndSettle();
-      expect(order(), ['d0', 'd5', 'd2', 'd3', 'd4', 'd1']);
+      expect(order(), ['d0', 'd3', 'd2', 'd1', 'd4', 'd5']);
       expect(find.text('Order saved on Pixel 8.'), findsOneWidget);
       expect(cards(tester), before);
       expect(send.calls, isEmpty);
@@ -2849,12 +2865,15 @@ void main() {
       expect(find.byType(HelpPage), findsNothing);
       expect(find.text('Choose a device to move.'), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
-      await tester.tap(tile('d4'));
+      await tester.tap(tile('d2'));
       await tester.pump();
-      expect(find.text('Swap Pixel 8 with which device?'), findsOneWidget);
+      expect(
+        find.text('Swap ${names[2]} with which device?'),
+        findsOneWidget,
+      );
       await tester.tap(tile('d0'));
       await tester.pumpAndSettle();
-      expect(order(), ['d4', 'd1', 'd2', 'd3', 'd0', 'd5']);
+      expect(order(), ['d2', 'd1', 'd0', 'd3', 'd4', 'd5']);
       expect(send.calls, isEmpty);
       expect(find.text('Choose a device to move.'), findsNothing);
     });

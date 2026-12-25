@@ -251,6 +251,12 @@ class _DeskHomeState extends State<DeskHome> {
   /// The least room the sign is shown in.
   static const double _zoneLeast = 44;
 
+  /// In a wide window, the ground of the devices' side: from the
+  /// window's edge to the line between the devices and the cards, from
+  /// under the panels (when there are any) to the window's foot. `null`
+  /// in a small window, and until the page is laid out.
+  Rect? _rail;
+
   /// After this frame: where the free room is now. Beside the devices
   /// (a wide window) it is under the cards, as wide as they are, down
   /// to the window's foot; in one column it is between the devices and
@@ -259,9 +265,37 @@ class _DeskHomeState extends State<DeskHome> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Rect? zone;
+      Rect? rail;
       final root = _rootKey.currentContext?.findRenderObject();
       final cards = _actionsKey.currentContext?.findRenderObject();
       final list = _listKey.currentContext?.findRenderObject();
+      if (wide &&
+          root is RenderBox &&
+          cards is RenderBox &&
+          list is RenderBox &&
+          root.hasSize &&
+          cards.hasSize &&
+          list.hasSize) {
+        Rect of(RenderBox box) => MatrixUtils.transformRect(
+          box.getTransformTo(root),
+          Offset.zero & box.size,
+        );
+        final l = of(list);
+        final c = of(cards);
+        final panels = _panelsKey.currentContext?.findRenderObject();
+        final top = panels is RenderBox && panels.hasSize
+            ? math.max(0.0, of(panels).bottom + 9)
+            : 0.0;
+        // Its edge is the line half-way between the devices (without
+        // the room of their scroll bar) and the cards.
+        final edge = (l.right - RecipientList.lane + c.left) / 2;
+        rail = Rect.fromLTRB(
+          0,
+          top.roundToDouble(),
+          edge.roundToDouble(),
+          root.size.height,
+        );
+      }
       if (app.shell.drops != null &&
           root is RenderBox &&
           cards is RenderBox &&
@@ -292,7 +326,12 @@ class _DeskHomeState extends State<DeskHome> {
           );
         }
       }
-      if (zone != _zone) setState(() => _zone = zone);
+      if (zone != _zone || rail != _rail) {
+        setState(() {
+          _zone = zone;
+          _rail = rail;
+        });
+      }
     });
   }
 
@@ -357,6 +396,7 @@ class _DeskHomeState extends State<DeskHome> {
           );
           _findZone(wide);
           final zone = _zone;
+          final rail = wide ? _rail : null;
           // Says when the devices take more room, or less.
           final listBox = SizeChangedLayoutNotifier(child: list);
           // The devices' scroll bar has its own room, outside the column
@@ -475,6 +515,18 @@ class _DeskHomeState extends State<DeskHome> {
                 key: _rootKey,
                 fit: StackFit.expand,
                 children: [
+                  // The devices' side of a wide window has a ground of
+                  // its own, a little deeper than the page.
+                  if (rail != null)
+                    Positioned.fromRect(
+                      rect: rail,
+                      child: IgnorePointer(
+                        child: ColoredBox(
+                          key: const ValueKey('home-rail'),
+                          color: Color.lerp(p.paper, p.soft, 0.75)!,
+                        ),
+                      ),
+                    ),
                   home,
                   if (zone != null)
                     Positioned.fromRect(

@@ -541,8 +541,13 @@ class _AppIconPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment(0.76, 1),
-          colors: [Color(0xFF3472F2), Color(0xFF1F57D6), Color(0xFF163FA8)],
-          stops: [0, 0.5, 1],
+          colors: [
+            Color(0xFF3472F2),
+            Color(0xFF2462E3),
+            Color(0xFF1A4DC4),
+            Color(0xFF163FA8),
+          ],
+          stops: [0, 0.46, 0.79, 1],
         ).createShader(_tile.outerRect),
     );
     final line = Paint()
