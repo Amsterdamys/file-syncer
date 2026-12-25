@@ -476,7 +476,7 @@ void main() {
       send.set();
       await tester.pump();
       expect(
-        find.text('Wait up to 10 min for offline devices.'),
+        find.text("We'll wait up to 10 min for offline devices."),
         findsOneWidget,
       );
       // In the warning that words on Home's wash are written in.

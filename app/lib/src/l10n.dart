@@ -2489,7 +2489,7 @@ class _En extends Strings {
   @override
   String selectedCount(int count) => '$count selected';
   @override
-  String get waitsForSelected => 'Wait up to 10 min for offline devices.';
+  String get waitsForSelected => "We'll wait up to 10 min for offline devices.";
   @override
   String sameNameId(String tail) => 'ID ending $tail';
   @override
