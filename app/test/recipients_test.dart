@@ -2138,6 +2138,23 @@ void main() {
     final lifted = find.byKey(const ValueKey('lifted-tile'));
     final line = find.byKey(const ValueKey('order-line'));
 
+    testWidgets('on a phone with large text the line that says how to swap '
+        'them gives its room to the devices; holding one still moves it', (
+      tester,
+    ) async {
+      send.rows = devices(3, chosen: 1);
+      for (final (scale, shown) in [(1.0, true), (1.3, true), (2.0, false)]) {
+        await pump(tester, list(), textScale: scale);
+        expect(hint, shown ? findsOneWidget : findsNothing, reason: '$scale');
+      }
+      final id = send.recipients.first.device.id;
+      final finger = await tester.startGesture(tester.getCenter(tile(id)));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(lifted, findsOneWidget);
+      await finger.up();
+      await tester.pumpAndSettle();
+    });
+
     List<String> order() => [for (final row in send.recipients) row.device.id];
     List<String> ticks() => [
       for (final row in send.recipients)
@@ -3074,7 +3091,8 @@ void main() {
             size: size,
             textScale: 2,
           );
-          await check('hint', [s.reorderHint(touch: !desktop)]);
+          // A phone's hint gives its room to the devices at this size.
+          await check('hint', [if (desktop) s.reorderHint(touch: false)]);
           send.beginReorder();
           await check('choose', [s.done]);
           await tester.ensureVisible(tile('long'));

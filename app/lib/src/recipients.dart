@@ -1890,6 +1890,11 @@ class _RecipientListState extends State<RecipientList>
       );
     }
     if (send.hasDeviceOrder) return null;
+    // With large text on a phone the hint takes two lines, the room of a
+    // device: the devices come first, and they can still be held.
+    if (!widget.desktop && MediaQuery.textScalerOf(context).scale(1) >= 1.5) {
+      return null;
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: ConstrainedBox(

@@ -3083,7 +3083,12 @@ void main() {
           await pump(tester, size: size, wordFont: true);
           expect(tester.takeException(), isNull);
           fit.wordsWhole(tester, '${lang.code} ×$scale hint');
-          await fit.reachable(tester, hint, size, 'hint');
+          if (scale < 1.5) {
+            await fit.reachable(tester, hint, size, 'hint');
+          } else {
+            // The devices have its room.
+            expect(hint, findsNothing);
+          }
           send.swapDevices('d0', 'd1');
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
