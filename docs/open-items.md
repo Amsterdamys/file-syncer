@@ -36,6 +36,15 @@ second build of the day, the thin-line drawings and Home without the
 The owner on the thin lines, from a picture: "The version after looks
 better".
 
+**The pull that searches** (`docs/decisions.md`, "A pull down searches
+only from an empty place"): seen on the Xiaomi with the third build of
+the day, lying on its side: a swipe down on a device did nothing, one
+from the empty room beside the heading brought the page down with the
+turning sign. Not seen: the phone held upright, and a list that was
+scrolled down and swiped back to its top (tests only). The HONOR has
+this build too; the Mac has the second build, which differs only in
+this, and a computer has no pull.
+
 **Installed and only started** (the same test version 2.7.9): the
 HONOR, and the Mac, where the app found four devices after its start.
 Nobody has looked at their windows yet.
