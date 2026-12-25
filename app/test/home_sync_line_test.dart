@@ -286,6 +286,33 @@ void main() {
     await fit.reachable(tester, find.byKey(line), size, 'the row');
   });
 
+  testWidgets("at twice the system's text a phone as large as a Pixel 8 "
+      'shows two devices, not one over an empty place, and a tick takes '
+      'none of them away (A5)', (tester) async {
+    for (final ticked in [true, false]) {
+      final bench = await home(
+        tester,
+        On.android,
+        before: (bench) {
+          if (!ticked) {
+            bench.send.rows = [
+              for (final row in rows(3))
+                DeviceChoice(row.device, found: true, chosen: false),
+            ];
+          }
+        },
+        // A Pixel 8 less the bars of the system.
+        size: const Size(411, 839),
+        scale: 2,
+        wordFont: true,
+      );
+      expect(find.text('1–2 of 3'), findsOneWidget, reason: 'ticked: $ticked');
+      expect(find.byKey(line).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(bench.phone, isTrue);
+    }
+  });
+
   testWidgets('on a low phone the list gives way to fewer rows, and the '
       'devices, all the cards and the row are in view at once: the page '
       'does not scroll', (tester) async {

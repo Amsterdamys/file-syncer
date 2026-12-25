@@ -346,7 +346,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final lined = syncLine != null && send.recipients.isNotEmpty;
     // On a low screen the line is one more thing to fit, as the card of
     // recent files is: the cards are as under two panels.
-    final tight = low
+    // With large text it is the same: the devices are short of the room
+    // of a second row.
+    final large = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final tight = low || large
         ? math.max(panelCount, recent || lined ? 2 : 1)
         : panelCount;
     final panels = HomePanels(
@@ -411,6 +414,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // and under, and none between the line and the heading but the
     // line's own: 13 + 22 + 9 = 44.
     final (top, air, foot) = switch (tight) {
+      _ when large && lined => (4.0, 6.0, 8.0),
       0 when !recent && !lined => (23.0, 22.0, 22.0),
       0 when !recent => (10.0, 22.0, 13.0),
       0 => (16.0, 16.0, 16.0),
