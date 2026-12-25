@@ -1046,6 +1046,26 @@ void main() {
     });
   });
 
+  for (final size in const [Size(800, 1280), Size(820, 1180)]) {
+    testWidgets('on a tablet (${size.width.round()} × '
+        '${size.height.round()}) the four cards stand in one row, as wide '
+        'as the devices', (tester) async {
+      send.rows = [
+        row('mac1', 'MacBook Pro', chosen: true),
+        row('ipad', 'iPad'),
+      ];
+      await pump(tester, size: size, wordFont: true);
+      Rect card(String name) =>
+          tester.getRect(find.byKey(ValueKey('action-$name')));
+      final list = tester.getRect(find.byType(RecipientList));
+      expect(card('file').left, closeTo(list.left, 1));
+      expect(card('folder').right, closeTo(card('file').left + 660, 1));
+      for (final name in ['text', 'media', 'folder']) {
+        expect(card(name).top, card('file').top, reason: name);
+      }
+    });
+  }
+
   testWidgets('without a target the cards are off, and no line at the '
       'foot says anything', (tester) async {
     app.current = Settings(

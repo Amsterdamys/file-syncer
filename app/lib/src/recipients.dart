@@ -3035,6 +3035,10 @@ class SendActions extends StatelessWidget {
   /// computer's row of four may be [_widestFour].
   static const double _widest = 438;
   static const double _widestFour = 584;
+
+  /// From this width on a phone's layout is a tablet's: the four cards
+  /// stand in one row over the whole of it.
+  static const double _tablet = 560;
   static const double _sideCompact = 112;
 
   static double _gap(BuildContext context, bool desktop) {
@@ -3070,6 +3074,7 @@ class SendActions extends StatelessWidget {
     List<String> labels,
     double width, {
     bool desktop = false,
+    bool oneRow = false,
   }) {
     final style = _labelStyle(context, desktop);
     final gap = _gap(context, desktop);
@@ -3080,8 +3085,9 @@ class SendActions extends StatelessWidget {
       return labels.every((label) => wordsFit(context, label, style, room));
     }
 
-    // A phone's four stand two by two; a computer has them in a row.
-    var cols = labels.length == 4 && !desktop ? 2 : labels.length;
+    // A phone's four stand two by two; a computer and a tablet
+    // ([oneRow]) have them in a row.
+    var cols = labels.length == 4 && !desktop && !oneRow ? 2 : labels.length;
     while (cols > 1 && !fits(cols)) {
       cols = cols > 2 ? 2 : 1;
     }
@@ -3125,11 +3131,22 @@ class SendActions extends StatelessWidget {
         final gap = _gap(context, desktop);
         final n = kinds.length;
         final labels = [for (final kind in kinds) kind.$3];
+        // A tablet's column is wide enough for one row, as wide as the
+        // devices over it.
+        final tablet = !desktop && n == 4 && box.maxWidth >= _tablet;
         var width = math.min(
           box.maxWidth,
-          desktop && !compact && n == 4 ? _widestFour : _widest,
+          tablet
+              ? double.infinity
+              : (desktop && !compact && n == 4 ? _widestFour : _widest),
         );
-        var cols = columns(context, labels, width, desktop: desktop);
+        var cols = columns(
+          context,
+          labels,
+          width,
+          desktop: desktop,
+          oneRow: tablet,
+        );
         if (compact && cols > 1) {
           // No wider than its cards are at their most.
           width = math.min(width, cols * _sideCompact + (cols - 1) * gap);
