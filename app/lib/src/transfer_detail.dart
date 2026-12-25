@@ -1470,6 +1470,11 @@ class FileQueue extends StatefulWidget {
   /// and scrolls in it.
   final Widget Function(BuildContext context, Widget head, Widget list) builder;
 
+  /// The room of the bar beside the rows; a phone's bar is a thin one.
+  /// Whoever places the list gives it this much more at the right.
+  static double lane(BuildContext context) =>
+      Device.phoneOf(context) ? 9 : kBarLane;
+
   @override
   State<FileQueue> createState() => _FileQueueState();
 }
@@ -1794,11 +1799,7 @@ class _FileQueueState extends State<FileQueue> {
             key: const ValueKey('queue-list'),
             controller: _scroll,
             primary: false,
-            // A phone's bar is a thin one.
-            padding: EdgeInsets.only(
-              right: Device.phoneOf(context) ? 9 : kBarLane,
-              bottom: 2,
-            ),
+            padding: EdgeInsets.only(right: FileQueue.lane(context), bottom: 2),
             itemCount: _rows.length,
             itemBuilder: (context, i) {
               final row = _rows[i];
@@ -2202,7 +2203,8 @@ class DetailSlot extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),
               child: Padding(
-                padding: pad.copyWith(bottom: 0),
+                // The bar of the files stands in the margin.
+                padding: pad.copyWith(bottom: 0, right: pad.right - kBarLane),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -2216,7 +2218,9 @@ class DetailSlot extends StatelessWidget {
                             // As wide as with the files under each other
                             // (100 to 119), and the bar in the gap.
                             SizedBox(
-                              width: (box.maxWidth - 28) * 100 / 219 + kBarLane,
+                              width:
+                                  (box.maxWidth - kBarLane - 28) * 100 / 219 +
+                                  kBarLane,
                               child: SingleChildScrollView(
                                 primary: false,
                                 padding: EdgeInsets.only(
@@ -2232,7 +2236,8 @@ class DetailSlot extends StatelessWidget {
                                 context,
                                 queue,
                                 before: const SizedBox(width: double.infinity),
-                                sides: 0,
+                                left: 0,
+                                right: kBarLane,
                                 bottom: pad.bottom,
                                 dense: dense,
                               ),
@@ -2263,7 +2268,8 @@ class DetailSlot extends StatelessWidget {
                 if (summary.isNotEmpty) SizedBox(height: dense ? 9 : 14),
               ]),
             ),
-            sides: side,
+            left: side,
+            right: side,
             bottom: pad.bottom,
             dense: dense || phone || dual,
           );
@@ -2287,7 +2293,8 @@ class DetailSlot extends StatelessWidget {
     BuildContext context,
     QueueView queue, {
     required Widget before,
-    required double sides,
+    required double left,
+    required double right,
     required double bottom,
     required bool dense,
   }) => LayoutBuilder(
@@ -2322,7 +2329,7 @@ class DetailSlot extends StatelessWidget {
       // One shape whatever the files do, so that what is drawn keeps
       // its place, and a bar glides on, when a group comes or goes.
       Widget fixed(Widget head) => Padding(
-        padding: EdgeInsets.symmetric(horizontal: sides),
+        padding: EdgeInsets.only(left: left, right: right),
         child: column([
           RoomyOrTight(
             // What the headings of the list take is not known before
@@ -2352,7 +2359,14 @@ class DetailSlot extends StatelessWidget {
               child: LeastHeight(
                 height: least,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(sides, 0, sides, bottom),
+                  // Its rows end where all else ends, and its bar has
+                  // its room in the margin.
+                  padding: EdgeInsets.fromLTRB(
+                    left,
+                    0,
+                    right - FileQueue.lane(context),
+                    bottom,
+                  ),
                   child: list,
                 ),
               ),

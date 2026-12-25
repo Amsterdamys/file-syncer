@@ -152,6 +152,24 @@ void main() {
         // No file is in both places.
         expect(listed(tester), isNot(contains('Beach.jpg')));
 
+        // The rows end where those that move end; the bar's own room is
+        // in the margin of the page.
+        final row = tester.getRect(
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('queue-list')),
+                matching: find.byType(FileLine),
+              )
+              .first,
+        );
+        final active = tester.getRect(
+          find.byKey(const ValueKey('active-files')),
+        );
+        expect((row.left, row.right), (active.left, active.right));
+        final whole = tester.getRect(find.byKey(const ValueKey('queue-list')));
+        expect(whole.right, greaterThanOrEqualTo(row.right + 9));
+        expect(whole.right, lessThanOrEqualTo(size.width));
+
         final before = fixedOfSend(tester);
         for (final rect in before.values) {
           expect(rect.top, greaterThanOrEqualTo(0));
