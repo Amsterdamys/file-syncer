@@ -68,6 +68,14 @@ and the bearer are, and no command here may print them.
 
 ## macOS
 
+- **A changed app icon stays the old one in notifications for a while.**
+  After the icon turned blue (2026-12-25) the app in Applications had
+  the new icon (`sips -s format png "<app>/Contents/Resources/AppIcon.icns"`
+  shows it), and a banner still showed the violet one: macOS keeps its
+  own copy. Tried: `touch` on the app, `lsregister -f` on it, and
+  `killall NotificationCenter` (it starts again by itself). Whether
+  that was enough was not seen; signing out and in is what is left.
+
 - **A second `flutter build macos --release` over the first breaks the
   app's seal** (2026-12-19). It puts the new parts in and leaves the
   signature of the whole as it was: `codesign --verify --deep --strict`
