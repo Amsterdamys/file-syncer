@@ -3851,8 +3851,8 @@ void main() {
       expect(surface(tester, 'action-file').radius, Tide.actionRadiusCompact);
     });
 
-    testWidgets('a computer\'s wide window with four cards has them two by '
-        'two', (tester) async {
+    testWidgets('a computer\'s wide window with four cards has them in one '
+        'row', (tester) async {
       await pump(
         tester,
         SizedBox(
@@ -3868,9 +3868,11 @@ void main() {
         desktop: true,
       );
       final boxes = [for (final key in keys) tester.getRect(card(key))];
-      expect(boxes[1].top, boxes[0].top);
-      expect(boxes[2].top, greaterThan(boxes[0].bottom));
-      expect(boxes[3].left, boxes[1].left);
+      for (var i = 1; i < 4; i++) {
+        expect(boxes[i].top, boxes[0].top);
+        expect(boxes[i].left, greaterThan(boxes[i - 1].right));
+        expect(boxes[i].size, boxes[0].size);
+      }
     });
 
     for (final lang in Lang.values) {
@@ -4172,9 +4174,8 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('in a computer\'s wide window it lies over the three', (
-        tester,
-      ) async {
+      testWidgets('in a computer\'s wide window too it is the first of one '
+          'row of four, by its short name', (tester) async {
         await pump(
           tester,
           cards(
@@ -4188,14 +4189,22 @@ void main() {
           ),
           desktop: true,
         );
-        final recent = tester.getRect(card('action-recent'));
-        final file = tester.getRect(card('action-file'));
-        final folder = tester.getRect(card('action-folder'));
-        expect(recent.bottom, lessThan(file.top));
-        expect(recent.left, file.left);
-        expect(recent.right, closeTo(folder.right, 1));
-        expect(folder.top, file.top);
-        expect(find.text('Recent files'), findsOneWidget);
+        final boxes = [
+          for (final key in [
+            'action-recent',
+            'action-file',
+            'action-text',
+            'action-folder',
+          ])
+            tester.getRect(card(key)),
+        ];
+        for (var i = 1; i < 4; i++) {
+          expect(boxes[i].top, boxes[0].top);
+          expect(boxes[i].left, greaterThan(boxes[i - 1].right));
+          expect(boxes[i].size, boxes[0].size);
+        }
+        expect(find.text('Recent'), findsOneWidget);
+        expect(find.text('Recent files'), findsNothing);
       });
 
       for (final lang in Lang.values) {

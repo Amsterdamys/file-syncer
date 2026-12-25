@@ -12,8 +12,6 @@ leave something behind.
 
 - The "i" beside **By link** was to move to the page of a shared link.
   It is still on Home: the owner was asked and did not say.
-- A computer's cards were drawn four in a row. They keep their
-  arrangement: Recent files wide over Files, Text and Folders.
 - A computer's row of auto-sync was drawn at the foot of the devices'
   side, with **Add another device** over it. The row stands under the
   devices and there is no such link; the devices' side has only its

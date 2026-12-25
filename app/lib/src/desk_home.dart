@@ -437,7 +437,14 @@ class _DeskHomeState extends State<DeskHome> {
           } else {
             final gap = broad ? 76.0 : 46.0;
             final inner = math.min(box.maxWidth, _widest) - 2 * side;
-            final left = ((inner - gap) * 1.12 / 2.12).floorToDouble();
+            // The devices' side is the narrower one: a row of the list
+            // needs less room than the four cards.
+            // With the system's text much larger the two share
+            // the window evenly: the words of a row need their room.
+            final large = MediaQuery.textScalerOf(context).scale(10) >= 14;
+            final left = large
+                ? ((inner - gap) / 2).floorToDouble()
+                : ((inner - gap) * 0.44).clamp(290.0, 420.0).floorToDouble();
             page = Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

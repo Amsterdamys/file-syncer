@@ -271,6 +271,14 @@ const String _sep = '·';
 /// The room between two parts of the line under a name.
 const double _partGap = 5;
 
+/// How wide the point before a later part of that line is, with its
+/// space.
+double _pointWidth(BuildContext context, TileStyle style) => textWidths(
+  context,
+  '$_sep ',
+  style.seenStyle(const Color(0xFF000000)),
+).line.ceilToDouble();
+
 /// How high the line under a name is in [room]: its parts (whether the
 /// device is there, when it last was, what tells it from another of its
 /// name) stand beside each other while they have room, and go on in a
@@ -284,14 +292,17 @@ double _underHeight(
   double room,
 ) {
   const ink = Color(0xFF000000);
+  // The point before a later part is a text of its own, and the part
+  // has the room that is left beside it.
+  final point = _pointWidth(context, style);
   final parts = <(String, TextStyle, double)>[
     (
       words.presence,
       style.presenceStyle(ink),
       words.outdated ? 0 : style.dot + TileStyle.dotGap,
     ),
-    if (words.seen case final seen?) ('$_sep $seen', style.seenStyle(ink), 0),
-    if (words.sameName) ('$_sep ${words.tail}', style.seenStyle(ink), 0),
+    if (words.seen case final seen?) (seen, style.seenStyle(ink), point),
+    if (words.sameName) (words.tail, style.seenStyle(ink), point),
   ];
   var height = 0.0;
   var lineWidth = 0.0;
@@ -301,7 +312,7 @@ double _underHeight(
       room,
       lead + textWidths(context, text, textStyle).line.ceilToDouble() + 2,
     );
-    final high = _height(context, text, textStyle, room - lead - 2);
+    final high = _height(context, text, textStyle, room - lead);
     if (lineWidth > 0 && lineWidth + _partGap + wide > room) {
       height += lineHeight;
       lineWidth = 0;
@@ -1417,6 +1428,15 @@ class _RecipientListState extends State<RecipientList>
           room - dot,
         )) {
           return false;
+        }
+        // When it was last there, and what tells it from another of its
+        // name, stand after a point on the same line.
+        final point = _pointWidth(context, style);
+        for (final after in [tile.seen, if (tile.sameName) tile.tail]) {
+          if (after != null &&
+              !wordsFit(context, after, style.seenStyle(ink), room - point)) {
+            return false;
+          }
         }
       }
       return true;
@@ -2976,8 +2996,10 @@ class SendActions extends StatelessWidget {
   final bool heading;
 
   /// The widest the cards are together, as the design's `.twins`; in a
-  /// computer's small window a card is at most [_sideCompact] wide.
+  /// computer's small window a card is at most [_sideCompact] wide. A
+  /// computer's row of four may be [_widestFour].
   static const double _widest = 438;
+  static const double _widestFour = 584;
   static const double _sideCompact = 112;
 
   static double _gap(BuildContext context, bool desktop) {
@@ -2989,9 +3011,9 @@ class SendActions extends StatelessWidget {
   static TextStyle _labelStyle(BuildContext context, bool desktop) {
     final window = _windowWidth(context);
     return TextStyle(
-      fontSize: desktop
-          ? (window >= kDeskBroad ? 20 : (window >= kDeskWide ? 17 : 15))
-          : 17,
+      // A computer's cards stand four in a row: only its broadest
+      // window has room for larger words.
+      fontSize: desktop ? (window >= kDeskBroad ? 20 : 15) : 17,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.38,
       height: 1.2,
@@ -3009,15 +3031,15 @@ class SendActions extends StatelessWidget {
   }) {
     final style = _labelStyle(context, desktop);
     final gap = _gap(context, desktop);
-    final compact = desktop && _windowWidth(context) < kDeskWide;
-    final pad = compact ? _cardPadSmall : _cardPadX;
+    final window = _windowWidth(context);
+    final pad = desktop && window < kDeskBroad ? _cardPadSmall : _cardPadX;
     bool fits(int cols) {
       final room = (width - (cols - 1) * gap) / cols - 2 * pad;
       return labels.every((label) => wordsFit(context, label, style, room));
     }
 
-    // Four stand two by two; a computer's small window has them in a row.
-    var cols = labels.length == 4 && !compact ? 2 : labels.length;
+    // A phone's four stand two by two; a computer has them in a row.
+    var cols = labels.length == 4 && !desktop ? 2 : labels.length;
     while (cols > 1 && !fits(cols)) {
       cols = cols > 2 ? 2 : 1;
     }
@@ -3044,10 +3066,11 @@ class SendActions extends StatelessWidget {
         ),
       ),
     );
-    // In the one row of a small window it is a card like the others.
-    final wide = recent && !compact;
+    // On a computer it is a card like the others, the first of their
+    // row, by its short name; on a phone it lies wide over them.
+    final wide = recent && !desktop;
     final kinds = [
-      if (recent && compact)
+      if (recent && desktop)
         ('action-recent', ActionKind.recent, s.recentShort, onRecent),
       ('action-file', ActionKind.files, s.sendFiles, onFile),
       if (text) ('action-text', ActionKind.text, s.sendTextButton, onText),
@@ -3060,7 +3083,10 @@ class SendActions extends StatelessWidget {
         final gap = _gap(context, desktop);
         final n = kinds.length;
         final labels = [for (final kind in kinds) kind.$3];
-        var width = math.min(box.maxWidth, _widest);
+        var width = math.min(
+          box.maxWidth,
+          desktop && !compact && n == 4 ? _widestFour : _widest,
+        );
         var cols = columns(context, labels, width, desktop: desktop);
         if (compact && cols > 1) {
           // No wider than its cards are at their most.
@@ -3121,7 +3147,7 @@ class SendActions extends StatelessWidget {
               height: height,
               art: art,
               gap: artGap,
-              pad: compact ? _cardPadSmall : _cardPadX,
+              pad: desktop && !broad ? _cardPadSmall : _cardPadX,
               radius: radius,
               style: _labelStyle(context, desktop),
               // The short name of a small window is said whole.

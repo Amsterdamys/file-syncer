@@ -4889,14 +4889,21 @@ same day: "Good. Implement the new design now."
   makes way, then the sign.
 - **A computer's wide window gives the devices' side a ground of its
   own**, a little deeper than the page, from the window's edge to the
-  line between the devices and the cards.
+  line between the devices and the cards. That side is the narrower
+  one now (44 of 100; it had 53): a row of the list needs less room
+  than the cards. With the system's text much larger the two share the
+  window evenly, so that the words of a row keep their room.
+- **A computer's cards stand four in one row** in every window:
+  Recent, Files, Text and Folders, Recent by its short name (it lay
+  wide over the other three in a wide window). Where a word of a card
+  would be cut they stand two by two. The room under them is all the
+  place to drop files on.
 - **The app's icon is blue** on every system, and so is the mark in the
   top bars: the same drawing on a blue square
   (`designs/redesign/assets/app-icon.svg`, `tool/make_icons.sh`).
 
 Drawn and not built, each for a reason (`docs/open-items.md` has
-them): the "i" beside **By link** stays on Home; a computer's cards
-keep their arrangement (Recent files wide over the three); the row of
+them): the "i" beside **By link** stays on Home; the row of
 auto-sync is not pinned to the foot of a computer's window, and there
 is no **Add another device** under a computer's list; the headings
 keep their sizes. The tutorial film is still violet.

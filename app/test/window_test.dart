@@ -340,8 +340,9 @@ void main() {
       final line = tester.getRect(find.byKey(const ValueKey('home-hairline')));
       expect(line.left, greaterThan(list.right));
       expect(line.right, lessThan(cards.left));
-      // The devices have a little more of the width than the cards.
-      expect(list.width, greaterThan(cards.width));
+      // The cards have more of the width than the devices: a row of
+      // the list needs less room than four cards.
+      expect(list.width, lessThan(cards.width));
     });
 
     testWidgets('the headings of the two columns stand on one line, and the '
@@ -558,7 +559,7 @@ void main() {
     ]) {
       testWidgets('at ${size.width.toInt()} × ${size.height.toInt()} with '
           'twelve devices: the list shows $first and the rest scrolls '
-          'inside it, the three cards of a computer (Files, Text, '
+          'inside it, the four cards of a computer (Recent, Files, Text, '
           'Folders; no Media) stand $shape and do not move, and the window '
           'does not scroll', (tester) async {
         app.current = app.current.copyWith(target: phone);
@@ -574,13 +575,14 @@ void main() {
         Rect card(String name) =>
             tester.getRect(find.byKey(ValueKey('action-$name')));
         final before = [
-          for (final name in ['file', 'text', 'folder']) card(name),
+          for (final name in ['recent', 'file', 'text', 'folder']) card(name),
         ];
-        // One row of three, equally wide, with no place left empty.
+        // One row of four, equally wide, with no place left empty.
         expect({for (final box in before) box.top}, hasLength(1));
         expect({for (final box in before) box.width.round()}, hasLength(1));
-        expect(before[1].left, greaterThan(before[0].right));
-        expect(before[2].left, greaterThan(before[1].right));
+        for (var i = 1; i < 4; i++) {
+          expect(before[i].left, greaterThan(before[i - 1].right));
+        }
         final all = tester.getRect(find.byType(SendActions));
         if (size == smallest) {
           expect(
@@ -588,16 +590,17 @@ void main() {
             greaterThan(tester.getRect(find.byType(RecipientList)).bottom),
           );
         } else {
-          expect(
-            before[0].left,
-            greaterThan(tester.getRect(find.byType(RecipientList)).right),
-          );
+          final list = tester.getRect(find.byType(RecipientList));
+          expect(before[0].left, greaterThan(list.right));
+          // The devices' side is the narrower one: a row needs less
+          // room than four cards.
+          expect(list.width, lessThan(all.width));
           // The row fills the pane from side to side, as far as the
           // cards go at their widest.
           expect(before[0].left, all.left);
           expect(
-            before[2].right,
-            closeTo(all.left + math.min(all.width, 438), 3),
+            before[3].right,
+            closeTo(all.left + math.min(all.width, 584), 3),
           );
         }
         for (final box in before) {
@@ -611,16 +614,14 @@ void main() {
         expect(rangeOf(tester), last);
         expect(find.text('Device 11').hitTestable(), findsOneWidget);
         expect([
-          for (final name in ['file', 'text', 'folder']) card(name),
+          for (final name in ['recent', 'file', 'text', 'folder']) card(name),
         ], before);
         expect(homePage(tester).pixels, 0);
       });
     }
 
-    for (final (size, name) in [
-      (smallest, 'Recent'),
-      (usual, 'Recent files'),
-    ]) {
+    // By its short name in every window: it is one of a row of four.
+    for (final (size, name) in [(smallest, 'Recent'), (usual, 'Recent')]) {
       testWidgets('at ${size.width.toInt()} × ${size.height.toInt()} the '
           'card of recent files says "$name" and opens the app\'s own page '
           'of them; the ticked ones are listed for sending, and no file can '

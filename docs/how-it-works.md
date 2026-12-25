@@ -155,15 +155,19 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
   - On a computer the width of the window decides (`kDeskWide` 760,
     `kDeskBroad` 1100): under 760 one column with the cards at the
     foot, without their heading; from 760 the cards beside the devices
-    with a hairline between; from 1100 roomier. The page is at most 1100
+    with a hairline between, the devices' side the narrower (44 of 100;
+    half with the system's text much larger) and on a ground of its
+    own; from 1100 roomier. The page is at most 1100
     wide and scrolls as a whole when the window is too low.
 - **What to send** (`SendActions` in `recipients.dart`). Which cards a
   system has: Android **Files**, **Folder**, **Media**, **Text**; an
   iPhone and iPad **Files**, **Text**, **Media**, **Folders**; a Mac
   and Windows **Files**, **Text**, **Folders** (no Media: `sendsMedia`
   is false in `MacShell` and `WindowShell`, and `DeskHome` has no such
-  card). Four stand two by two (lower than
-  wide, so the devices keep their room); three stand in one row; where a
+  card). A phone's four stand two by two (lower than
+  wide, so the devices keep their room); three stand in one row; a
+  computer's stand in one row with **Recent** as the first, in every
+  window, since 2026-12-25; where a
   word would not fit, fewer stand in a row, down to one. **Media** is
   `Shell.chooseMediaToSend`: on Android the channel's `pickMedia`
   (`MainActivity.pickMedia`: the system's photo picker,
