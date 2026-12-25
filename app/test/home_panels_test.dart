@@ -458,9 +458,10 @@ void main() {
       expect(tester.getSize(find.byType(HomePanels)).height, 0);
     });
 
-    testWidgets('sending is solid blue with its arrow up, receiving '
-        'periwinkle with its arrow down; each has its bar, its percentage '
-        'and its line, and a tap opens its own page', (tester) async {
+    testWidgets('sending and receiving are quiet panels, a soft ground with '
+        'dark words and a bar in the accent, told apart by the arrow up or '
+        'down; each has its bar, its percentage and its line, and a tap '
+        'opens its own page', (tester) async {
       both();
       await pump(tester);
       final sending = find.byKey(const ValueKey('panel-sending'));
@@ -474,15 +475,49 @@ void main() {
             find.descendant(of: panel, matching: find.byType(Material)),
           )
           .color!;
-      expect(fill(sending), Palette.light.outgoing);
-      expect(fill(receiving), Palette.light.incoming);
-      Symbol sign(Finder panel) => tester
-          .widget<SymbolIcon>(
-            find.descendant(of: panel, matching: find.byType(SymbolIcon)).first,
-          )
-          .symbol;
-      expect(sign(sending), Symbol.arrowUp);
-      expect(sign(receiving), Symbol.arrowDown);
+      const p = Palette.light;
+      // Not a solid block of the accent: the owner found those too heavy.
+      expect(fill(sending), p.tint);
+      expect(fill(receiving), p.tint);
+      SymbolIcon sign(Finder panel) => tester.widget<SymbolIcon>(
+        find.descendant(of: panel, matching: find.byType(SymbolIcon)).first,
+      );
+      expect(sign(sending).symbol, Symbol.arrowUp);
+      expect(sign(receiving).symbol, Symbol.arrowDown);
+      expect(sign(sending).color, p.accent);
+      expect(
+        tester.widget<Text>(find.text('Sending to MacBook Pro')).style!.color,
+        p.ink,
+      );
+      expect(tester.widget<Text>(find.text('28%')).style!.color, p.accent);
+      expect(
+        tester
+            .widget<Text>(find.text('143.7 MB left · ~11 sec · 1 more device'))
+            .style!
+            .color,
+        p.muted,
+      );
+      // The bar: the accent on a pale track of it.
+      final bar = find.descendant(
+        of: sending,
+        matching: find.byKey(const ValueKey('panel-bar')),
+      );
+      final track = tester.widget<Container>(bar).color!;
+      expect(track.a, 1.0);
+      expect(track, isNot(p.accent));
+      expect(
+        (tester
+                    .widget<DecoratedBox>(
+                      find.descendant(
+                        of: bar,
+                        matching: find.byType(DecoratedBox),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color,
+        p.accent,
+      );
       expect(find.text('Sending to MacBook Pro'), findsOneWidget);
       expect(find.text('28%'), findsOneWidget);
       expect(
@@ -538,8 +573,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('a wait is amber, has no bar, and its clock goes on by '
-        'itself', (tester) async {
+    testWidgets('a wait is soft amber with an amber sign, has no bar, and '
+        'its clock goes on by itself', (tester) async {
       send.waits = const Waiting(
         targets: ['Windows laptop'],
         count: 1,
@@ -553,7 +588,17 @@ void main() {
               find.descendant(of: panel, matching: find.byType(Material)),
             )
             .color,
-        const Color(0xFF875012),
+        Palette.light.warningSoft,
+      );
+      expect(
+        tester
+            .widget<SymbolIcon>(
+              find
+                  .descendant(of: panel, matching: find.byType(SymbolIcon))
+                  .first,
+            )
+            .color,
+        Palette.light.warning,
       );
       expect(find.byKey(const ValueKey('panel-bar')), findsNothing);
       expect(find.text('Waiting for Windows laptop'), findsOneWidget);

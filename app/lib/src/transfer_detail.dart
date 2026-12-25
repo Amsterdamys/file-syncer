@@ -27,9 +27,11 @@ enum Way { out, incoming }
   Way.incoming => (p.incoming, p.onIncoming),
 };
 
-/// The colour of the big panel of a transfer that goes this [way], and of
-/// what is written on it. On a dark screen it is deeper than the colour
-/// of the lists ([flowColors]).
+/// The ground of the big panel of a transfer that goes this [way], and
+/// the colour of what is written on it. It is a soft ground with dark
+/// words, as Home's panels are (the owner, 2026-12-25: a solid panel was
+/// too heavy); the arrow, the percentage and the bar on it are in
+/// [Palette.accent].
 (Color panel, Color on) panelColors(Palette p, Way way) => switch (way) {
   Way.out => (p.outgoingPanel, p.onPanel),
   Way.incoming => (p.incomingPanel, p.onPanel),
@@ -560,6 +562,8 @@ class TransferHero extends StatelessWidget {
       HeroTone.held => (p.warningTile, p.warningTileInk, p.warningTileLine),
       HeroTone.good => (p.goodTile, p.goodTileInk, p.goodTileLine),
     };
+    // What stands out on the panel: its sign, its percentage, its bar.
+    final mark = view.tone == HeroTone.moving ? p.accent : ink;
     final arrow = way == Way.out ? Symbol.arrowUp : Symbol.arrowDown;
     final badge = switch (view.tone) {
       HeroTone.good => Container(
@@ -574,10 +578,10 @@ class TransferHero extends StatelessWidget {
         height: 39,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: onTone,
+          color: p.surface,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: SymbolIcon(arrow, size: 21, color: tone),
+        child: SymbolIcon(arrow, size: 21, color: mark),
       ),
       HeroTone.held => Container(
         width: 39,
@@ -612,12 +616,13 @@ class TransferHero extends StatelessWidget {
       height: 1.35,
       fontFeatures: [FontFeature.tabularFigures()],
     );
-    const percentStyle = TextStyle(
+    final percentStyle = TextStyle(
       fontSize: 23,
       height: 1.15,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.9,
-      fontFeatures: [FontFeature.tabularFigures()],
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: mark,
     );
     final percent = view.percent;
     final plain = view.info;
@@ -805,8 +810,8 @@ class TransferHero extends StatelessWidget {
                     child: TransferBar(
                       key: const ValueKey('hero-bar'),
                       fraction: fraction,
-                      color: ink,
-                      track: ink.withValues(alpha: 0.28),
+                      color: mark,
+                      track: Color.lerp(back, mark, 0.2)!,
                       label: view.title,
                       value: percent ?? '',
                     ),

@@ -7,6 +7,7 @@ import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/send_runner.dart';
+import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_detail.dart';
 import 'package:screensync/src/transfers_page.dart';
@@ -225,6 +226,39 @@ void main() {
         find.byKey(const ValueKey('hero-bar')),
       );
       expect(bar.fraction, closeTo(0.2814, 0.001));
+    });
+
+    testWidgets('the big panel is quiet, as Home\'s panels are: a soft '
+        'ground, dark words, and the percentage and the bar in the accent', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, parallel());
+      const p = Palette.light;
+      final hero = find.byKey(const ValueKey('hero'));
+      expect(
+        (tester.widget<Container>(hero).decoration! as BoxDecoration).color,
+        p.tint,
+      );
+      final bar = tester.widget<TransferBar>(
+        find.byKey(const ValueKey('hero-bar')),
+      );
+      expect(bar.color, p.accent);
+      expect(bar.track.a, 1.0);
+      expect(bar.track, isNot(p.accent));
+      final context = tester.element(find.text('To MacBook Pro'));
+      expect(DefaultTextStyle.of(context).style.color, p.ink);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('hero-percent')))
+            .style!
+            .color,
+        p.accent,
+      );
+      final arrow = tester.widget<SymbolIcon>(
+        find.descendant(of: hero, matching: find.byType(SymbolIcon)).first,
+      );
+      expect(arrow.color, p.accent);
     });
 
     testWidgets('three files on their way at once each have their own fill '

@@ -646,9 +646,12 @@ class _HomePanelsState extends State<HomePanels> {
   }
 }
 
-/// One panel, as the design's `.livePanel`: a round sign, the title with
-/// the percentage beside it, a thin bar, a line under it, and a chevron
-/// when a tap opens something. One button for a screen reader, which
+/// One panel: a round sign, the title with the percentage beside it, a
+/// thin bar, a line under it, and a chevron when a tap opens something.
+/// It is quiet (the owner, 2026-12-25: the solid ones were "too heavy"):
+/// a soft ground in the colour of its kind, blue for what runs, amber for
+/// what needs a look, green for what went well, with dark words on it and
+/// the sign, the percentage and the bar in the kind's full colour. One button for a screen reader, which
 /// hears the title, how far it is and the line, and is told when the
 /// title changes, not at every step of the bar.
 class HomePanel extends StatefulWidget {
@@ -677,18 +680,15 @@ class _HomePanelState extends State<HomePanel> {
     final view = widget.view;
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
-    final light = Theme.of(context).brightness == Brightness.light;
-    final (Color tone, Color on) = switch (view.tone) {
-      PanelTone.outgoing => (p.outgoingPanel, p.onPanel),
-      PanelTone.incoming => (p.incomingPanel, p.onPanel),
-      PanelTone.held => (p.heldPanel, p.onPanel),
-      // Not in the design: the colour of what went well, with words that
-      // can be read on it.
-      PanelTone.good => (
-        p.good,
-        light ? const Color(0xFFFFFFFF) : const Color(0xFF05261C),
-      ),
+    // The ground, and the colour of the kind: the sign, the percentage
+    // and the bar.
+    final (Color tone, Color mark) = switch (view.tone) {
+      PanelTone.outgoing => (p.outgoingPanel, p.accent),
+      PanelTone.incoming => (p.incomingPanel, p.accent),
+      PanelTone.held => (p.heldPanel, p.warning),
+      PanelTone.good => (p.goodSoft, p.good),
     };
+    final on = p.onPanel;
     final open = view.onOpen;
     final ring =
         _focused &&
@@ -706,7 +706,7 @@ class _HomePanelState extends State<HomePanel> {
       height: 1.2,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.55,
-      color: on,
+      color: mark,
     );
     final padLeft = phone ? 12.0 : 15.0;
     final between = phone ? 9.0 : 12.0;
@@ -755,14 +755,14 @@ class _HomePanelState extends State<HomePanel> {
             child: Container(
               key: const ValueKey('panel-bar'),
               height: 6,
-              color: on.withValues(alpha: 0.3),
+              color: Color.lerp(p.surface, mark, 0.18),
               alignment: AlignmentDirectional.centerStart,
               child: FractionallySizedBox(
                 widthFactor: fraction.clamp(0.0, 1.0),
                 heightFactor: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: on,
+                    color: mark,
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
@@ -778,7 +778,7 @@ class _HomePanelState extends State<HomePanel> {
               fontSize: phone ? 12.5 : 13,
               height: 1.3,
               letterSpacing: -0.15,
-              color: on,
+              color: p.muted,
             ),
           ),
         ],
@@ -800,15 +800,18 @@ class _HomePanelState extends State<HomePanel> {
               width: 36,
               height: 36,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: on, shape: BoxShape.circle),
-              child: SymbolIcon(view.symbol, size: 21, color: tone),
+              decoration: BoxDecoration(
+                color: p.surface,
+                shape: BoxShape.circle,
+              ),
+              child: SymbolIcon(view.symbol, size: 21, color: mark),
             ),
             SizedBox(width: between),
           ],
           Expanded(child: copy),
           if (open != null) ...[
             SizedBox(width: phone ? 9 : 12),
-            SymbolIcon(Symbol.chevronRight, size: 18, color: on),
+            SymbolIcon(Symbol.chevronRight, size: 18, color: p.muted),
           ],
         ],
       ),
@@ -822,34 +825,22 @@ class _HomePanelState extends State<HomePanel> {
         label: view.title,
         value: [?view.percent, if (view.meta.isNotEmpty) view.meta].join(' · '),
         hint: open == null ? null : view.hint,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
+        // No shadow: a quiet panel lies flat on the page.
+        child: Material(
+          color: tone,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Tide.deviceRadius),
-            boxShadow: [
-              BoxShadow(
-                color: tone.withValues(alpha: 0.35),
-                blurRadius: 13,
-                spreadRadius: -8,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            side: ring ? BorderSide(color: p.ink, width: 2) : BorderSide.none,
           ),
-          child: Material(
-            color: tone,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Tide.deviceRadius),
-              side: ring ? BorderSide(color: p.ink, width: 2) : BorderSide.none,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: open == null
-                ? ExcludeSemantics(child: body)
-                : InkWell(
-                    onTap: open,
-                    onFocusChange: (focused) =>
-                        setState(() => _focused = focused),
-                    child: ExcludeSemantics(child: body),
-                  ),
-          ),
+          clipBehavior: Clip.antiAlias,
+          child: open == null
+              ? ExcludeSemantics(child: body)
+              : InkWell(
+                  onTap: open,
+                  onFocusChange: (focused) =>
+                      setState(() => _focused = focused),
+                  child: ExcludeSemantics(child: body),
+                ),
         ),
       ),
     );
