@@ -2598,6 +2598,13 @@ void main() {
       expect(find.text(line), findsNothing);
       await tester.tap(find.text('View all 3 transfers'));
       expect(send.calls, contains('showWaiting'));
+      // A finger gets 48: the line and a little over it.
+      final more = tester.getRect(find.byKey(const ValueKey('panels-more')));
+      for (final y in [more.bottom - 47.5, more.bottom - 0.5]) {
+        send.calls.clear();
+        await tester.tapAt(Offset(more.center.dx, y));
+        expect(send.calls, contains('showWaiting'), reason: '$y');
+      }
 
       send.activeView = null;
       send.set(running: false);

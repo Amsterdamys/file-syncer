@@ -10,6 +10,7 @@ import 'controller.dart';
 import 'design.dart';
 import 'link_page.dart' show linkState, linkWhy;
 import 'link_share.dart';
+import 'parts.dart' show HitSlack;
 import 'send_controller.dart';
 import 'send_runner.dart';
 import 'sheets.dart';
@@ -622,22 +623,27 @@ class _HomePanelsState extends State<HomePanels> {
             panel,
           ],
         if (all.length > kHomePanelsShown)
-          Center(
-            child: TextButton(
-              key: const ValueKey('panels-more'),
-              onPressed: all[kHomePanelsShown].onOpen,
-              style: TextButton.styleFrom(
-                foregroundColor: Palette.of(context).accent,
-                minimumSize: const Size(0, 32),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle:
-                    (Theme.of(context).textTheme.labelLarge ??
-                            const TextStyle())
-                        .copyWith(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              child: Text(
-                s.viewAllTransfers(all.length),
-                textAlign: TextAlign.center,
+          HitSlack.onPhone(
+            context,
+            over: 8,
+            child: Center(
+              child: TextButton(
+                key: const ValueKey('panels-more'),
+                onPressed: all[kHomePanelsShown].onOpen,
+                style: TextButton.styleFrom(
+                  foregroundColor: Palette.of(context).accent,
+                  // With 8 of the panel over it: 48 for a finger.
+                  minimumSize: Size(0, Device.phoneOf(context) ? 40 : 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle:
+                      (Theme.of(context).textTheme.labelLarge ??
+                              const TextStyle())
+                          .copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                child: Text(
+                  s.viewAllTransfers(all.length),
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),

@@ -933,6 +933,30 @@ void main() {
       );
     });
 
+    testWidgets('a finger just over or under Resend, or at the edge of the '
+        'link that follows the send, still presses it: 48 on a phone', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, severalScene());
+      final resend = tester.getRect(action(4));
+      for (final y in [resend.center.dy - 23.5, resend.center.dy + 23.5]) {
+        await tester.tapAt(Offset(resend.center.dx, y));
+        await tester.pumpAndSettle();
+        expect(find.byKey(question), findsOneWidget, reason: '$y');
+        await tester.tap(find.byKey(const ValueKey('resend-cancel')));
+        await tester.pumpAndSettle();
+      }
+      await show(tester, parallel());
+      await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+      await tester.pumpAndSettle();
+      final follow = find.byKey(const ValueKey('follow-current'));
+      final at = tester.getRect(follow);
+      await tester.tapAt(Offset(at.center.dx, at.center.dy + 23.5));
+      await tester.pumpAndSettle();
+      expect(follow, findsNothing);
+    });
+
     testWidgets('Resend beside a file asks first, naming that file and '
         'that device; its Resend sends it', (tester) async {
       await pump(tester);

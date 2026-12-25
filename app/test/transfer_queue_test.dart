@@ -287,6 +287,28 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('on a phone a heading that jumps takes a finger 48 high', (
+      tester,
+    ) async {
+      await pumpHost(tester, app, send, wordFont: true);
+      send.show(sending(midway()));
+      await rest(tester);
+      final list = queue(tester);
+      final jump = tester.getRect(
+        find.byKey(const ValueKey('queue-jump-done')),
+      );
+      final under = tester
+          .getRect(find.byKey(const ValueKey('queue-list')))
+          .top;
+      for (final y in [under - 47.5, under - 0.5]) {
+        list.position.jumpTo(0);
+        await tester.pump();
+        await tester.tapAt(Offset(jump.center.dx, y));
+        await tester.pumpAndSettle();
+        expect(list.position.pixels, greaterThan(0), reason: '$y');
+      }
+    });
+
     testWidgets('while the list is read further down, a file that gets '
         'there does not move what is read; at the front the list follows '
         'what comes next', (tester) async {

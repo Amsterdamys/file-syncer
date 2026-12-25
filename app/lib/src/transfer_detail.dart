@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import 'design.dart';
 import 'l10n.dart';
-import 'parts.dart' show Openable;
+import 'parts.dart' show HitSlack, Openable;
 import 'own_bar.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -1260,43 +1260,50 @@ class FileLine extends StatelessWidget {
         border: Border.all(color: p.line),
       ),
       padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final beside = wordsFit(
-              context,
-              action,
-              style,
-              box.maxWidth * 0.42 - 30,
-            );
-            if (beside) {
-              return Row(
+      // The button is 40 high; the room over and under it counts too.
+      child: HitSlack.onPhone(
+        context,
+        over: 4,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final beside = wordsFit(
+                context,
+                action,
+                style,
+                box.maxWidth * 0.42 - 30,
+              );
+              if (beside) {
+                return Row(
+                  children: [
+                    Expanded(child: words),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: box.maxWidth * 0.42,
+                      ),
+                      child: button,
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(child: words),
-                  const SizedBox(width: 8),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
-                    child: button,
+                  words,
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 2),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: button,
+                    ),
                   ),
                 ],
               );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                words,
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 2),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: button,
-                  ),
-                ),
-              ],
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -1708,6 +1715,8 @@ class _FileQueueState extends State<FileQueue> {
     final p = Palette.of(context);
     final groups = widget.view.groups;
     final dense = widget.dense;
+    final phone = Device.phoneOf(context);
+    final double least = phone ? 40 : (dense ? 30 : 36);
     final titleStyle = TextStyle(
       fontSize: dense ? 14.5 : 16,
       height: 1.3,
@@ -1726,7 +1735,7 @@ class _FileQueueState extends State<FileQueue> {
       // One group, or nothing to go to: a heading and no more.
       if (groups.length < 2 || !_overflows) {
         return ConstrainedBox(
-          constraints: BoxConstraints(minHeight: dense ? 30 : 36),
+          constraints: BoxConstraints(minHeight: least),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             widthFactor: 1,
@@ -1746,7 +1755,7 @@ class _FileQueueState extends State<FileQueue> {
           borderRadius: BorderRadius.circular(8),
           child: ExcludeSemantics(
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: dense ? 30 : 36),
+              constraints: BoxConstraints(minHeight: least),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1769,22 +1778,27 @@ class _FileQueueState extends State<FileQueue> {
 
     return widget.builder(
       context,
-      Padding(
-        key: const ValueKey('queue-head'),
-        padding: const EdgeInsets.fromLTRB(2, 0, 2, 2),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 14,
-            children: [
-              for (final (i, group) in groups.indexed)
-                KeyedSubtree(
-                  key: ValueKey('group-${group.id}'),
-                  child: heading(group, first: i == 0),
-                ),
-            ],
+      // On a phone: 40 as drawn, and 8 over it.
+      HitSlack.onPhone(
+        context,
+        over: 8,
+        child: Padding(
+          key: const ValueKey('queue-head'),
+          padding: EdgeInsets.fromLTRB(2, 0, 2, phone ? 0 : 2),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 14,
+              children: [
+                for (final (i, group) in groups.indexed)
+                  KeyedSubtree(
+                    key: ValueKey('group-${group.id}'),
+                    child: heading(group, first: i == 0),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1985,7 +1999,7 @@ class FollowLink extends StatelessWidget {
         onPressed: onPressed,
         style: TextButton.styleFrom(
           foregroundColor: p.accent,
-          minimumSize: const Size(0, 40),
+          minimumSize: Size(0, Device.phoneOf(context) ? 48 : 40),
           padding: const EdgeInsets.symmetric(horizontal: 6),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle:
@@ -2316,7 +2330,10 @@ class DetailSlot extends StatelessWidget {
       Widget moving({required bool single}) => active == null
           ? const SizedBox(width: double.infinity)
           : Padding(
-              padding: EdgeInsets.only(bottom: dense ? 8 : 12),
+              // A phone's headings under it have more air of their own.
+              padding: EdgeInsets.only(
+                bottom: Device.phoneOf(context) ? 2 : (dense ? 8 : 12),
+              ),
               child: ActiveFiles(
                 view: active,
                 way: way,

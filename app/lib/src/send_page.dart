@@ -11,6 +11,7 @@ export 'review_page.dart' show SendPage;
 
 import 'send_controller.dart';
 import 'send_runner.dart';
+import 'sheets.dart' show Device;
 import 'symbols.dart';
 import 'tide_page.dart';
 import 'transfer.dart';
@@ -780,7 +781,8 @@ class SendDetailState extends State<SendDetail> {
           ),
           if (!over && looked.id != current.id)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              // On a phone the link has the room of a finger in itself.
+              padding: EdgeInsets.only(top: Device.phoneOf(context) ? 0 : 6),
               child: FollowLink(
                 label: s.followCurrent,
                 onPressed: () => _look(null),

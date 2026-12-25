@@ -9,6 +9,7 @@ import 'design.dart';
 import 'film_parts.dart';
 import 'film_player.dart';
 import 'l10n.dart';
+import 'parts.dart' show HitSlack;
 import 'sheets.dart';
 import 'symbols.dart';
 import 'tutorial.dart';
@@ -596,22 +597,27 @@ class _StepList extends StatelessWidget {
                             ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: s.close,
-                          onPressed: onClose,
-                          icon: SymbolIcon(
-                            Symbol.close,
-                            size: 18,
-                            color: p.ink,
-                          ),
-                          style: IconButton.styleFrom(
-                            fixedSize: const Size(44, 44),
-                            minimumSize: const Size(44, 44),
-                            padding: EdgeInsets.zero,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                        HitSlack.onPhone(
+                          context,
+                          over: 2,
+                          beside: 2,
+                          child: IconButton(
+                            tooltip: s.close,
+                            onPressed: onClose,
+                            icon: SymbolIcon(
+                              Symbol.close,
+                              size: 18,
+                              color: p.ink,
                             ),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            style: IconButton.styleFrom(
+                              fixedSize: const Size(44, 44),
+                              minimumSize: const Size(44, 44),
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                           ),
                         ),
                       ],
