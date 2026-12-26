@@ -27,6 +27,18 @@ allowed) whose extension macOS has to accept; macOS 12 to 26; a very long
 list of files over **Send to** (Windows limits a command to about 32,000
 characters).
 
+**The published files of 2.9.0:** the three links and their sums, and the
+app's own update code takes all three. The Windows installer over the test
+version on a real laptop (the app starts, Home looks right); the Android
+file over 2.7.0 in the emulator (Home opens); the Mac file only by its
+seal, its version and the extension inside. **Not seen:** an installed app
+that updates itself to it, and sending with this very build.
+
+**A test that fails on a busy Mac:** "asking, then accepted: waits, then
+sends" (`send_runner_test.dart`) allows 60 ms of real time for three
+checks. It failed once in the full run before the release (load over 35)
+and passed five times out of five alone.
+
 ## 2.8.0 (build 21), published on 2026-12-26: what was checked and what was not
 
 **Between a real Android phone and a real Windows laptop,** with the
