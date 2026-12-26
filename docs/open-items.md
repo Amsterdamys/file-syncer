@@ -1,8 +1,27 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-25. Remove an entry when it is done or checked; add one when you
+2026-12-26. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## 2.8.0 (build 21), published on 2026-12-26: what was checked and what was not
+
+**Between a real Android phone and a real Windows laptop,** with the
+published code: text, files and a folder with a subfolder both ways (every
+file compared), a file from **Recent files**, files that are there already
+are skipped, stopping on the side that sends and on the side that
+receives, both ways, **Resend**, **Get the rest** both ways, **Show in
+folder**. In the emulator: the update over the published 2.7.0 (devices,
+the tick and the auto-sync folder stay), and **Get the rest** after the
+connection was cut in the middle of 400 MB.
+
+**The published files:** the three links, their sums, and the app's own
+update code takes all three.
+
+**Not seen:** an installed app that offers this version and installs it by
+itself (done for the versions before; the code is unchanged); the Mac
+file, beyond its seal and version; sharing by link and auto-sync with this
+very build; Android 10 and older.
 
 ## The pass over the whole app of 2026-12-25, and the four things the owner said yes to: on four devices, hardly tried
 
