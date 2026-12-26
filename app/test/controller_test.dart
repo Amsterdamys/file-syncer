@@ -416,7 +416,8 @@ void main() {
   test('the menu\'s Show folder reaches the controller', () async {
     await started();
     shell.onShowFolder!();
-    await pumpEventQueue();
+    // The folder is really made first: that takes as long as the disk does.
+    await eventually(() => shell.shown.isNotEmpty);
     expect(shell.shown, hasLength(1));
   });
 

@@ -5156,6 +5156,38 @@ void main() {
       expect(asked, hasLength(1));
     });
 
+    // Windows on a network where no announcement comes through: a send
+    // looks for its device anew, but nobody is asked again right after the
+    // search that the window's coming to the front began.
+    test('asking for the rest of a device that is on the list, when '
+        'looking for it anew brings nothing', () async {
+      final asked = <Uri>[];
+      final send = await withTwo();
+      final listed = send.devices
+          .singleWhere((device) => device.peer.id == 'mac1')
+          .address;
+      send.restNet = (base, request, ask) async {
+        asked.add(base);
+        return RestAnswer.accepted;
+      };
+      onWifi = [];
+      expect(await app.askRest!('mac1', 'r7'), RestAnswer.accepted);
+      expect(asked, [listed]);
+    });
+
+    test('asking for the rest of a device that has another address by '
+        'now', () async {
+      final asked = <Uri>[];
+      final send = await withTwo();
+      onWifi = [device('mac1', 'Mac', '192.168.1.77')];
+      send.restNet = (base, request, ask) async {
+        asked.add(base);
+        return base.host == '192.168.1.77' ? RestAnswer.accepted : null;
+      };
+      expect(await app.askRest!('mac1', 'r7'), RestAnswer.accepted);
+      expect(asked.last.host, '192.168.1.77');
+    });
+
     /// The plan as "device: the files' names".
     List<String> pairs(ResendPlan plan) => [
       for (final part in plan.parts)

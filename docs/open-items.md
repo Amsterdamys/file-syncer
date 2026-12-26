@@ -17,20 +17,17 @@ on a real Mac, Windows, iPhone or iPad, and a tablet.
 
 **Of the four, not seen on a device:**
 
-- **Get the rest** between two real devices: a transfer that breaks off,
-  the button, the files that come. Tried halfway: a send from the Xiaomi
-  to the Mac was broken off on purpose (the Mac app was stopped for a
-  minute). The phone said "Delivery incomplete", the Mac's log
-  "interrupted, 1 of 3 files saved"; nobody has pressed the button yet.
-  Both devices need this version; with
-  an older one on either side the page says to send them again from
-  there, as before.
 - **"No files found in this folder"** on a phone whose folder service
   lists nothing. It cannot be brought about at will.
 - **The hint for HONOR phones**: the maker's name comes from Android
   (`Build.MANUFACTURER`); the HONOR has the build, and nobody has looked
   whether the hint is there.
-- **Show in folder** with the file managers of real phones.
+- **Show in folder** with the file managers of other phones: on the Xiaomi
+  it opened the right folder on 2026-12-26.
+
+**A question that outlives its transfer.** "Stop sending?" stays open when
+the transfer ends behind it (seen on the Xiaomi on 2026-12-26). Pressing
+Stop then does no harm: the page says "Delivered".
 
 **Get the rest goes with the result it stands on.** Closing a computer's
 window, or leaving the phone's app, puts away what is over

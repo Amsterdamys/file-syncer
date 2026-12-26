@@ -3055,12 +3055,29 @@ class SendController extends ChangeNotifier {
 
   /// Asks the device with the id [device] to send what did not arrive of
   /// its request [request]; `null` when it is not found or says nothing.
+  ///
+  /// First where the list has it, then where it is found anew: on a
+  /// network that lets no announcement through, looking anew finds
+  /// nobody for half a minute after a search (`DirectSearch.rest`), and
+  /// a window that comes to the front begins one.
   Future<RestAnswer?> askRest(String device, String request) async {
     final net = restNet;
     if (net == null) return null;
-    final base = await runner.find(device);
-    if (base == null) return null;
-    return net(base, request, RestAsk(from: runner.me(), to: device));
+    final ask = RestAsk(from: runner.me(), to: device);
+    final listed =
+        _devices
+            .where((one) => one.peer.id == device && !one.outdated)
+            .firstOrNull
+            ?.address ??
+        _lost[device]?.$1.address ??
+        targets.where((target) => target.id == device).firstOrNull?.address;
+    if (listed != null) {
+      final answer = await net(listed, request, ask);
+      if (answer != null || _disposed) return answer;
+    }
+    final found = await runner.find(device);
+    if (found == null || found == listed) return null;
+    return net(found, request, ask);
   }
 
   /// How the last send ended, and when.

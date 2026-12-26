@@ -879,6 +879,18 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   the newest release's address, and not every answer does so at once.
   Ask again for a few minutes before taking it for a fault. An app that
   looked in those minutes finds the version at its next look.
+- **What looks for a device must also try where the list has it.** On a
+  network that lets no announcement through (the log of the Windows
+  laptop: "0 announced, 3 answered directly") `Search.find` finds nobody
+  for half a minute after any search, and a window that comes to the
+  front begins one. A send goes to the last address as well; **Get the
+  rest** did not, and said "doesn't answer" about a phone that was there
+  (2026-12-26, found on the real laptop only: in the emulator the
+  announcements come through).
+- **Press a button on every kind of device before a release,** not only
+  where it is easy to press.
+- **While a page moves (a progress bar), `uiautomator dump` gives
+  nothing:** use pictures and `input tap`.
 - **The laptop's test version and the release check get in each other's
   way.** The Windows check of a release runs the new installer over the
   installed app, and that is the test version which should find the
