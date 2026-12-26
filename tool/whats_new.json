@@ -284,5 +284,28 @@
       "Na Androidu „Prikaži u fascikli“ otvara mesto na kome su fajlovi sačuvani",
       "Automatsko kopiranje na Androidu javlja kada se u fascikli odjednom ne vide fajlovi, umesto „Ažurno“"
     ]
+  },
+  "2.9.0": {
+    "en": [
+      "On a Mac, File Syncer is in the Share menu of files in Finder. Switch it on once in System Settings, Extensions",
+      "On Windows, right-click files and choose Send to, File Syncer",
+      "Copy files on a computer and paste them into File Syncer with ⌘V or Ctrl+V",
+      "On a Mac, a double-click on the top of the window makes it large",
+      "On phones and tablets nothing has changed"
+    ],
+    "ru": [
+      "На Mac File Syncer есть в меню «Поделиться» для файлов в Finder. Включите его один раз: Системные настройки, Расширения",
+      "В Windows нажмите на файлы правой кнопкой и выберите «Отправить», File Syncer",
+      "Скопируйте файлы на компьютере и вставьте их в File Syncer: ⌘V или Ctrl+V",
+      "На Mac двойной щелчок по верху окна разворачивает его",
+      "На телефонах и планшетах ничего не изменилось"
+    ],
+    "sr": [
+      "Na Macu je File Syncer u meniju Deli za fajlove u Finderu. Uključite ga jednom: Sistemska podešavanja, Ekstenzije",
+      "Na Windowsu kliknite desnim tasterom na fajlove i izaberite Pošalji u, File Syncer",
+      "Kopirajte fajlove na računaru i nalepite ih u File Syncer: ⌘V ili Ctrl+V",
+      "Na Macu dvoklik na vrh prozora uvećava prozor",
+      "Na telefonima i tabletima se ništa nije promenilo"
+    ]
   }
 }

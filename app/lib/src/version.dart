@@ -12,12 +12,12 @@ import 'package:crypto/crypto.dart';
 /// The version as people read it, e.g. "1.2.0".
 const String kAppVersion = String.fromEnvironment(
   'FS_VERSION',
-  defaultValue: '2.8.0',
+  defaultValue: '2.9.0',
 );
 
 /// The number that grows with every release. A version is newer than
 /// this app when its number is higher.
-const int kAppBuild = int.fromEnvironment('FS_BUILD', defaultValue: 21);
+const int kAppBuild = int.fromEnvironment('FS_BUILD', defaultValue: 23);
 
 /// The mark of the key that every published app carries: the first
 /// twelve letters of its SHA-256, which say nothing about the key. The

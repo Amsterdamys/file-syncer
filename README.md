@@ -504,9 +504,9 @@ is not what the app is made for.
   paste the ones you copied there (⌘V, on Windows Ctrl+V), or send them
   straight from the right-click menu: **Share → File Syncer** on a Mac,
   **Send to → File Syncer** on Windows. A Mac shows it there after you
-  switch it on once: right-click any file, **Share → Edit Extensions…**
-  (or **System Settings → General → Login Items & Extensions →
-  Sharing**), and check **File Syncer**. With no device chosen, the
+  switch it on once: open **System Settings → General → Login Items &
+  Extensions**, find **File Syncer** under **Extensions** and turn it on.
+  With no device chosen, the
   shared files wait on the main screen until you choose one.
   Nothing is sent when you pick files, a
   folder, or photos and videos. A page, "Review before sending", first
