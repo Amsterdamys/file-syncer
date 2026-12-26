@@ -261,5 +261,28 @@
       "Dugo ime uređaja više ne stavlja svaki uređaj u poseban red",
       "Trake za pomeranje na računarima stoje pored lista, a ne preko njih"
     ]
+  },
+  "2.8.0": {
+    "en": [
+      "A new look: blue colours, thin line icons, and your devices in a list with the online ones above the offline ones",
+      "Android no longer needs access to all files. Choose each auto-sync folder again, once. Recent files is gone there",
+      "When files stop arriving midway, Get the rest asks the other device for the missing ones",
+      "On Android, Show in folder opens the place where the files were saved",
+      "Auto-sync on Android says when a folder suddenly shows no files, instead of Up to date"
+    ],
+    "ru": [
+      "Новый вид: синие цвета, тонкие значки и список устройств, где те, что в сети, стоят выше остальных",
+      "Android: доступ ко всем файлам больше не нужен. Папки автокопирования выберите заново. «Недавних файлов» там нет",
+      "Если файлы перестали приходить на полпути, «Получить остальное» запросит недостающие у другого устройства",
+      "На Android «Показать в папке» открывает место, куда сохранились файлы",
+      "Автокопирование на Android сообщает, если в папке вдруг не видно файлов, а не пишет «Всё скопировано»"
+    ],
+    "sr": [
+      "Novi izgled: plave boje, tanke ikone i lista uređaja, u kojoj su oni na mreži iznad ostalih",
+      "Android: pristup svim fajlovima više nije potreban. Fascikle za kopiranje izaberite ponovo. Nedavnih fajlova tamo nema",
+      "Kada fajlovi prestanu da stižu na pola puta, „Preuzmi ostatak“ traži od drugog uređaja one koji nedostaju",
+      "Na Androidu „Prikaži u fascikli“ otvara mesto na kome su fajlovi sačuvani",
+      "Automatsko kopiranje na Androidu javlja kada se u fascikli odjednom ne vide fajlovi, umesto „Ažurno“"
+    ]
   }
 }

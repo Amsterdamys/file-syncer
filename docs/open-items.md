@@ -32,6 +32,13 @@ on a real Mac, Windows, iPhone or iPad, and a tablet.
   whether the hint is there.
 - **Show in folder** with the file managers of real phones.
 
+**Get the rest goes with the result it stands on.** Closing a computer's
+window, or leaving the phone's app, puts away what is over
+(`putAwayResults`), and the button is nowhere else: who comes back later
+finds only the record in Activity, without it. Seen by the owner on the
+Mac on 2026-12-26. Offered: the button on the record too; the owner:
+"probably no need".
+
 **Get the rest does not work** once File Syncer was closed on the sending
 device, or after five later sends there that also ended with something
 missing: it says so. Where **Ask me first** is on, the files that come
