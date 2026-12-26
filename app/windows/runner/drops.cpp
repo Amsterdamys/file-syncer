@@ -29,6 +29,49 @@ bool HasFiles(IDataObject* data) {
   return data->QueryGetData(&format) == S_OK;
 }
 
+// The paths in what Explorer puts on the clipboard or drags.
+flutter::EncodableList PathsIn(HGLOBAL files) {
+  flutter::EncodableList paths;
+  HDROP drop = static_cast<HDROP>(::GlobalLock(files));
+  if (drop == nullptr) {
+    return paths;
+  }
+  const UINT count = ::DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+  for (UINT i = 0; i < count; ++i) {
+    const UINT length = ::DragQueryFileW(drop, i, nullptr, 0);
+    if (length == 0) {
+      continue;
+    }
+    std::vector<wchar_t> path(length + 1);
+    if (::DragQueryFileW(drop, i, path.data(), length + 1) != 0) {
+      paths.push_back(flutter::EncodableValue(Utf8FromUtf16(path.data())));
+    }
+  }
+  ::GlobalUnlock(files);
+  return paths;
+}
+
+// The files that were copied in Explorer or another program.
+flutter::EncodableList CopiedFiles(HWND window) {
+  flutter::EncodableList paths;
+  if (!::IsClipboardFormatAvailable(CF_HDROP)) {
+    return paths;
+  }
+  // Another program may have the clipboard open for a moment.
+  for (int attempt = 0; attempt < 5; ++attempt) {
+    if (::OpenClipboard(window)) {
+      HANDLE files = ::GetClipboardData(CF_HDROP);
+      if (files != nullptr) {
+        paths = PathsIn(static_cast<HGLOBAL>(files));
+      }
+      ::CloseClipboard();
+      return paths;
+    }
+    ::Sleep(20);
+  }
+  return paths;
+}
+
 }  // namespace
 
 // What Windows talks to while something is dragged over the window. It
@@ -117,22 +160,7 @@ class FileDrops::Target : public IDropTarget {
     FORMATETC format = FilesFormat();
     STGMEDIUM medium = {};
     if (SUCCEEDED(data->GetData(&format, &medium))) {
-      HDROP drop = static_cast<HDROP>(::GlobalLock(medium.hGlobal));
-      if (drop != nullptr) {
-        const UINT count = ::DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
-        for (UINT i = 0; i < count; ++i) {
-          const UINT length = ::DragQueryFileW(drop, i, nullptr, 0);
-          if (length == 0) {
-            continue;
-          }
-          std::vector<wchar_t> path(length + 1);
-          if (::DragQueryFileW(drop, i, path.data(), length + 1) != 0) {
-            paths.push_back(
-                flutter::EncodableValue(Utf8FromUtf16(path.data())));
-          }
-        }
-        ::GlobalUnlock(medium.hGlobal);
-      }
+      paths = PathsIn(medium.hGlobal);
       ::ReleaseStgMedium(&medium);
     }
     if (paths.empty()) {
@@ -160,6 +188,16 @@ FileDrops::FileDrops(HWND window, flutter::BinaryMessenger* messenger)
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
+        if (call.method_name() == "copied") {
+          result->Success(flutter::EncodableValue(CopiedFiles(window_)));
+          return;
+        }
+        if (call.method_name() == "takeShared") {
+          flutter::EncodableList shared;
+          shared.swap(shared_);
+          result->Success(flutter::EncodableValue(std::move(shared)));
+          return;
+        }
         if (call.method_name() != "accept") {
           result->NotImplemented();
           return;
@@ -216,4 +254,13 @@ void FileDrops::Dropped(flutter::EncodableList paths) {
   channel_->InvokeMethod(
       "dropped",
       std::make_unique<flutter::EncodableValue>(std::move(paths)));
+}
+
+void FileDrops::Share(const std::vector<std::wstring>& paths) {
+  for (const std::wstring& path : paths) {
+    shared_.push_back(flutter::EncodableValue(Utf8FromUtf16(path.c_str())));
+  }
+  // Before the Dart side runs nobody hears this; it asks by itself when it
+  // has started.
+  channel_->InvokeMethod("shared", nullptr);
 }

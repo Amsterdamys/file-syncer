@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/in_app.dart';
+import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/settings.dart';
@@ -103,6 +104,54 @@ void main() {
     expect(await shell.openFile('/Users/me/in/gone.jpg'), isFalse);
     code = -1;
     expect(await shell.openFile('/Users/me/in/gone.jpg'), isFalse);
+  });
+
+  test('files shared from Finder come through the window\'s channel of '
+      'files: said when they come, a folder as its files, each given once; '
+      'an empty folder is not nothing', () async {
+    final tmp = Directory.systemTemp.createTempSync('shared');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    File('${tmp.path}/a.pdf').writeAsStringSync('a');
+    Directory('${tmp.path}/Trip').createSync();
+    File('${tmp.path}/Trip/b.jpg').writeAsStringSync('b');
+    Directory('${tmp.path}/Empty').createSync();
+    var waiting = ['${tmp.path}/a.pdf', '${tmp.path}/Trip'];
+    const files = MethodChannel('screensync/drops');
+    messenger.setMockMethodCallHandler(files, (call) async {
+      if (call.method != 'takeShared') return null;
+      final now = waiting;
+      waiting = [];
+      return now;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(files, null));
+    var told = 0;
+    shell.onShared = () => told++;
+    await messenger.handlePlatformMessage(
+      'screensync/drops',
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('shared')),
+      (_) {},
+    );
+    expect(told, 1);
+
+    final shared = await shell.takeShared(en);
+    expect(
+      [
+        for (final picked in shared!.files)
+          (fileName(picked.file), picked.folder),
+      ],
+      [('a.pdf', null), ('b.jpg', 'Trip')],
+    );
+    expect(await shell.takeShared(en), isNull);
+
+    waiting = ['${tmp.path}/Empty'];
+    final empty = await shell.takeShared(en);
+    expect(empty!.files, isEmpty);
+    expect(empty.emptyFolder, isTrue);
+  });
+
+  test('zoomWindow asks for the window to be made large', () async {
+    await shell.zoomWindow();
+    expect(calls.single.method, 'zoomWindow');
   });
 
   test('setAppearance names the look for the window\'s frame', () async {

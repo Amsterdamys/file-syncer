@@ -45,11 +45,26 @@ class PickedFile {
 /// way of sharing: files, each as a file the user could have picked
 /// ([PickedFile]), or a [text] (a link is one), never both.
 class Shared {
-  const Shared.files(this.files) : text = null;
-  const Shared.text(String this.text) : files = const [];
+  const Shared.files(this.files) : text = null, emptyFolder = false;
+  const Shared.text(String this.text) : files = const [], emptyFolder = false;
+
+  /// A folder with nothing in it that can be sent: that is said.
+  const Shared.emptyFolder()
+    : text = null,
+      files = const [],
+      emptyFolder = true;
+
+  /// Files and folders from another program on a computer, by their
+  /// [paths]: a folder as its files. `null` when there are none.
+  static Shared? fromPaths(List<String> paths) {
+    if (paths.isEmpty) return null;
+    final files = pickedFromPaths(paths);
+    return files.isEmpty ? const Shared.emptyFolder() : Shared.files(files);
+  }
 
   final List<PickedFile> files;
   final String? text;
+  final bool emptyFolder;
 }
 
 /// The files of [folder] and of every folder inside it, each with the
@@ -346,8 +361,7 @@ abstract class Shell {
 
   /// Called when another app hands something over to be sent while this
   /// one runs; [takeShared] then gives it. Never called where the system
-  /// has no such way, or where it is not built (so far only Android has
-  /// it).
+  /// has no such way, or where it is not built (an iPhone and an iPad).
   abstract void Function()? onShared;
 
   /// What another app handed over to be sent and was not taken yet: also
@@ -430,12 +444,29 @@ class ChannelShell implements Shell {
   @override
   void Function()? onShowFolder;
 
-  /// Nothing is shared into the app here.
+  /// Files and folders shared from another program ([FileDrops.onShared]).
   @override
-  void Function()? onShared;
+  void Function()? get onShared => drops.onShared;
 
   @override
-  Future<Shared?> takeShared(Strings s) async => null;
+  set onShared(void Function()? handler) => drops.onShared = handler;
+
+  @override
+  Future<Shared?> takeShared(Strings s) async =>
+      Shared.fromPaths(await drops.takeShared());
+
+  /// Makes the window as large as the screen allows, or as it was before:
+  /// what the user's Mac does at a double-click on a title bar
+  /// ([WindowBar]).
+  Future<void> zoomWindow() async {
+    try {
+      await _channel.invokeMethod<void>('zoomWindow');
+    } on PlatformException {
+      // The green button is still there.
+    } on MissingPluginException {
+      // The same.
+    }
+  }
 
   @override
   void Function()? onOpenSettings;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import 'bar_area.dart';
 import 'design.dart';
 import 'file_names.dart';
 import 'parts.dart';
@@ -198,9 +199,11 @@ class TideBar extends StatelessWidget {
           color: p.bar,
           border: Border(bottom: BorderSide(color: p.line)),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kTidePagePad),
-          child: head,
+        child: BarArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kTidePagePad),
+            child: head,
+          ),
         ),
       ),
     );

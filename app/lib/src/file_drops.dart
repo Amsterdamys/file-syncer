@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,28 +8,57 @@ import 'design.dart';
 import 'shell.dart';
 import 'symbols.dart';
 
-/// Files that are dragged from another program onto a computer's
-/// window: whether they are held over it now, and what was let go
-/// there. The system's part tells it through the method channel
-/// `screensync/drops` (`entered`, `exited`, `dropped` with the paths),
-/// and is told when drops are taken at all (`accept`): only then does
-/// the system show that a drop is possible.
+/// Files that come from another program into a computer's window:
+/// dragged onto it, copied there and pasted here, or shared (a Mac's
+/// Share menu, Windows' **Send to**).
+///
+/// Of dragged files it knows whether they are held over the window now,
+/// and what was let go there. The system's part tells it through the
+/// method channel `screensync/drops` (`entered`, `exited`, `dropped` with
+/// the paths), and is told when drops are taken at all (`accept`): only
+/// then does the system show that a drop is possible. What is pasted is
+/// taken when a drop would be, and goes the same way: the paths of the
+/// copied files are asked for (`copied`); a Mac's Edit menu says `paste`.
+/// What is shared is said by `shared` and fetched with `takeShared`.
 class FileDrops extends ChangeNotifier {
-  /// [accept] tells the system whether drops are taken.
-  FileDrops(this._accept);
+  /// [_accept] tells the system whether drops are taken; [copied] gives
+  /// the files on the clipboard, and [shared] those another program
+  /// handed over since it was last asked.
+  FileDrops(
+    this._accept, {
+    Future<List<String>> Function()? copied,
+    Future<List<String>> Function()? shared,
+  }) : _copied = copied ?? _none,
+       _shared = shared ?? _none;
+
+  static Future<List<String>> _none() async => const [];
 
   /// On a computer: through the method channel.
   factory FileDrops.onChannel() {
     const channel = MethodChannel('screensync/drops');
-    final drops = FileDrops((on) async {
+    Future<List<String>> paths(String method) async {
       try {
-        await channel.invokeMethod<void>('accept', {'on': on});
+        return await channel.invokeListMethod<String>(method) ?? const [];
       } on PlatformException {
-        // Then nothing can be dropped: the choosers still work.
+        return const [];
       } on MissingPluginException {
-        // The same.
+        return const [];
       }
-    });
+    }
+
+    final drops = FileDrops(
+      (on) async {
+        try {
+          await channel.invokeMethod<void>('accept', {'on': on});
+        } on PlatformException {
+          // Then nothing can be dropped: the choosers still work.
+        } on MissingPluginException {
+          // The same.
+        }
+      },
+      copied: () => paths('copied'),
+      shared: () => paths('takeShared'),
+    );
     channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'entered':
@@ -42,12 +72,18 @@ class FileDrops extends ChangeNotifier {
               for (final path in paths)
                 if (path is String) path,
           ]);
+        case 'paste':
+          unawaited(drops.paste());
+        case 'shared':
+          drops.onShared?.call();
       }
     });
     return drops;
   }
 
   final void Function(bool on) _accept;
+  final Future<List<String>> Function() _copied;
+  final Future<List<String>> Function() _shared;
   bool _taking = false;
   bool _over = false;
 
@@ -68,6 +104,35 @@ class FileDrops extends ChangeNotifier {
 
   /// Gets what was let go over the window while drops were taken.
   void Function(List<String> paths)? onDropped;
+
+  /// Called when something is pasted and no file was copied.
+  void Function()? onNothingCopied;
+
+  /// Called when another program hands files over; [takeShared] then
+  /// gives them.
+  void Function()? onShared;
+
+  bool _pasting = false;
+
+  /// Takes the files that were copied in another program, as if they had
+  /// been dropped here; nothing while drops are not taken.
+  Future<void> paste() async {
+    if (!_taking || _pasting) return;
+    _pasting = true;
+    final List<String> paths;
+    try {
+      paths = await _copied();
+    } finally {
+      _pasting = false;
+    }
+    if (!_taking) return;
+    if (paths.isEmpty) return onNothingCopied?.call();
+    onDropped?.call(paths);
+  }
+
+  /// The paths another program handed over and nobody took yet: also what
+  /// the app was started with. Each is given once.
+  Future<List<String>> takeShared() => _shared();
 
   void entered() => _hover(true);
 
@@ -109,6 +174,7 @@ class DropZone extends StatefulWidget {
     required this.active,
     required this.label,
     required this.onDropped,
+    this.onNothingCopied,
     required this.child,
   });
 
@@ -117,6 +183,9 @@ class DropZone extends StatefulWidget {
   final bool active;
   final String label;
   final void Function(List<String> paths) onDropped;
+
+  /// Something was pasted here, and no file was copied before.
+  final VoidCallback? onNothingCopied;
   final Widget child;
 
   @override
@@ -136,7 +205,11 @@ class _DropZoneState extends State<DropZone> {
   void didUpdateWidget(DropZone old) {
     super.didUpdateWidget(old);
     if (old.drops != widget.drops) {
-      if (old.drops?.onDropped == _dropped) old.drops?.onDropped = null;
+      if (old.drops?.onDropped == _dropped) {
+        old.drops
+          ?..onDropped = null
+          ..onNothingCopied = null;
+      }
       old.drops?.taking = false;
     }
     _set();
@@ -149,7 +222,9 @@ class _DropZoneState extends State<DropZone> {
     if (drops == null) return;
     final front = ModalRoute.of(context)?.isCurrent ?? true;
     _wanted = widget.active && front;
-    drops.onDropped = _dropped;
+    drops
+      ..onDropped = _dropped
+      ..onNothingCopied = _nothing;
     // Not while the tree is built: listeners of it are in the tree.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) drops.taking = _wanted;
@@ -157,12 +232,17 @@ class _DropZoneState extends State<DropZone> {
   }
 
   void _dropped(List<String> paths) => widget.onDropped(paths);
+  void _nothing() => widget.onNothingCopied?.call();
 
   @override
   void dispose() {
     final drops = widget.drops;
     if (drops != null) {
-      if (drops.onDropped == _dropped) drops.onDropped = null;
+      if (drops.onDropped == _dropped) {
+        drops
+          ..onDropped = null
+          ..onNothingCopied = null;
+      }
       // After the frame: a listener may be taken down in this one.
       WidgetsBinding.instance.addPostFrameCallback((_) => drops.taking = false);
     }

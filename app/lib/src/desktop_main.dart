@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_protocol/token.dart';
 
+import 'bar_area.dart';
 import 'announcer.dart';
 import 'awake.dart';
 import 'computer.dart';
@@ -161,6 +162,7 @@ Future<void> _macMain() async {
       home: home,
       // The question and a received text are pages inside the window.
       navigatorKey: navigator,
+      onBarDoubleClick: () => unawaited(shell.zoomWindow()),
       updater: !_published
           ? null
           : makeUpdater(
@@ -364,6 +366,9 @@ Future<void> _windowsMain() async {
 Future<void> _run(DesktopApp app) async {
   runApp(app);
   await app.app.start();
+  // What is shared from another program, also what the app was started
+  // with.
+  app.send.listenForShared();
   unawaited(app.sync?.start());
   // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
   // With one chosen, it is looked for all the same: it may have another
@@ -384,7 +389,12 @@ class DesktopApp extends StatefulWidget {
     this.navigatorKey,
     this.onQuit,
     this.updater,
+    this.onBarDoubleClick,
   });
+
+  /// What a double-click on the app's bar does ([WindowBar]); `null` where
+  /// the system's own bar takes it.
+  final VoidCallback? onBarDoubleClick;
 
   /// Auto-sync folders: the rules of this computer and the folders it
   /// receives by itself. Its pages find it through [AutoSyncScope].
@@ -451,20 +461,23 @@ class _DesktopAppState extends State<DesktopApp> {
   @override
   Widget build(BuildContext context) {
     final sync = widget.sync;
-    final app = LocalizedApp(
-      app: widget.app,
-      phone: false,
-      navigatorKey: widget.navigatorKey,
-      home: SyncHost(
+    final app = WindowBar(
+      onDoubleClick: widget.onBarDoubleClick,
+      child: LocalizedApp(
         app: widget.app,
-        child: DesktopWindow(
+        phone: false,
+        navigatorKey: widget.navigatorKey,
+        home: SyncHost(
           app: widget.app,
-          send: widget.send,
-          joiner: widget.joiner,
-          home: widget.home,
-          windows: widget.windows,
-          onQuit: widget.onQuit,
-          updater: widget.updater,
+          child: DesktopWindow(
+            app: widget.app,
+            send: widget.send,
+            joiner: widget.joiner,
+            home: widget.home,
+            windows: widget.windows,
+            onQuit: widget.onQuit,
+            updater: widget.updater,
+          ),
         ),
       ),
     );

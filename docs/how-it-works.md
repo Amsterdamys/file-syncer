@@ -363,8 +363,8 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
     (`sharedText`, which `HomeScreen` takes and opens the composer
     with), or holds the share (`held`, a `Held`): `HomeScreen` then
     draws `SharedPanel` (`shared_panel.dart`) in place of `SendActions`,
-    with `reviewHeld` and `dropHeld` behind its buttons. The other
-    shells answer nothing.
+    with `reviewHeld` and `dropHeld` behind its buttons. A computer has
+    this too (below); an iPhone and an iPad answer nothing.
 - `Update.kt`: hands a downloaded newer version to Android
   (`installUpdate` on the same channel): a `PackageInstaller` session,
   which Android answers with its own question to the user, or without
@@ -1831,6 +1831,23 @@ holds that state, `DropZone` around Home in `window.dart` decides when
 drops are taken and draws the hint, `dropToSend` lists the files. The
 Mac's part is `Drops.swift`, with the window as the place to drop on;
 Windows' is `drops.cpp`, an `IDropTarget` registered on the window.
+
+The same channel carries what is pasted and shared on a computer. Dart
+asks for the copied files with `copied` (Ctrl+V in `window.dart`; on a Mac
+⌘V is the Edit menu's Paste, which says `paste`). What another program
+hands over waits on the native side: it says `shared`, and Dart takes it
+with `takeShared`, also at the start (`Shared.fromPaths`, then
+`SendController.share` as on Android). On a Mac it comes from the Share
+extension (`macos/Share/ShareViewController.swift`), which opens the app
+with the files (`AppDelegate.application(_:open:)`). On Windows from the
+paths the program is started with (**Send to**); a second copy hands them
+to the first one's window with `WM_COPYDATA` (`main.cpp`,
+`FlutterWindow::MessageHandler`).
+
+A double-click on the bar: `BarArea` (`bar_area.dart`) in `DeskBar` and
+`TideBar`, what it does from `WindowBar`, set for the Mac alone;
+`zoomWindow` of `screensync/shell`. The system's own title bar:
+`MainFlutterWindow.sendEvent`.
 
 ## Updates
 

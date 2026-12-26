@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/file_drops.dart';
@@ -45,6 +47,104 @@ void main() {
       expect(told, [true, false]);
       expect(drops.over, isFalse);
       expect(changes, greaterThan(0));
+    });
+
+    test('files copied elsewhere are pasted as if they were dropped: only '
+        'while drops are taken; with no file copied it is said', () async {
+      var copied = ['/a.pdf', '/Folder'];
+      var asked = 0;
+      final got = <List<String>>[];
+      var nothing = 0;
+      final drops =
+          FileDrops(
+              (_) {},
+              copied: () async {
+                asked++;
+                return copied;
+              },
+            )
+            ..onDropped = got.add
+            ..onNothingCopied = () => nothing++;
+
+      await drops.paste();
+      expect((asked, got.length, nothing), (0, 0, 0), reason: 'not taken');
+
+      drops.taking = true;
+      await drops.paste();
+      expect(got, [
+        ['/a.pdf', '/Folder'],
+      ]);
+      expect(nothing, 0);
+
+      copied = [];
+      await drops.paste();
+      expect(got.length, 1);
+      expect(nothing, 1);
+    });
+
+    test('a page that opened while the clipboard was read takes nothing: '
+        'pressed twice, the files are listed once', () async {
+      final first = Completer<List<String>>();
+      final got = <List<String>>[];
+      final drops = FileDrops((_) {}, copied: () => first.future)
+        ..onDropped = got.add
+        ..taking = true;
+      final once = drops.paste();
+      final twice = drops.paste();
+      first.complete(['/a.pdf']);
+      await once;
+      await twice;
+      expect(got.length, 1);
+
+      final late = drops.paste();
+      drops.taking = false;
+      await late;
+      expect(got.length, 1);
+    });
+
+    test('through the channel: what is copied is asked for, the '
+        "menu's Paste comes in, and so does what another program shares, "
+        'which is given once', () async {
+      const channel = MethodChannel('screensync/drops');
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      var shared = <Object?>['/b.pdf'];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'copied':
+            return ['/a.pdf'];
+          case 'takeShared':
+            final now = shared;
+            shared = [];
+            return now;
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<void> system(String method) => messenger.handlePlatformMessage(
+        'screensync/drops',
+        const StandardMethodCodec().encodeMethodCall(MethodCall(method)),
+        (_) {},
+      );
+
+      final got = <List<String>>[];
+      var told = 0;
+      final drops = FileDrops.onChannel()
+        ..onDropped = got.add
+        ..onShared = (() => told++)
+        ..taking = true;
+      await system('paste');
+      await pumpEventQueue();
+      expect(got, [
+        ['/a.pdf'],
+      ]);
+      await system('shared');
+      expect(told, 1);
+      expect(await drops.takeShared(), ['/b.pdf']);
+      expect(await drops.takeShared(), isEmpty);
+
+      messenger.setMockMethodCallHandler(channel, null);
+      expect(await drops.takeShared(), isEmpty, reason: 'nobody answers');
     });
 
     test('a dropped folder is its files, each with where it lies; a file '

@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'link_page.dart';
+import 'shared_panel.dart';
+import 'bar_area.dart';
 import 'home_panels.dart';
 import 'controller.dart';
 import 'design.dart';
@@ -114,69 +117,73 @@ class DeskBar extends StatelessWidget {
           color: clear ? null : p.bar,
           border: Border(bottom: BorderSide(color: p.line)),
         ),
-        child: Padding(
-          padding: const EdgeInsets.only(left: 21, right: 15),
-          child: Row(
-            children: [
-              if (onBack case final onBack?) ...[
-                BarButton(
-                  key: const ValueKey('bar-back'),
-                  symbol: Symbol.arrowLeft,
-                  label: s.backToHome,
-                  onPressed: onBack,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      title ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: barNameStyle(context),
-                      textScaler: headingScaler(context),
+        child: BarArea(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 21, right: 15),
+            child: Row(
+              children: [
+                if (onBack case final onBack?) ...[
+                  BarButton(
+                    key: const ValueKey('bar-back'),
+                    symbol: Symbol.arrowLeft,
+                    label: s.backToHome,
+                    onPressed: onBack,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: IgnorePointer(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: barNameStyle(context),
+                          textScaler: headingScaler(context),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ] else
-                // On every system, Windows too: the app's icon and its name.
-                const Expanded(child: BarBrand()),
-              if (app case final app?) ...[
-                AppearanceButton(app: app),
-                const SizedBox(width: 6),
-              ],
-              if (onActivity != null) ...[
-                BarButton(
-                  key: const ValueKey('bar-activity'),
-                  symbol: Symbol.history,
-                  label: s.activity,
-                  showLabel: _roomForActivity(context),
-                  focusNode: activityFocus,
-                  onPressed: onActivity,
-                ),
-                if (onHelp != null || onSettings != null)
+                ] else
+                  // On every system, Windows too: the app's icon and its name.
+                  const Expanded(child: IgnorePointer(child: BarBrand())),
+                if (app case final app?) ...[
+                  AppearanceButton(app: app),
                   const SizedBox(width: 6),
+                ],
+                if (onActivity != null) ...[
+                  BarButton(
+                    key: const ValueKey('bar-activity'),
+                    symbol: Symbol.history,
+                    label: s.activity,
+                    showLabel: _roomForActivity(context),
+                    focusNode: activityFocus,
+                    onPressed: onActivity,
+                  ),
+                  if (onHelp != null || onSettings != null)
+                    const SizedBox(width: 6),
+                ],
+                if (onHelp != null)
+                  BarButton(
+                    symbol: Symbol.help,
+                    label: s.tutorialTitle,
+                    onPressed: onHelp,
+                  ),
+                if (onHelp != null && onSettings != null)
+                  const SizedBox(width: 6),
+                if (onSettings != null)
+                  BarButton(
+                    key: const ValueKey('bar-settings'),
+                    symbol: Symbol.settings,
+                    label: s.settings,
+                    // A small window has the gear alone, as the design's:
+                    // three buttons with a word would not fit in it.
+                    showLabel: MediaQuery.sizeOf(context).width >= kDeskWide,
+                    focusNode: settingsFocus,
+                    onPressed: onSettings,
+                  ),
               ],
-              if (onHelp != null)
-                BarButton(
-                  symbol: Symbol.help,
-                  label: s.tutorialTitle,
-                  onPressed: onHelp,
-                ),
-              if (onHelp != null && onSettings != null)
-                const SizedBox(width: 6),
-              if (onSettings != null)
-                BarButton(
-                  key: const ValueKey('bar-settings'),
-                  symbol: Symbol.settings,
-                  label: s.settings,
-                  // A small window has the gear alone, as the design's:
-                  // three buttons with a word would not fit in it.
-                  showLabel: MediaQuery.sizeOf(context).width >= kDeskWide,
-                  focusNode: settingsFocus,
-                  onPressed: onSettings,
-                ),
-            ],
+            ),
           ),
         ),
       ),
@@ -379,22 +386,40 @@ class _DeskHomeState extends State<DeskHome> {
             under: HomeSyncLine.of(context, app, send, compact: !wide),
           );
           final why = SendActions.cardsOff(send, s);
+          // Files shared from another program stand in place of the
+          // cards until the user says where they go, as on a phone.
+          final held = send.held;
+          final links = app.links;
           final actions = _ActionsBox(
             key: _actionsKey,
-            child: SendActions(
-              s: s,
-              desktop: true,
-              heading: wide,
-              folder: app.shell.sendsFolders,
-              recent: app.shell.listsRecent,
-              panels: panelCount,
-              onFile: widget.onSendFiles,
-              onFolder: widget.onSendFolder,
-              onText: widget.onSendText,
-              onRecent: widget.onSendRecent,
-              onLink: widget.onShareLink,
-              off: why,
-            ),
+            child: held != null
+                ? SharedPanel(
+                    s: s,
+                    held: held,
+                    tight: !wide,
+                    hint: send.sendable.isEmpty
+                        ? s.sharedChooseDesk
+                        : (send.canReviewHeld ? null : s.sharedBusy),
+                    onReview: send.canReviewHeld ? send.reviewHeld : null,
+                    onCancel: send.dropHeld,
+                    onLink: links == null || held.files.isEmpty
+                        ? null
+                        : () => giveToLink(context, app, send.takeHeld),
+                  )
+                : SendActions(
+                    s: s,
+                    desktop: true,
+                    heading: wide,
+                    folder: app.shell.sendsFolders,
+                    recent: app.shell.listsRecent,
+                    panels: panelCount,
+                    onFile: widget.onSendFiles,
+                    onFolder: widget.onSendFolder,
+                    onText: widget.onSendText,
+                    onRecent: widget.onSendRecent,
+                    onLink: widget.onShareLink,
+                    off: why,
+                  ),
           );
           _findZone(wide);
           final zone = _zone;
@@ -431,7 +456,9 @@ class _DeskHomeState extends State<DeskHome> {
                     right: lane,
                     // The line that says why the cards are off takes its
                     // room from the air over them.
-                    top: why == null
+                    top: held != null
+                        ? 7
+                        : why == null
                         ? (panelCount > 0 ? 7 : 19)
                         : math.max(
                             2,

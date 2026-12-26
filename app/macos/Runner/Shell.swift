@@ -114,6 +114,10 @@ final class Shell: NSObject {
       // inside the window: it comes forward as "Open File Syncer" does.
       (NSApp.delegate as? AppDelegate)?.showMainWindow()
       result(nil)
+    case "zoomWindow":
+      let app = NSApp.delegate as? AppDelegate
+      (app?.mainFlutterWindow as? MainFlutterWindow)?.barDoubleClicked()
+      result(nil)
     case "smallPicture":
       smallPicture(of: args["path"] as? String ?? "",
                    side: args["side"] as? Int ?? 0, result)

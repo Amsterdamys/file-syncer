@@ -500,7 +500,14 @@ is not what the app is made for.
   says who got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t
   found."
 - **Files, Media, Folders.** On a computer you can also drag files and
-  folders from Finder or Explorer onto the main screen of the window.
+  folders from Finder or Explorer onto the main screen of the window,
+  paste the ones you copied there (⌘V, on Windows Ctrl+V), or send them
+  straight from the right-click menu: **Share → File Syncer** on a Mac,
+  **Send to → File Syncer** on Windows. A Mac shows it there after you
+  switch it on once: right-click any file, **Share → Edit Extensions…**
+  (or **System Settings → General → Login Items & Extensions →
+  Sharing**), and check **File Syncer**. With no device chosen, the
+  shared files wait on the main screen until you choose one.
   Nothing is sent when you pick files, a
   folder, or photos and videos. A page, "Review before sending", first
   asks each device which of the files it already has. A file counts as

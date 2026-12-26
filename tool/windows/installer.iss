@@ -76,6 +76,9 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{ap
 ; Not when the app updates itself: an update must not put an icon on the
 ; desktop of somebody who never saw the question.
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not StartedByTheApp
+; "Send to" of the right-click menu in Explorer: files sent there open in
+; the app, which lists them for sending.
+Name: "{usersendto}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 
 [Registry]
 ; "Start at login" is the app's own switch and writes this value. Taking

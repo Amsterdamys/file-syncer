@@ -2275,6 +2275,7 @@ class SendController extends ChangeNotifier {
   Future<void> share(Shared shared) async {
     final text = shared.text;
     if (_disposed) return _deleteCopies(shared.files);
+    if (shared.emptyFolder) return nothingInFolder();
     if (shared.files.isEmpty && (text == null || text.trim().isEmpty)) return;
     // The ticked devices are asked whether they are there, meanwhile.
     checkChosen();
@@ -3427,6 +3428,9 @@ class SendController extends ChangeNotifier {
 
   /// Says that the folder which was chosen holds nothing to send.
   void nothingInFolder() => _ended((s) => s.folderNothing);
+
+  /// Something was pasted on Home, and no file was copied before.
+  void nothingCopied() => _ended((s) => s.nothingCopied);
 
   void _ended(String Function(Strings s) line) {
     _notice = line;

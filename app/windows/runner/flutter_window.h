@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "drops.h"
 #include "win32_window.h"
@@ -15,6 +16,11 @@
 // The message by which another copy of the program ("screensync.exe
 // --quit", as the install script starts it) asks this one to quit.
 UINT QuitRequestMessage();
+
+// Marks the WM_COPYDATA by which another copy of the program, started by
+// "Send to" in Explorer, hands its files to this one: UTF-16 paths, each
+// ended by a zero.
+constexpr ULONG_PTR kSharedFiles = 0x46534653;
 
 // File Syncer's one window, hosting its Flutter view.
 //
@@ -33,6 +39,9 @@ class FlutterWindow : public Win32Window {
   // Windows won't take the keyboard from the program in use, the window's
   // button on the taskbar flashes instead.
   void BringForward();
+
+  // Hands |files| to the app, which lists them for sending.
+  void Share(const std::vector<std::wstring>& files);
 
  protected:
   // Win32Window:
@@ -54,7 +63,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
 
-  // Takes the files that are dragged onto the window.
+  // Takes the files that are dragged onto the window, pasted or shared.
   std::unique_ptr<FileDrops> drops_;
 
   // Set once the app itself asked to quit: from then on closing closes.

@@ -3,7 +3,7 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private(set) var shell: Shell?
-  private var drops: Drops?
+  private(set) var drops: Drops?
 
   override func awakeFromNib() {
     // Start Dart now: a view controller alone starts it only when its view
@@ -56,6 +56,56 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     self.orderOut(nil)
     NSApp.setActivationPolicy(.accessory)
     return false
+  }
+
+  /// The Edit menu's Paste, and with it ⌘V, while no text is being typed:
+  /// the files that were copied elsewhere.
+  @objc func paste(_ sender: Any?) {
+    drops?.paste()
+  }
+
+  override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    if item.action == #selector(paste(_:)) { return drops?.canPaste ?? false }
+    return super.validateMenuItem(item)
+  }
+
+  /// The system's title bar: a window whose title bar is transparent, as
+  /// this one's is, gets no answer to a double-click there from macOS
+  /// (seen on macOS 27). Where macOS did answer, the window has another
+  /// size by now, or is in the Dock, and nothing is done twice.
+  override func sendEvent(_ event: NSEvent) {
+    guard event.type == .leftMouseUp, event.clickCount == 2, inTitleBar(event) else {
+      if event.type == .leftMouseDown { sizeAtPress = frame.size }
+      return super.sendEvent(event)
+    }
+    super.sendEvent(event)
+    if frame.size == sizeAtPress, !isMiniaturized { barDoubleClicked() }
+  }
+
+  /// The window's size when the mouse was last pressed in it.
+  private var sizeAtPress = NSSize.zero
+
+  /// Whether `event` is on the title bar, beside its three buttons.
+  private func inTitleBar(_ event: NSEvent) -> Bool {
+    let at = event.locationInWindow
+    guard at.y >= contentLayoutRect.maxY, at.y <= frame.height else { return false }
+    let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+    return !buttons.contains { kind in
+      guard let button = standardWindowButton(kind) else { return false }
+      return button.convert(button.bounds, to: nil).insetBy(dx: -4, dy: -4).contains(at)
+    }
+  }
+
+  /// A double-click on the title bar, or on the app's own bar, which
+  /// stands under it and looks like a part of it: what the user's Mac does
+  /// at a double-click on a title bar (System Settings, Desktop & Dock).
+  func barDoubleClicked() {
+    guard !styleMask.contains(.fullScreen) else { return }
+    switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+    case "Minimize": miniaturize(nil)
+    case "None": break
+    default: zoom(nil)
+    }
   }
 
   // What the system tells a window that files are dragged over: no view

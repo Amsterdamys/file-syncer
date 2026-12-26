@@ -107,6 +107,14 @@ class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
     return false
   }
 
+  /// Files shared from Finder's Share menu, or dropped on the app's icon:
+  /// the window opens and lists them for sending.
+  override func application(_ application: NSApplication, open urls: [URL]) {
+    pendingShow?.cancel()
+    (mainFlutterWindow as? MainFlutterWindow)?.drops?.share(urls)
+    showMainWindow()
+  }
+
   func showMainWindow() {
     NSApp.setActivationPolicy(.regular)
     NSApp.unhide(nil)

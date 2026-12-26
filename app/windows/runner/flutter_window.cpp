@@ -232,6 +232,12 @@ void FlutterWindow::BringForward() {
   }
 }
 
+void FlutterWindow::Share(const std::vector<std::wstring>& files) {
+  if (drops_ && !files.empty()) {
+    drops_->Share(files);
+  }
+}
+
 void FlutterWindow::OnDestroy() {
   RemoveTrayIcon();
   drops_ = nullptr;
@@ -275,6 +281,31 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     tray_added_ = false;
     AddTrayIcon();
     return 0;
+  }
+
+  // Another copy was started with files ("Send to" in Explorer). It then
+  // brings this window forward itself: it may, the user has just started
+  // it.
+  if (message == WM_COPYDATA) {
+    const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (data != nullptr && data->dwData == kSharedFiles &&
+        data->lpData != nullptr) {
+      const auto* text = static_cast<const wchar_t*>(data->lpData);
+      const size_t length = data->cbData / sizeof(wchar_t);
+      std::vector<std::wstring> files;
+      size_t start = 0;
+      for (size_t i = 0; i < length; ++i) {
+        if (text[i] != L'\0') {
+          continue;
+        }
+        if (i > start) {
+          files.emplace_back(text + start, i - start);
+        }
+        start = i + 1;
+      }
+      Share(files);
+      return TRUE;
+    }
   }
 
   // Another copy was started with --quit: the app is asked to quit the way

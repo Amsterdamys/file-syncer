@@ -548,6 +548,10 @@ abstract class Strings {
   /// that can be sent.
   String get folderNothing;
 
+  /// Said when something is pasted on a computer's Home and no file was
+  /// copied before.
+  String get nothingCopied;
+
   String get backToHome;
 
   // The phone's screens.
@@ -597,6 +601,9 @@ abstract class Strings {
   /// The panel's hint while no device is ticked, and while another send
   /// is under way; and its button, which opens the review.
   String get sharedChoose;
+
+  /// The same on a computer, which is clicked.
+  String get sharedChooseDesk;
   String get sharedBusy;
   String get sharedReview;
 
@@ -2311,6 +2318,9 @@ class _En extends Strings {
   String get sendFolderMessage => 'Choose the folder to send';
   @override
   String get folderNothing => 'No files to send were found in that folder.';
+  @override
+  String get nothingCopied =>
+      'No copied files to paste. Copy files first, then paste them here.';
 
   @override
   String get settings => 'Settings';
@@ -2353,6 +2363,9 @@ class _En extends Strings {
   String get cardsBusy => 'You can send more when this send ends.';
   @override
   String get sharedChoose => 'Choose the devices to send to, then tap Review.';
+  @override
+  String get sharedChooseDesk =>
+      'Choose the devices to send to, then click Review.';
   @override
   String get sharedBusy =>
       'Another send is under way. You can review when it is over.';
@@ -4776,6 +4789,9 @@ class _Ru extends Strings {
   String get sendFolderMessage => 'Выберите папку для отправки';
   @override
   String get folderNothing => 'В этой папке не нашлось файлов для отправки.';
+  @override
+  String get nothingCopied =>
+      'Вставлять нечего. Сначала скопируйте файлы, затем вставьте их здесь.';
 
   @override
   String get settings => 'Настройки';
@@ -4818,6 +4834,8 @@ class _Ru extends Strings {
   String get cardsBusy => 'Отправить ещё можно после этой отправки.';
   @override
   String get sharedChoose => 'Выберите устройства и нажмите «Проверить».';
+  @override
+  String get sharedChooseDesk => 'Выберите устройства и нажмите «Проверить».';
   @override
   String get sharedBusy =>
       'Идёт другая отправка. Проверить можно, когда она закончится.';
@@ -7283,6 +7301,9 @@ class _Sr extends Strings {
   String get sendFolderMessage => 'Izaberite fasciklu za slanje';
   @override
   String get folderNothing => 'U toj fascikli nema fajlova za slanje.';
+  @override
+  String get nothingCopied =>
+      'Nema šta da se nalepi. Prvo kopirajte fajlove, pa ih nalepite ovde.';
 
   @override
   String get settings => 'Podešavanja';
@@ -7325,6 +7346,8 @@ class _Sr extends Strings {
   String get cardsBusy => 'Još možete poslati posle ovog slanja.';
   @override
   String get sharedChoose => 'Izaberite uređaje, pa dodirnite Pregledaj.';
+  @override
+  String get sharedChooseDesk => 'Izaberite uređaje, pa kliknite na Pregledaj.';
   @override
   String get sharedBusy =>
       'Drugo slanje je u toku. Pregled je moguć kada se završi.';

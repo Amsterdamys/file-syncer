@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -71,6 +73,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
   /// keyboard): only then it goes back there when they close.
   bool _settingsByKey = false;
   final _settingsButton = FocusNode(debugLabel: 'Settings button');
+  final _windowKeys = FocusNode(debugLabel: 'Window', skipTraversal: true);
   final _settingsScope = FocusScopeNode(debugLabel: 'Settings');
   final _activityButton = FocusNode(debugLabel: 'Activity button');
 
@@ -90,6 +93,27 @@ class _DesktopWindowState extends State<DesktopWindow> {
     super.initState();
     app.shell.onOpenSettings = _openSettings;
     app.shell.onOpenHelp = _openHelp;
+    send.addListener(_heldCame);
+  }
+
+  @override
+  void didUpdateWidget(DesktopWindow old) {
+    super.didUpdateWidget(old);
+    if (old.send == send) return;
+    old.send.removeListener(_heldCame);
+    send.addListener(_heldCame);
+  }
+
+  /// What was shared from another program and waits for a device.
+  Held? _held;
+
+  /// Files were shared from another program and wait on Home: Settings,
+  /// where nothing would show them, are left for it.
+  void _heldCame() {
+    final held = send.held;
+    if (identical(held, _held)) return;
+    _held = held;
+    if (held != null && _settings && mounted) _closeSettings();
   }
 
   @override
@@ -99,7 +123,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
       app.shell.onOpenSettings = null;
     }
     if (app.shell.onOpenHelp == _openHelp) app.shell.onOpenHelp = null;
+    send.removeListener(_heldCame);
     _settingsButton.dispose();
+    _windowKeys.dispose();
     _activityButton.dispose();
     _settingsScope.dispose();
     super.dispose();
@@ -142,7 +168,10 @@ class _DesktopWindowState extends State<DesktopWindow> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _settings = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _settingsByKey) _settingsButton.requestFocus();
+      if (!mounted) return;
+      // Else the window itself takes the keyboard back: with the focus
+      // nowhere its keys (Ctrl+V, Ctrl+,) would do nothing.
+      (_settingsByKey ? _settingsButton : _windowKeys).requestFocus();
     });
   }
 
@@ -256,10 +285,21 @@ class _DesktopWindowState extends State<DesktopWindow> {
                 meta: !widget.windows,
                 control: widget.windows,
               ): _openSettings,
+              // Not in Settings: there the keys are the field's that is
+              // typed in.
+              if (!_settings)
+                SingleActivator(
+                  LogicalKeyboardKey.keyV,
+                  meta: !widget.windows,
+                  control: widget.windows,
+                  includeRepeats: false,
+                ): () =>
+                    unawaited(app.shell.drops?.paste()),
             },
             // The window holds the keyboard from the start, so that the
             // shortcut works before anything was clicked.
             child: Focus(
+              focusNode: _windowKeys,
               autofocus: true,
               skipTraversal: true,
               // Home stands on the design's wash, which goes on under
@@ -271,7 +311,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
                 drops: app.shell.drops,
                 active: !_settings && !send.running,
                 label: s.dropToSend,
+                // Files copied elsewhere and pasted here go the same way.
                 onDropped: (paths) => dropToSend(app, send, paths),
+                onNothingCopied: send.nothingCopied,
                 child: PageGround(
                   wash: !_settings,
                   child: Column(

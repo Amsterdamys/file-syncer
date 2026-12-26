@@ -56,6 +56,8 @@ reaches strangers with the next release: `docs/releasing.md`.
   under `app/android/app/src/main/kotlin/dev/screensync/screensync/`, C++
   under `app/windows/runner/`, Swift again under `app/ios/Runner/`
   (`iosMain` in `phone_main.dart` starts the phone's app there).
+  `app/macos/Share/` is File Syncer in the Mac's Share menu, a program of
+  its own inside the app.
   Auto-sync folders are the `sync_*.dart` files of `app/lib/src/`
   (engine, pages, what is done after files arrive):
   `docs/how-it-works.md`, "Auto-sync folders".
@@ -132,7 +134,7 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 
 All three test suites pass and all three analyzers are clean at every
 commit. Keep it so. As of 2026-12-26: protocol 207 tests, receiver 335,
-app 4944. They are judged on the Mac: several use Mac paths and tools.
+app 4968. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 
@@ -169,7 +171,8 @@ the owner data.
    it must be added again as a new device. The same for the iPad: install
    over the app (`docs/lessons.md`, "Put the app on a real iPhone or
    iPad"), never uninstall; there the received files would go as well.
-4. **Identifiers are frozen.** Mac bundle id `dev.screensync.mac`, Android
+4. **Identifiers are frozen.** Mac bundle id `dev.screensync.mac` (its Share
+   extension `dev.screensync.mac.share`), Android
    id `dev.screensync.screensync`, iPhone and iPad bundle id
    `dev.screensync.ios`, service type `_screensync._tcp`, port `8765`,
    the package names. Changing one loses granted permissions or

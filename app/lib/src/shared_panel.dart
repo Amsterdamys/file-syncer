@@ -24,7 +24,11 @@ class SharedPanel extends StatelessWidget {
     this.onReview,
     this.onLink,
     this.hint,
+    this.tight = false,
   });
+
+  /// With less air: in a small window of a computer.
+  final bool tight;
 
   /// Shares the files by link instead of sending them to a device; for
   /// files, where there is such a thing.
@@ -69,7 +73,7 @@ class SharedPanel extends StatelessWidget {
     return Container(
       key: const ValueKey('shared-panel'),
       decoration: Tide.card(p),
-      padding: const EdgeInsets.all(_pad),
+      padding: EdgeInsets.all(tight ? 12 : _pad),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,10 +135,10 @@ class SharedPanel extends StatelessWidget {
             },
           ),
           if (hint case final hint?) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: tight ? 8 : 12),
             Text(hint, style: quiet),
           ],
-          const SizedBox(height: 14),
+          SizedBox(height: tight ? 10 : 14),
           ButtonRow(
             actions: [
               TideAction(
@@ -152,7 +156,7 @@ class SharedPanel extends StatelessWidget {
           ),
           if (onLink case final onLink?)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: EdgeInsets.only(top: tight ? 0 : 6),
               child: Center(
                 child: PrefsLink(
                   key: const ValueKey('shared-link'),

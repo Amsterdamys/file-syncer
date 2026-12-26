@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include <cwchar>
+#include <string>
+#include <vector>
 
 #include "flutter_window.h"
 #include "utils.h"
@@ -25,6 +27,27 @@ HWND FirstCopyWindow() {
   return nullptr;
 }
 
+// Hands the files this copy was started with to the first copy's window
+// (`FlutterWindow::MessageHandler`): each path, ended by a zero.
+void SendFilesTo(HWND window, const std::vector<std::wstring>& files) {
+  if (files.empty()) {
+    return;
+  }
+  std::wstring all;
+  for (const std::wstring& file : files) {
+    all += file;
+    all += L'\0';
+  }
+  COPYDATASTRUCT data = {};
+  data.dwData = kSharedFiles;
+  data.cbData = static_cast<DWORD>(all.size() * sizeof(wchar_t));
+  data.lpData = all.data();
+  DWORD_PTR answer = 0;
+  ::SendMessageTimeoutW(window, WM_COPYDATA, 0,
+                        reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG,
+                        5000, &answer);
+}
+
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -36,6 +59,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const bool start_minimized =
       std::wcsstr(command_line, L"--minimized") != nullptr;
 
+  // What "Send to" in Explorer hands over.
+  const std::vector<std::wstring> files = GetFileArguments();
+
   // One copy only: two could not both listen on the app's port. A second
   // start brings the first copy's window forward instead; this process may
   // do that, because it is the one the user has just started.
@@ -45,6 +71,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       if (quit_requested) {
         ::PostMessageW(first, QuitRequestMessage(), 0, 0);
       } else if (!start_minimized) {
+        SendFilesTo(first, files);
         ::ShowWindow(first, ::IsIconic(first) ? SW_RESTORE : SW_SHOW);
         ::SetForegroundWindow(first);
       }
@@ -86,6 +113,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
+  window.Share(files);
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {

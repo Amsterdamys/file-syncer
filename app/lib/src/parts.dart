@@ -157,7 +157,7 @@ class Masthead extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: inset),
       child: Row(
         children: [
-          const Expanded(child: BarBrand()),
+          const Expanded(child: IgnorePointer(child: BarBrand())),
           ?trailing,
         ],
       ),
@@ -179,25 +179,27 @@ class Masthead extends StatelessWidget {
         ),
         SizedBox(width: BarButton.gap(context, 12)),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final words = title ?? 'File Syncer';
-              final style = barNameStyle(context);
-              // A long word beside a button stays whole.
-              return Text(
-                words,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: style,
-                textScaler: wholeWordScaler(
-                  context,
+          child: IgnorePointer(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final words = title ?? 'File Syncer';
+                final style = barNameStyle(context);
+                // A long word beside a button stays whole.
+                return Text(
                   words,
-                  style,
-                  box.maxWidth,
-                  wanted: headingScaler(context),
-                ),
-              );
-            },
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                  textScaler: wholeWordScaler(
+                    context,
+                    words,
+                    style,
+                    box.maxWidth,
+                    wanted: headingScaler(context),
+                  ),
+                );
+              },
+            ),
           ),
         ),
         ?trailing,

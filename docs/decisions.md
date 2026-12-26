@@ -5036,3 +5036,39 @@ what the app does. The owner said yes to all four.
   a device with an older version goes on as before; the button needs the
   new version on both. The sender remembers its last five incomplete
   sends, in memory only.
+
+## Files from the right-click menu and the clipboard, and the Mac's double-click (2026-12-26)
+
+The owner, after 2.8.0: a double-click on the top of the Mac's window
+should make it large; File Syncer should be in the list that **Share**
+shows for files; and files that were copied should be pasted into the
+window with ⌘V, "as if I selected them through the file browser".
+
+- **Paste is a drop without the mouse.** ⌘V, Ctrl+V and the Mac's Edit →
+  Paste on Home list the copied files and folders for review, by the way
+  dropped ones go (`FileDrops.paste`): only on Home, not in Settings, not
+  over another page, not while a send runs. With no file on the clipboard
+  Home says so. A copied text or picture is not taken: nobody asked for
+  it.
+- **On a Mac: an extension of the Share menu** (`app/macos/Share/`, id
+  `dev.screensync.mac.share`, frozen like the app's). It shows nothing and
+  sends nothing: it opens the app with the files. It takes files and
+  folders only. The app claims every kind of file for this
+  (`CFBundleDocumentTypes`), with the rank "None", so that it is not
+  offered under **Open With**.
+- **macOS leaves it switched off** until the user switches it on once, as
+  for every app that is not Apple's. The app does not switch itself on
+  behind the user's back; the README says how.
+- **Closing Settings gives the keyboard back to the window.** It went
+  nowhere before, and Ctrl+V and Ctrl+, did nothing until a click.
+- **On Windows: Send to**, not Share. Windows' Share lists only programs
+  that are installed as packages with a certificate; ours is not.
+  **Send to** is a shortcut that the installer makes and takes away.
+- **What is shared goes where a share on Android goes**: straight to the
+  review with a device ticked, else it waits on Home in place of the
+  cards (`SharedPanel`), which a computer's Home now draws too. Open
+  Settings make way for it.
+- **A double-click on the app's bar, on every page, does what the Mac is
+  set to do** on a title bar (make it large, minimise, nothing), and so
+  does one on the thin bar above it. Not on a button. Windows does this by
+  itself on its own title bar, so nothing changes there.

@@ -20,4 +20,8 @@ std::wstring Utf16FromUtf8(const std::string& utf8_string);
 // encoded in UTF-8. Returns an empty std::vector<std::string> on failure.
 std::vector<std::string> GetCommandLineArguments();
 
+// The files and folders the program was started with: what "Send to" in
+// Explorer hands over, or what was dropped on its icon.
+std::vector<std::wstring> GetFileArguments();
+
 #endif  // RUNNER_UTILS_H_

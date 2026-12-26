@@ -3607,6 +3607,14 @@ void main() {
         expect(send.notice, isNull);
       });
 
+      test('nothing to paste is said the same way', () async {
+        final send = await ready();
+        send.nothingCopied();
+        expect(send.notice, en.nothingCopied);
+        send.dismissNotice();
+        expect(send.notice, isNull);
+      });
+
       test('sends that wait apart from the send in front are told apart '
           'from it, and open their own page', () async {
         final send = await ready(waitFor: wait);
@@ -6024,6 +6032,14 @@ void main() {
       await send.takeShared();
       send.dispose();
       expect(copy.file.existsSync(), isFalse);
+    });
+
+    test('a shared folder with nothing in it is said', () async {
+      final send = await set(ticked: false);
+      shell().nextShared = const Shared.emptyFolder();
+      await send.takeShared();
+      expect(send.held, isNull);
+      expect(send.notice, en.folderNothing);
     });
 
     test('a share of nothing is nothing', () async {

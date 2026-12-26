@@ -4,6 +4,7 @@
 #include <io.h>
 #include <stdio.h>
 #include <windows.h>
+#include <shellapi.h>
 
 #include <iostream>
 
@@ -87,4 +88,30 @@ std::wstring Utf16FromUtf8(const std::string& utf8_string) {
     return std::wstring();
   }
   return utf16_string;
+}
+
+std::vector<std::wstring> GetFileArguments() {
+  std::vector<std::wstring> files;
+  int argc = 0;
+  wchar_t** argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
+  if (argv == nullptr) {
+    return files;
+  }
+  // The first one is the program itself.
+  for (int i = 1; i < argc; ++i) {
+    const DWORD length = ::GetFullPathNameW(argv[i], 0, nullptr, nullptr);
+    if (length == 0 || argv[i][0] == L'-') {
+      continue;
+    }
+    std::wstring path(length, L'\0');
+    const DWORD written =
+        ::GetFullPathNameW(argv[i], length, path.data(), nullptr);
+    path.resize(written < length ? written : 0);
+    if (!path.empty() &&
+        ::GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+      files.push_back(path);
+    }
+  }
+  ::LocalFree(argv);
+  return files;
 }

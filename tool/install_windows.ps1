@@ -65,12 +65,16 @@ if (Running) {
 & robocopy $built $dest /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copying to $dest failed." }
 
-$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-$link.TargetPath = $exe
-$link.WorkingDirectory = $dest
-$link.Description = $name
-$link.Save()
+# In the Start menu, and under "Send to" of the right-click menu in
+# Explorer: files sent there open in the app.
+foreach ($place in 'Programs', 'SendTo') {
+    $shortcut = Join-Path ([Environment]::GetFolderPath($place)) "$name.lnk"
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+    $link.TargetPath = $exe
+    $link.WorkingDirectory = $dest
+    $link.Description = $name
+    $link.Save()
+}
 
 Write-Host ''
 Write-Host "Installed: $dest"

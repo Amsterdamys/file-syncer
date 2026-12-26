@@ -1249,6 +1249,26 @@ class FakeSend extends SendController {
   void nothingInFolder() => calls.add('nothingInFolder');
 
   @override
+  void nothingCopied() => calls.add('nothingCopied');
+
+  /// What another app handed over and waits on Home.
+  Held? handedOver;
+
+  @override
+  Held? get held => handedOver ?? super.held;
+
+  @override
+  void dropHeld() {
+    calls.add('dropHeld');
+    handedOver = null;
+    super.dropHeld();
+    notifyListeners();
+  }
+
+  /// Something changed that a test has set by itself.
+  void poke() => notifyListeners();
+
+  @override
   void leaveOut(int index) => calls.add('leaveOut $index');
 
   @override

@@ -1168,6 +1168,160 @@ void main() {
       expect(find.byKey(const ValueKey('drop-invite')), findsNothing);
     });
 
+    for (final windows in [false, true]) {
+      testWidgets('${windows ? 'Ctrl' : '⌘'}V lists the files that were '
+          'copied in another program, as if they were chosen; with none '
+          'copied it says so; in Settings the keys stay with the field '
+          'that is typed in', (tester) async {
+        final tmp = Directory.systemTemp.createTempSync('pasted');
+        addTearDown(() => tmp.deleteSync(recursive: true));
+        final file = File('${tmp.path}/a.pdf')..writeAsStringSync('a');
+        var copied = [file.path];
+        var asked = 0;
+        app.fakeShell.drops = FileDrops(
+          (_) {},
+          copied: () async {
+            asked++;
+            return copied;
+          },
+        );
+        sized(tester, usual);
+        await tester.pumpWidget(
+          Device(
+            phone: false,
+            child: MaterialApp(
+              theme: appTheme(Brightness.light, desktop: true),
+              home: DesktopWindow(
+                app: app,
+                send: send,
+                joiner: joiner,
+                home: '/Users/me',
+                windows: windows,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final held = windows
+            ? LogicalKeyboardKey.controlLeft
+            : LogicalKeyboardKey.metaLeft;
+        Future<void> paste() async {
+          await tester.sendKeyDownEvent(held);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+          await tester.sendKeyUpEvent(held);
+          await tester.pump();
+        }
+
+        await paste();
+        expect(
+          [for (final picked in send.prepared) picked.file.path],
+          [file.path],
+        );
+        expect(send.preparedFrom, PickSource.files);
+
+        copied = [];
+        await paste();
+        expect(send.calls, contains('nothingCopied'));
+
+        expect(asked, 2);
+        app.fakeShell.openSettings();
+        await tester.pumpAndSettle();
+        await paste();
+        expect(asked, 2);
+      });
+    }
+
+    for (final way in ['Escape', 'its arrow', 'a page over it']) {
+      testWidgets('the keys of Home work again after $way closed what was '
+          'open', (tester) async {
+        var asked = 0;
+        app.fakeShell.drops = FileDrops(
+          (_) {},
+          copied: () async {
+            asked++;
+            return [];
+          },
+        );
+        await pump(tester);
+        await tester.pump();
+        Future<void> press(LogicalKeyboardKey key) async {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+          await tester.sendKeyEvent(key);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+          await tester.pumpAndSettle();
+        }
+
+        if (way == 'a page over it') {
+          await tester.tap(find.byKey(const ValueKey('bar-activity')));
+          await tester.pumpAndSettle();
+          expect(find.byType(ActivityScreen), findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        } else {
+          await press(LogicalKeyboardKey.comma);
+          expect(find.byType(DeskSettings), findsOneWidget);
+          if (way == 'Escape') {
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          } else {
+            await tester.tap(find.byKey(const ValueKey('bar-back')));
+          }
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(DeskSettings), findsNothing);
+        expect(find.byType(ActivityScreen), findsNothing);
+        await press(LogicalKeyboardKey.keyV);
+        expect(asked, 1);
+        await press(LogicalKeyboardKey.comma);
+        expect(find.byType(DeskSettings), findsOneWidget);
+      });
+    }
+
+    testWidgets('files shared from another program wait on Home, in place '
+        'of the cards, until a device is ticked; Settings make way for '
+        'them', (tester) async {
+      await pump(tester);
+      app.fakeShell.openSettings();
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings), findsOneWidget);
+
+      send.handedOver = Held(
+        files: [PickedFile(File('/x/Trip.pdf'))],
+        bytes: 9,
+      );
+      send.poke();
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings), findsNothing);
+      expect(find.byKey(const ValueKey('shared-panel')), findsOneWidget);
+      expect(find.text('Trip.pdf'), findsOneWidget);
+      expect(find.text(stringsOf(Lang.en).sharedChooseDesk), findsOneWidget);
+      expect(find.byType(SendActions), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('shared-cancel')));
+      await tester.pumpAndSettle();
+      expect(send.calls, contains('dropHeld'));
+      expect(find.byKey(const ValueKey('shared-panel')), findsNothing);
+    });
+
+    for (final size in [usual, smallest]) {
+      for (final lang in Lang.values) {
+        testWidgets('what was shared fits a window of '
+            '${size.width.toInt()} in $lang', (tester) async {
+          app.current = app.current.copyWith(language: lang.name);
+          send.handedOver = Held(
+            files: [for (var i = 0; i < 21; i++) PickedFile(File('/x/$i.pdf'))],
+            bytes: 61700000,
+          );
+          await pump(tester, size: size, wordFont: true);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final box = tester.getRect(
+            find.byKey(const ValueKey('shared-panel')),
+          );
+          expect(box.bottom, lessThanOrEqualTo(size.height));
+          expect(box.right, lessThanOrEqualTo(size.width));
+        });
+      }
+    }
+
     testWidgets('files dragged onto Home are listed for sending: a hint '
         'says so while they are held over the window; Settings take none, '
         'nor does a send that runs', (tester) async {

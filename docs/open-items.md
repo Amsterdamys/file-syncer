@@ -4,6 +4,27 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-26. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Share, Send to, paste and the double-click (2026-12-26): not published
+
+`docs/decisions.md`, "Files from the right-click menu and the clipboard".
+Test version 2.8.9 (build 22).
+
+**Seen on a real Windows laptop:** **Send to** with files and a folder,
+with the app running and not running; Ctrl+V with copied files and with
+none; the keys after Settings was closed. **Send to** was started through
+its shortcut with the files, not by a hand in Explorer's menu.
+**Seen on a Mac in a copy with another id:** the share list offers it for
+files and folders, the files arrive, the review opens or they wait on
+Home; ⌘V and Edit → Paste; the double-click on both bars, there and back.
+Clicks and keys came from a script inside the copy.
+
+**Not seen:** a click in Finder's own Share menu; the words of the README
+about switching it on, step by step; Share from other apps (Photos hands
+over no file and will not work); a downloaded app (quarantined, then
+allowed) whose extension macOS has to accept; macOS 12 to 26; a very long
+list of files over **Send to** (Windows limits a command to about 32,000
+characters).
+
 ## 2.8.0 (build 21), published on 2026-12-26: what was checked and what was not
 
 **Between a real Android phone and a real Windows laptop,** with the

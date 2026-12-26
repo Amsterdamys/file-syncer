@@ -168,6 +168,40 @@ and the bearer are, and no command here may print them.
   hidden copy's panels so. Find the copy's window by its process id, not
   by name: the owner's app has the same name.
 
+### A share extension, and a title bar that does nothing (2026-12-26)
+
+- **An app without an Apple certificate can have a Share extension.** It
+  must be in a sandbox and signed after its Info.plist is final; signed
+  "to run locally" is enough. `pluginkit -m -v -i <id>` shows it: `+` is
+  switched on, nothing before the id is off, which is how it starts.
+  `pluginkit -e use -i <id>` switches it on.
+- **`kLSAppDoesNotClaimTypeErr` ("sandboxed callers only")**: the
+  extension may open the app with files only if the app claims such files
+  in `CFBundleDocumentTypes`. The rank "None" is enough.
+- **Try it without a click:** `NSSharingService.sharingServices(forItems:)`
+  lists what the menu would, and `perform(withItems:)` runs it, from a few
+  lines of Swift. Use a copy of the app with another bundle id for app and
+  extension, or macOS mixes it up with the installed one. A copy in a
+  temporary folder is not found by itself: `pluginkit -a <the .appex>`,
+  again after each `lsregister -f`. Afterwards `pluginkit -r` and
+  `lsregister -u`.
+- **`log show` prints `<private>` for `NSLog`** of an extension: use
+  `Logger` with `privacy: .public`. In zsh `log` is a builtin:
+  `/usr/bin/log`.
+- **`titlebarAppearsTransparent` takes the double-click away** from the
+  title bar (macOS 27): the window handles it itself.
+- **The Edit menu takes ⌘V before Flutter hears of it.** A key that a menu
+  has must be answered in Swift too; a menu item that is off makes the key
+  do nothing at all.
+- **Keys and clicks inside a copy, without the owner's keyboard or
+  clipboard:** a small library loaded with `DYLD_INSERT_LIBRARIES` into a
+  debug build, which sends `NSEvent`s to the window and swaps
+  `NSPasteboard.general` for a private one.
+- **On Windows, keys sent with `SendKeys` ("^v") from PowerShell do not
+  reach Flutter as Ctrl+V**: use `keybd_event` with the scan codes too.
+- **An `await` on a method channel inside `testWidgets` can hang** until
+  the test's ten minutes are over: test a channel in a plain `test`.
+
 ## Android
 
 - **`flutter install` uninstalls first** and wipes the app's data. Always
