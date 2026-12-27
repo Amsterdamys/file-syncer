@@ -7,7 +7,21 @@ leave something behind.
 ## Iris, the violet colours (2026-12-27): published in 2.10.0 (build 25)
 
 `docs/decisions.md`, "Iris in place of Cobalt". Test version 2.9.9
-(build 24). The Xiaomi, the HONOR, the Mac, the
+(build 24).
+
+**The published files of 2.10.0** (2026-12-27): the three links give
+the files of `SHA256SUMS.txt`, `update.json` and its signature are the
+ones that were made, and the app's own update code takes all three
+files. The Android file has the certificate of the kept signing key
+and went over the test version on the Xiaomi; the Windows installer
+went over the test version on the laptop (Home opens, the devices are
+listed); a text went from the one to the other with both on 2.10.0.
+The Mac file only by its seal, its version, both kinds of Mac and the
+extension inside. **Not seen:** an installed app that updates itself to
+it. The HONOR and the Mac were left on 2.9.9 (build 24) for that, and
+the iPad stays on it (its app is not published).
+
+The Xiaomi, the HONOR, the Mac, the
 Windows laptop and the iPad all have 2.9.9 since that morning.
 
 **Seen on the Xiaomi** (a real phone, driven over adb): Home, Send
