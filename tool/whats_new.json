@@ -307,5 +307,22 @@
       "Na Macu dvoklik na vrh prozora uvećava prozor",
       "Na telefonima i tabletima se ništa nije promenilo"
     ]
+  },
+  "2.10.0": {
+    "en": [
+      "A new colour: the app is violet instead of blue, in the light and the dark look, and so is its icon",
+      "Everything else is where it was: your devices, folders and settings stay as they are",
+      "The page somebody opens from Share by link has the same colours"
+    ],
+    "ru": [
+      "Новый цвет: приложение стало фиолетовым вместо синего, в светлом и тёмном виде, и его значок тоже",
+      "Всё остальное на своих местах: ваши устройства, папки и настройки остаются как были",
+      "Страница, которую открывают из «Поделиться по ссылке», теперь в тех же цветах"
+    ],
+    "sr": [
+      "Nova boja: aplikacija je ljubičasta umesto plave, u svetlom i tamnom izgledu, kao i njena ikona",
+      "Sve ostalo je na svom mestu: vaši uređaji, fascikle i podešavanja ostaju kakvi su bili",
+      "Stranica koja se otvara iz „Podeli linkom“ sada ima iste boje"
+    ]
   }
 }

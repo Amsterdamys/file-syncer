@@ -4,10 +4,10 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-27. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Iris, the violet colours (2026-12-27): on all five devices as test version 2.9.9 (build 24), not published
+## Iris, the violet colours (2026-12-27): published in 2.10.0 (build 25)
 
-`docs/decisions.md`, "Iris in place of Cobalt". The release must be
-2.10.0 with build 25 or higher. The Xiaomi, the HONOR, the Mac, the
+`docs/decisions.md`, "Iris in place of Cobalt". Test version 2.9.9
+(build 24). The Xiaomi, the HONOR, the Mac, the
 Windows laptop and the iPad all have 2.9.9 since that morning.
 
 **Seen on the Xiaomi** (a real phone, driven over adb): Home, Send

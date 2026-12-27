@@ -570,7 +570,7 @@ is not what the app is made for.
   are on home; **Activity** has what was
   sent and received. What is still going keeps its page.
 - **What runs.** Home shows a panel above the devices for what runs or
-  needs a look: blue for a send, lighter blue for files arriving, amber
+  needs a look: soft violet for a send and for files arriving, amber
   for what waits or did not go. Tap a panel to open its page; **Stop** is
   on that page. A send that went well leaves nothing on home. A problem
   of the device is an amber line above everything, never hidden by a
@@ -977,9 +977,9 @@ in English.
 
 | The panel says | What it means, and what to do |
 |---|---|
-| `Sending to X` (blue), with a bar and `143.7 MB left · ~11 sec · 1 more device` | Files are on their way to X, and the bar shows how far. A tap opens the page that shows each file; **Stop sending** is there. |
+| `Sending to X` (violet), with a bar and `143.7 MB left · ~11 sec · 1 more device` | Files are on their way to X, and the bar shows how far. A tap opens the page that shows each file; **Stop sending** is there. |
 | `X needs to accept` (amber) | X is set to "Ask me first" and is showing its question. |
-| `Receiving from X` (lighter blue), with a bar | Files are coming in. A tap opens the page that shows each file; **Stop receiving** is there. |
+| `Receiving from X` (violet), with a bar | Files are coming in. A tap opens the page that shows each file; **Stop receiving** is there. |
 | `Waiting for X` (amber), under it `7:48 left to reconnect` | X didn't answer. The send is tried again every few seconds for 10 minutes after your last send to X, and goes as soon as X answers: open File Syncer on X. You can go on sending meanwhile; `2 sends waiting` says how many wait. A tap opens the page, where the waiting can be stopped. |
 | `Waiting for X`, under it `Busy · 7:48 left` | The same, but every device waited for is receiving from another device, or is asking its user about one. The send goes when it is free. |
 | `Delivery incomplete` (amber), under it `2 unsent · Review` | A send ended and something did not go: a device wasn't found, declined, lost the connection, or still has version 1. A tap opens the page that says what happened for each device, where the missing files can be sent again. The panel stays until you have opened that page and closed it. |
