@@ -1,8 +1,53 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-26. Remove an entry when it is done or checked; add one when you
+2026-12-27. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## Iris, the violet colours (2026-12-27): on all five devices as test version 2.9.9 (build 24), not published
+
+`docs/decisions.md`, "Iris in place of Cobalt". The release must be
+2.10.0 with build 25 or higher. The Xiaomi, the HONOR, the Mac, the
+Windows laptop and the iPad all have 2.9.9 since that morning.
+
+**Seen on the Xiaomi** (a real phone, driven over adb): Home, Send
+text, Review, Sending at about 60 %, Delivered, Activity, Settings
+(Devices and Receiving), and Home, Activity and Settings in the dark
+look, each photographed in blue (the published 2.9.0) and in Iris for
+the owner's side-by-side page; then Home once more in 2.9.9.
+**Seen on the laptop** (pictures of its window): Home with the list of
+devices, Review for four devices, Delivered, Files saved.
+**Seen on the Mac:** one page, a received text, in a picture of the
+window.
+
+**Sent between the devices in 2.9.9, every copy compared by its
+checksum:**
+
+- A 30 MB file from the Xiaomi to the laptop, the Mac and the HONOR at
+  once: three identical copies.
+- A 10 MB file from the laptop to the HONOR, the Mac, the Xiaomi and the
+  iPad at once: four identical copies (the iPad's was copied back over
+  the cable to compare).
+- A text from the Xiaomi to the laptop, the Mac, the HONOR and the iPad:
+  "Delivered" for all four; seen arriving on the Mac.
+- A picture (0.7 MB) from the Xiaomi to the same four: the laptop had it
+  already ("Nothing to send"), the other three got identical copies.
+
+**Not seen by anyone but the owner:** the HONOR's screen (locked; it
+only received) and the iPad's screen. **Not tried:** sending from the
+HONOR, the Mac or the iPad; the dark look on a computer; the page of a
+shared link in a browser in its new colours (only its own check ran,
+which looks at no colour); the new app icon on any system's home
+screen, dock or taskbar (the files were looked at, and macOS keeps an
+old icon in notifications for a while: `docs/lessons.md`).
+
+**Left as it was:** the tutorial film is the violet and pink of before
+2026-12-25, with tiles.
+
+**One scene of the painter of the pictures fails** ("the order of the
+devices, phone" in `app/test_pictures/home_test.dart`: it taps a key
+`order-undo` that Home no longer has). Its pictures are not among the
+38 that are kept; whether it failed before 2026-12-27 was not looked at.
 
 ## Share, Send to, paste and the double-click (2026-12-26): published in 2.9.0 (build 23)
 
@@ -3529,10 +3574,36 @@ installed again, and the app there no longer opened.
 
 **Installed again on 2026-12-13, at the owner's word: 2.1.0, over the
 app.** The device says 2.1.0. The permission it was signed with was
-given on 2026-12-10 and ends on **2026-12-17, about 10:08 UTC**: the
-app stops opening then. Starting it from the Mac was refused
-("RequestDenied"); the builder did not see it run, and the iPad is not
-added to the owner's devices yet.
+given on 2026-12-10 and ended on 2026-12-17, about 10:08 UTC. Starting
+it from the Mac was refused ("RequestDenied"); the builder did not see
+it run, and the iPad was not added to the owner's devices then.
+
+**Installed again on 2026-12-27, at the owner's word, and since that
+day one of the owner's devices.** First the published 2.9.0 (build 23),
+then the test version 2.9.9 (build 24, the Iris colours), both over the
+app: the photo received on 2026-12-02 was still in its folder
+afterwards. Xcode got a new permission by itself, ten days after the
+old one had ended: given on 2026-12-27, it ends on **2027-01-03, about
+08:21 UTC**, and the app stops opening then. iPadOS refused to start
+the app ("its profile has not been explicitly trusted by the user")
+until the owner had trusted their Apple ID again in **Settings ›
+General › VPN & Device Management**; the trust of 2026-12-02 was gone
+with the old permission. After that `devicectl device process launch`
+started it. The owner chose **Join my devices** there and typed the six
+digits another device showed.
+
+**Seen with the real iPad on 2026-12-27,** from the other devices; its
+screen nobody but the owner saw:
+
+- The laptop and the Xiaomi list it as "iPad", online.
+- It answered the laptop's question of what it already has, and
+  received a 10 MB file from the laptop, a text and a picture of 0.7 MB
+  from the Xiaomi. The two files were copied back over the cable
+  (`devicectl device copy from --domain-type appDataContainer
+  --domain-identifier dev.screensync.ios --source Documents/<name>`)
+  and are the same bytes.
+- **Not tried:** sending from it, a large file, many files, a video
+  from the library, and what it does off the screen.
 
 **Seen with the real iPad on 2026-12-02,** from the Mac; nobody but the
 owner saw its screen:

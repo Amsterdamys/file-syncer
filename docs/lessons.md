@@ -2049,6 +2049,23 @@ xcrun devicectl device info processes --device <id> | grep Runner.app   # is it 
   which host one is. Its answer also holds the tag made from the key:
   not a secret, but it marks the owner's devices; do not paste it into
   anything that is committed.
+- **After the seven days have run out, the next build gets seven new
+  ones by itself** (2026-12-27, ten days after the end): `flutter build
+  ios --release` signed with a permission of that minute. But the trust
+  the owner gave on the device is gone with the old one: the app does
+  not start until they trust their Apple ID again (Settings › General ›
+  VPN & Device Management). `devicectl device process launch` says
+  "RequestDenied" until then, and "Launched application" after.
+- **Is the device locked?** `xcrun devicectl device info lockState
+  --device <id>`: `passcodeRequired: true` means it is.
+- **What the app received can be read over the cable,** for an app this
+  Mac signed: `xcrun devicectl device info files --device <id>
+  --domain-type appDataContainer --domain-identifier dev.screensync.ios
+  --subdirectory Documents` lists the folder, and `devicectl device copy
+  from` with the same domain, `--source Documents/<name>` and
+  `--destination <file>` brings one file back, to compare its checksum
+  with what was sent. So a transfer to a real iPad can be checked
+  without anybody reading its screen.
 
 ### Writing for Windows on the Mac
 
@@ -2106,7 +2123,16 @@ a person at the screen does. What worked on 2026-12-02:
   it.
 - **The task's own hidden PowerShell window is in front when the script
   starts,** so "is the app in front?" cannot be answered from a later
-  run.
+  run. A dialog box of the app comes to the front with a click on its
+  own title bar; only then is typing accepted.
+- **Home's rows move between the picture and the click.** After a
+  transfer the list puts the device last sent to first, and a result
+  ("Files saved") lies over the top of Home for some seconds and then
+  goes, which moves every row up. On 2026-12-27 two clicks meant for
+  the owner's Mac and phone ticked two other devices of the list; a
+  picture taken before **Files** was pressed showed it, and nothing was
+  sent. Tick, take a picture, and only then go on; the Review page
+  names every device once more before anything leaves.
 - A big file to send is made at once with
   `fsutil file createnew <path> <bytes>`.
 - The other device is played from the Mac: "Play the sender from the
@@ -2565,6 +2591,14 @@ so every place to tap had moved. `adb shell input tap` goes to whatever
 is in front: before each tap on a shared phone look at a fresh picture
 (or `dumpsys window | grep mCurrentFocus`), and leave a box that is not
 yours unanswered.
+
+**No picture of a phone while Add another device may be open there.**
+The page shows the six digits, which are a secret while it is open. On
+2026-12-27 the page was opened for the owner by a tap without a
+picture; a Back key sent later did not leave it, and the picture taken
+after that showed a fresh code. It was cancelled at once (**Cancel**
+ends the code) and the picture deleted. Press **Cancel** at its place
+on the page, then the Back key, and only then take a picture.
 
 ### A wider tap area is cut off by the box around it
 

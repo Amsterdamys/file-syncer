@@ -1,13 +1,13 @@
 # Pictures of the apps as they are
 
-One picture of each page of the app, as it is on the branch
-`impeccable-pass` on 25 December 2026 (what was built after 2.7.0, with
-the look of that day: the Cobalt colours, the line drawings and the
-list of devices, and the pass over the whole app of the same day): 19 of
-the Android phone and 19 of the Mac, in the light look and in English.
-The sets before this one (the same pages in violet on 24 December 2026,
-and 227 pictures with every state on 14 December 2026 and earlier) are
-in the repository's history.
+One picture of each page of the app, as it is on the branch `tutorial`
+on 27 December 2026 (what was built after 2.9.0: the Iris colours, with
+the line drawings and the list of devices of 25 December): 19 of the
+Android phone and 19 of the Mac, in the light look and in English.
+The sets before this one (the same pages in the blue of Cobalt on
+25 December 2026, in the first violet on 24 December 2026, and 227
+pictures with every state on 14 December 2026 and earlier) are in the
+repository's history.
 
 **Every picture is painted:** the app's own screens, drawn into a
 picture on the build Mac by widget tests, with sample devices and files
@@ -19,7 +19,13 @@ Not pictured: the dark look, Russian and Serbian, the other states of
 each page (errors, questions, empty lists), the notifications, the
 systems' own choosers, Windows (its window holds what the Mac's holds,
 in Windows' own frame) and the iPhone and iPad (they look like the
-phone). Every state was painted the same day (979 pictures) and not kept.
+phone). Every state was painted the same day (989 pictures) and not kept.
+
+To paint them again: from `app/`, `OUT=<a folder> FONTS=<a folder with
+Android's NotoColorEmoji.ttf and NotoSansSymbols-Regular-Subsetted.ttf,
+pulled from a phone's /system/fonts> flutter test test_pictures/`, then
+copy the 38 files of the same names from `<OUT>/mobile` and
+`<OUT>/desktop` over these. It takes about two and a half minutes.
 
 ## The phone
 
