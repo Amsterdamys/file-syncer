@@ -124,10 +124,11 @@ is not designed or built. No adverts and no paid features are planned.
   `screensync`; that is on purpose and never shown to a user.)
 - The icon and its drawings: `designs/redesign/assets/`.
 - The approved look is **V03 Soft Colors** (14 and 15 December 2026),
-  light and dark, with what the owner changed on 25 December 2026:
-  the colours are **Cobalt** (blue, no violet or pink), every picture
-  is a **line drawing** in one colour, Home's devices are a **list**,
-  and the panels of transfers are quiet. `designs/README.md` says where
+  light and dark, with what the owner changed on 25 December 2026
+  (every picture is a **line drawing** in one colour, Home's devices
+  are a **list**, and the panels of transfers are quiet) and on
+  27 December 2026: the colours are **Iris**, a violet without pink on
+  plain greys (for the two days between they were Cobalt, a blue). `designs/README.md` says where
   both are kept.
 - The tutorial film: `designs/video/`, with playback copies in
   `app/assets/tutorial/`.

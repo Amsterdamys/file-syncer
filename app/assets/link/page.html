@@ -5,23 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>File Syncer</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%236843ce'/%3E%3Cpath d='M20 22l10 10-10 10M34 22l10 10-10 10' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23654fd4'/%3E%3Cpath d='M20 22l10 10-10 10M34 22l10 10-10 10' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root {
   color-scheme: light dark;
-  --from: #cab7ff; --over: #f3efff; --to: #fff;
-  --surface: #fff; --soft: #f0f2f8; --ink: #2a224f; --muted: #54506b;
-  --line: #e8e4f4; --accent: #5b3bb3; --on-accent: #fff; --tint: #f3efff;
-  --good: #007a58; --danger: #be363d;
-  --note: #fff4ec; --note-ink: #91440b; --note-line: #efd7c8;
+  --from: #ededf6; --over: #f5f5f9; --to: #f9f9fc;
+  --surface: #fff; --soft: #ededf3; --ink: #1a1929; --muted: #52526a;
+  --line: #e1e1eb; --accent: #5540c4; --on-accent: #fff; --tint: #ece9ff;
+  --good: #087a55; --danger: #bf3440;
+  --note: #fff2dd; --note-ink: #854c08; --note-line: #ebd2ab;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --from: #3c2a62; --over: #201b33; --to: #151421;
-    --surface: #222131; --soft: #39334d; --ink: #f7f5ff; --muted: #bbb8cf;
-    --line: #413d55; --accent: #c2abff; --on-accent: #21163c; --tint: #382d55;
-    --good: #68e1b4; --danger: #ff989f;
-    --note: #402d25; --note-ink: #ffca87; --note-line: #73503b;
+    --from: #191926; --over: #12121a; --to: #111117;
+    --surface: #1b1b25; --soft: #282836; --ink: #f3f3f9; --muted: #afafc3;
+    --line: #303044; --accent: #b4a9ff; --on-accent: #15113b; --tint: #2a2760;
+    --good: #62ddae; --danger: #ff9aa3;
+    --note: #3e2d17; --note-ink: #ffc982; --note-line: #71542f;
   }
 }
 * { box-sizing: border-box; }
@@ -79,7 +79,7 @@ footer p { margin: 5px 0 0; color: inherit; }
   <header>
     <svg viewBox="12 12 232 232" aria-hidden="true">
       <defs>
-        <linearGradient id="body" x1="0" y1="0" x2=".88" y2="1"><stop stop-color="#332c97"/><stop offset=".46" stop-color="#6843ce"/><stop offset=".79" stop-color="#a242be"/><stop offset="1" stop-color="#d34c99"/></linearGradient>
+        <linearGradient id="body" x1="0" y1="0" x2=".88" y2="1"><stop stop-color="#725fe3"/><stop offset=".46" stop-color="#654fd4"/><stop offset=".79" stop-color="#4c37b3"/><stop offset="1" stop-color="#3a2a96"/></linearGradient>
         <mask id="under"><path fill="white" d="M0 0h256v256H0z"/><rect x="39" y="102" width="71" height="102" rx="17" fill="black"/></mask>
       </defs>
       <rect x="12" y="12" width="232" height="232" rx="53" fill="url(#body)"/>

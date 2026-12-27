@@ -57,7 +57,7 @@ function must(what, is) {
 // What is shared. One name is written as markup on purpose.
 const files = join(work, 'files');
 mkdirSync(files);
-copyFileSync(join(root, 'designs/screenshots/desktop/mac-compact.png'), join(files, 'Пляж & море.png'));
+copyFileSync(join(root, 'designs/screenshots/desktop/mac-home.png'), join(files, 'Пляж & море.png'));
 writeFileSync(join(files, 'Report.pdf'), randomBytes(700_123));
 writeFileSync(join(files, 'Film.mp4'), randomBytes(60 * 262_144));
 writeFileSync(join(files, 'empty.txt'), '');

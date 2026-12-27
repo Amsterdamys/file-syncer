@@ -227,7 +227,7 @@ class LineArtIcon extends StatelessWidget {
       child: CustomPaint(
         painter: LineArtPainter(
           kind,
-          color ?? IconTheme.of(context).color ?? const Color(0xFF131A2B),
+          color ?? IconTheme.of(context).color ?? const Color(0xFF1A1929),
         ),
       ),
     ),

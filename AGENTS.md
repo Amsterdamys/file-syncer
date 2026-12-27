@@ -35,7 +35,7 @@ reaches strangers with the next release: `docs/releasing.md`.
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
 | `docs/releasing.md` | How a version is published, and the three keys that must never change or be lost. Read before building anything that is given to people. |
 | `PRODUCT.md` | Who the app is for, what sets it apart, the words it uses, and what is not decided. Read before changing a screen or a text. |
-| [Designs](designs/README.md) | The look since 2026-12-25 (Cobalt colours, line icons, a list of devices: the page it was chosen from is `designs/cobalt/`), where the design before it (V03 Soft Colors, with the packages for Activity, auto-sync folders, the order of the devices, the check for duplicates and the tutorial) is kept, and the pictures of the apps as they are. |
+| [Designs](designs/README.md) | The look since 2026-12-25 (line icons, a list of devices; the colours are Iris, a violet, since 2026-12-27, after two days of the blue Cobalt: the page both were chosen from is `designs/cobalt/`), where the design before it (V03 Soft Colors, with the packages for Activity, auto-sync folders, the order of the devices, the check for duplicates and the tutorial) is kept, and the pictures of the apps as they are. |
 | [File Syncer video skill](.agents/skills/file-syncer-video/SKILL.md) | Use `$file-syncer-video` when reviewing, changing, translating or exporting the animated tutorial. It covers the approved direction, source files, render commands and playback checks. |
 | `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
 
@@ -100,7 +100,8 @@ reaches strangers with the next release: `docs/releasing.md`.
   part of `flutter test`).
   `designs/redesign/assets/` holds the three drawings every icon is made
   from. `designs/cobalt/` is the page the look of 2026-12-25 was
-  chosen from (Cobalt colours, line icons, a list of devices). The
+  chosen from (line icons, a list of devices, and the colours: Cobalt
+  that day, Iris since 2026-12-27). The
   design before it (V03 Soft Colors, 14 and 15 December 2026), which
   everything else still follows,
   is too large for git: [the designs' page](designs/README.md) says

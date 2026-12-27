@@ -1,6 +1,11 @@
 # File Syncer · designs
 
-## The look since 25 December 2026: Cobalt, line icons, a list of devices
+## The look since 25 December 2026: line icons, a list of devices, and since 27 December the Iris colours
+
+On 27 December 2026 the owner took **Iris** (the violet scheme of the
+same page) in place of Cobalt, after seeing twelve screens of the
+Xiaomi in both: `docs/decisions.md`, "Iris in place of Cobalt". The
+page below still opens on Cobalt; its bar shows Iris.
 
 [`cobalt/index.html`](cobalt/index.html) is the page the owner chose
 it from: three colour schemes, three icon styles and three layouts of

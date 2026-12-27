@@ -5072,3 +5072,38 @@ window with ⌘V, "as if I selected them through the file browser".
   set to do** on a title bar (make it large, minimise, nothing), and so
   does one on the thin bar above it. Not on a button. Windows does this by
   itself on its own title bar, so nothing changes there.
+
+## Iris in place of Cobalt (2026-12-27)
+
+Two days after choosing blue the owner came back to the page the look
+was chosen from (`designs/cobalt/`): "We picked up blue one, but now I
+think that iris would be better." They asked to see it first on today's
+app, and not to bring the old look back, "because there are multiple
+fixes after that". Twelve screens were photographed on the Xiaomi in
+both colours, side by side; the owner: "Yes, this iris is what's
+needed, apply it."
+
+- **Only the colours changed.** The list of devices, the line drawings,
+  the quiet panels of a transfer and everything decided since
+  2026-12-25 stay as they are.
+- **Iris is the violet without what was odd about the first one**
+  (`Palette` in `design.dart`): `#5540C4` for links, what is on and the
+  main button (on a dark screen `#B4A9FF`), no pink, no lilac wash down
+  the page, and plain greys with only a trace of violet in them. The
+  values are those of the scheme "Iris" in `designs/cobalt/schemes.js`.
+  The colours that scheme does not name (the deeper violet of what
+  arrives, the rims of the tiles, Home's wash, the ground under a
+  computer's devices) were worked out from Cobalt's own, each moved the
+  way its nearest named colour moved. Green, amber and red moved by a
+  hair. Every pair of text and ground is still held to 4.5 : 1 by
+  `design_test.dart`.
+- **The app's icon is violet on every system**, from deep to deeper,
+  with no pink corner: the two drawings in `designs/redesign/assets/`,
+  Android's two vector files, the mark in the top bars
+  (`symbols.dart`), and every file `tool/make_icons.sh` writes.
+- **The page of a shared link has the same colours.** It had been left
+  in the violet and pink of before 2026-12-25 when the app turned blue.
+- **Not changed:** the tutorial film (still the violet and pink of
+  "V03 Soft Colors", with tiles), the shadows and the veil under a
+  sheet (Cobalt had left them too), and the small painted coast that
+  stands for a photo and a video (`tide_page.dart`).

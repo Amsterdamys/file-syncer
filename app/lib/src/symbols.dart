@@ -475,11 +475,11 @@ class BrandMark extends StatelessWidget {
       _drawn(context, _markPaths, size, color, 1.85);
 }
 
-/// The app's icon: the white mark on a rounded blue square that grows
+/// The app's icon: the white mark on a rounded violet square that grows
 /// deeper towards its lower right corner, as next to the app's name in the
 /// top bars. The mark is the one of the design's `app-icon.svg`; the
-/// square was violet to pink until the owner chose the Cobalt colours
-/// (2026-12-25).
+/// square was violet to pink at first, blue for two days (Cobalt,
+/// 2026-12-25), and is the violet of Iris since 2026-12-27.
 class AppIcon extends StatelessWidget {
   const AppIcon({super.key, this.size = 32});
 
@@ -542,10 +542,10 @@ class _AppIconPainter extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment(0.76, 1),
           colors: [
-            Color(0xFF3472F2),
-            Color(0xFF2462E3),
-            Color(0xFF1A4DC4),
-            Color(0xFF163FA8),
+            Color(0xFF725FE3),
+            Color(0xFF654FD4),
+            Color(0xFF4C37B3),
+            Color(0xFF3A2A96),
           ],
           stops: [0, 0.46, 0.79, 1],
         ).createShader(_tile.outerRect),
@@ -564,7 +564,7 @@ class _AppIconPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment(1, 0.9),
-          colors: [Color(0x69D5E3FF), Color(0x0FBDD4FF)],
+          colors: [Color(0x69DDD7FF), Color(0x0FC9C0FF)],
         ).createShader(_screen.outerRect),
     );
     canvas.drawRRect(_screen, line);
@@ -572,7 +572,7 @@ class _AppIconPainter extends CustomPainter {
     canvas.restore();
     line.strokeWidth = 9;
     canvas.drawPath(_arrow, line..color = const Color(0xFFFFFFFF));
-    canvas.drawPath(_arrowBehind, line..color = const Color(0xFFBFD4FF));
+    canvas.drawPath(_arrowBehind, line..color = const Color(0xFFCEC6FF));
     canvas.drawPath(_phone, Paint()..color = _white);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
