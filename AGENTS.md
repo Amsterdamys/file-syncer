@@ -34,6 +34,7 @@ reaches strangers with the next release: `docs/releasing.md`.
 | `docs/lessons.md` | What went wrong before and how it was solved: macOS, Android, Flutter, the network, the shell. Also the recipes for checking a build on real devices. |
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
 | `docs/releasing.md` | How a version is published, and the three keys that must never change or be lost. Read before building anything that is given to people. |
+| `docs/stores.md` | Google Play and the App Store: what the code does for them, what the owner does by hand in each console, the texts for the listings, and what was found about a coffee button. Nothing is in a store yet. |
 | `PRODUCT.md` | Who the app is for, what sets it apart, the words it uses, and what is not decided. Read before changing a screen or a text. |
 | [Designs](designs/README.md) | The look since 2026-12-25 (line icons, a list of devices; the colours are Iris, a violet, since 2026-12-27, after two days of the blue Cobalt: the page both were chosen from is `designs/cobalt/`), where the design before it (V03 Soft Colors, with the packages for Activity, auto-sync folders, the order of the devices, the check for duplicates and the tutorial) is kept, and the pictures of the apps as they are. |
 | [File Syncer video skill](.agents/skills/file-syncer-video/SKILL.md) | Use `$file-syncer-video` when reviewing, changing, translating or exporting the animated tutorial. It covers the approved direction, source files, render commands and playback checks. |
@@ -80,7 +81,8 @@ reaches strangers with the next release: `docs/releasing.md`.
   app: takes its quarantine mark away; `make allow` from the
   repository's `Makefile` runs it for the app in Applications), `package_android.sh`, `package_mac.sh` and
   `package_windows.ps1` with `windows/installer.iss` (build the files that
-  are published, into `dist/`), `make_update_file.sh` (signs the small
+  are published, into `dist/`), `package_play.sh` (the Android app as
+  Google Play takes it, which does not update itself: `docs/stores.md`), `make_update_file.sh` (signs the small
   file that tells the installed apps of the new version; the Dart behind
   it is `app/tool/update_file.dart`), `whats_new.json` (what is new in
   each version, in a few lines, for that file), `release_key_check.sh` (refuses
@@ -130,12 +132,13 @@ make allow                              # a downloaded Mac app that macOS will n
 # on Windows: powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
 (cd app && flutter build apk --release) # then: adb install -r build/app/outputs/flutter-apk/app-release.apk
 tool/package_android.sh; tool/package_mac.sh   # the files that are published: docs/releasing.md
+tool/package_play.sh                    # the Android app as Google Play takes it (no updater): docs/stores.md
 (cd app && flutter build ios --simulator --debug)   # iPhone and iPad: then the simulator recipe in docs/lessons.md
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-26: protocol 207 tests, receiver 335,
-app 4968. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-28: protocol 207 tests, receiver 335,
+app 4984. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

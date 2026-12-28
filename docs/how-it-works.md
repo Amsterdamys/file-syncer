@@ -1854,7 +1854,9 @@ A double-click on the bar: `BarArea` (`bar_area.dart`) in `DeskBar` and
 The apps for Windows, Android and the Mac look for a newer version of
 themselves (since the version after 1.2.0). An iPhone or iPad does not:
 nothing is published for it. Nor does an app built with a key of its own
-(`isPublishedBuild`): to it the published app is another app.
+(`isPublishedBuild`): to it the published app is another app. Nor does
+the Android app built for a store (`kFromStore`; "The app for a store,
+and the privacy policy" below).
 
 **What is published for it.** Every release carries two more small files
 (`docs/releasing.md`): `update.json`, which names the version, its number
@@ -1971,6 +1973,31 @@ with `--dart-define`, and the packaging scripts never give them:
 `FS_UPDATE_FROM` (another place than GitHub), `FS_UPDATE_KEY` (another
 public key), `FS_VERSION` and `FS_BUILD` (another version than the
 pubspec's). `docs/lessons.md` has the recipe.
+
+## The app for a store, and the privacy policy
+
+**A store's app does not update itself.** `tool/package_play.sh` builds
+the Android app for Google Play with `--dart-define=FS_STORE=true`.
+That one word does two things: in Dart `kFromStore` (`version.dart`)
+makes `updatesItself` false, so `phone_main.dart` builds no updater and
+Settings shows the version alone; in `app/android/app/build.gradle.kts`
+(Flutter hands what was defined to Gradle as `dart-defines`, each in
+base64) it lays `src/store/AndroidManifest.xml` over the manifest of a
+release build, which takes out the two permissions of updating and
+`UpdateReceiver`. Built without the word, the app is the one of the
+Releases page. `docs/stores.md` has the rest.
+
+**The privacy policy** is `PRIVACY.md`. **Settings → App → Privacy
+policy** calls `AppController.openPrivacyPolicy`, which hands
+`kPrivacyAddress` to `Shell.openAddress`: `/usr/bin/open` on a Mac,
+`rundll32 url.dll,FileProtocolHandler` on Windows (the handler of
+addresses, with no window of a command line), and the call
+`openAddress` on the phone's channel, answered by `Files.browse` in
+Kotlin and by `openAddress` in `Phone.swift`. Each says whether the
+browser took it; when none did, the page writes the address out.
+
+**What the iPhone and iPad app says of itself to Apple** is
+`app/ios/Runner/PrivacyInfo.xcprivacy`, a file of the Runner target.
 
 ## Where the apps keep things
 

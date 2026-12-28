@@ -42,7 +42,7 @@ copy the 38 files of the same names from `<OUT>/mobile` and
 | <img src="mobile/android-received-text.png" width="240"> | **Received text,** with **Copy** and **Save as file**. |
 | <img src="mobile/android-settings.png" width="240"> | **Settings · Devices:** adding and joining devices, **Check connection**, this device's name and type, **Auto-sync folders**. |
 | <img src="mobile/android-settings-receiving.png" width="240"> | **Settings · Receiving:** save or ask first, **Incoming folders**, the folder, and what happens after saving. |
-| <img src="mobile/android-settings-app.png" width="240"> | **Settings · App:** the look, the language, **Activity history**, **Logs**, the version and its updates. |
+| <img src="mobile/android-settings-app.png" width="240"> | **Settings · App:** the look, the language, **Activity history**, **Logs**, the version and its updates, and **Privacy policy** at the foot (since 2026-12-28). |
 | <img src="mobile/android-check-connection.png" width="240"> | **Check connection:** whether this device is ready, the three pictures to compare, and who is on the network. |
 | <img src="mobile/android-autosync.png" width="240"> | **Auto-sync folders:** each folder with its devices and how it stands. |
 | <img src="mobile/android-autosync-folder.png" width="240"> | **One auto-sync folder:** what is copied, to which devices, **Check now**, **Pause** and **Stop sync**. |
@@ -66,7 +66,7 @@ copy the 38 files of the same names from `<OUT>/mobile` and
 | <img src="desktop/mac-received-text.png" width="400"> | **Received text,** with **Copy** and **Save as file**. |
 | <img src="desktop/mac-settings.png" width="400"> | **Settings · Devices:** adding and joining devices, **Check connection**, this device's name and type, **Auto-sync folders**. |
 | <img src="desktop/mac-settings-receiving.png" width="400"> | **Settings · Receiving:** save or ask first, **Incoming folders**, the folder, and what happens after saving. |
-| <img src="desktop/mac-settings-app.png" width="400"> | **Settings · App:** the look, the language, **Activity history**, **Logs**, the version and its updates. |
+| <img src="desktop/mac-settings-app.png" width="400"> | **Settings · App:** the look, the language, **Activity history**, **Logs**, the version and its updates, and **Privacy policy** at the foot (since 2026-12-28). |
 | <img src="desktop/mac-check-connection.png" width="400"> | **Check connection:** whether this device is ready, the three pictures to compare, and who is on the network. |
 | <img src="desktop/mac-autosync.png" width="400"> | **Auto-sync folders:** each folder with its devices and how it stands. |
 | <img src="desktop/mac-autosync-folder.png" width="400"> | **One auto-sync folder:** what is copied, to which devices, **Check now**, **Pause** and **Stop sync**. |

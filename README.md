@@ -1039,6 +1039,10 @@ everything else on home, one at a time:
 Since version 2.0 your devices share a key that only they know, and every
 connection between two of them is encrypted (TLS).
 
+Nothing is collected: there is no account and no server of ours. The
+[privacy policy](PRIVACY.md) says what stays where; **Settings → App →
+Privacy policy** opens it in your browser.
+
 What that protects:
 
 - **Nobody on the network can read what is sent:** the files, the texts,

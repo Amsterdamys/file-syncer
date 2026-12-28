@@ -1928,6 +1928,48 @@ grid inside decides its rows in a `LayoutBuilder` from that. Two traps:
   snap then moves to the nearer row, which may be the next one. Tests
   scroll to the tile itself and by a row at a time.
 
+### The stores (2026-12-28)
+
+- **In `build.gradle.kts` the word `java` is Gradle's own**, not the
+  package: `java.util.Base64` does not compile there ("Unresolved
+  reference 'util'"). Import the class at the top of the file.
+- **Flutter hands every `--dart-define` to Gradle** as the project
+  property `dart-defines`: the pairs `NAME=value`, each in base64,
+  joined by commas. So one word can decide in Dart and in the manifest
+  together.
+- **A manifest laid over the main one can take things out**:
+  `tools:node="remove"` on a permission or a receiver, in a file given
+  to a build type's source set
+  (`sourceSets.getByName("release").manifest.srcFile(…)`). No product
+  flavour is needed, and no build command changes.
+- **The manifest inside an app bundle is not text, but its names are**:
+  `unzip -p app.aab base/manifest/AndroidManifest.xml | grep -a NAME`
+  finds a permission. For an APK, `aapt2 dump permissions`.
+- **16 KB pages**: `zipalign -c -P 16 -v 4 app.apk` must end with
+  "Verification successful", and `llvm-objdump -p lib.so | grep LOAD`
+  must show `2**14` or more for the 64-bit libraries (the 32-bit ones
+  may have `2**12`).
+- **A version of the same number goes over the installed app and back.**
+  To try a build on the phone and then return to the published one,
+  build it with the published version's number: Android refuses a
+  lower number without removing the app.
+- **For some seconds after a start every device is "Offline"** on Home.
+  A picture taken four seconds after the start showed seven offline;
+  at twelve seconds four were online. Wait before judging.
+- **A file added to the iOS project by hand** needs four lines in
+  `project.pbxproj`: the file, its place in the group, the build file,
+  and its line in the Resources phase. `plutil -lint` reads the project
+  file too. Whether it worked: the file is inside
+  `build/ios/iphoneos/Runner.app` after a build.
+- **What a built iPhone app calls** that Apple wants a reason for:
+  `nm -u <binary> | grep -E "_(stat|fstat|lstat|statfs|fstatfs)$"` on
+  the Runner and on each framework in `Runner.app/Frameworks`. The
+  database of Activity (`CSQLite`) asks for dates and for free space
+  and says nothing itself; the app's file does.
+- **In the simulator, a tap that leaves the app** shows "◀ File Syncer"
+  at the top left of the next picture; Safari needs some seconds more
+  for its first page.
+
 ### Try the iPhone and iPad app in the simulator
 
 Nothing shows on the Mac's screen: the simulator runs without a window.

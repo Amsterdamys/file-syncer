@@ -1,8 +1,77 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-27. Remove an entry when it is done or checked; add one when you
+2026-12-28. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## The stores: prepared in the code, nothing uploaded (2026-12-28)
+
+`docs/stores.md` (the whole road), `docs/decisions.md`, "The stores:
+what the app carries for them". Committed on `tutorial`, **not pushed
+and not in any release**: the published 2.10.0 has none of it.
+
+**Seen:**
+
+- **The Google Play file** (`tool/package_play.sh`) builds. An APK built
+  the same way has neither update permission and no `UpdateReceiver`,
+  and the published key's certificate; a normal build still has all
+  three. On the Xiaomi (a real phone), installed over 2.10.0, the
+  store's build found four devices online and showed "Version 2.10.0"
+  alone in Settings → App; the published 2.10.0 went back over it.
+- **Privacy policy** in Settings → App: on the Xiaomi it opened Chrome,
+  in the simulator (an iPhone 18 Pro) Safari, both at the policy's
+  address.
+- **The iPhone and iPad app** builds for a device in release form,
+  unsigned, with `PrivacyInfo.xcprivacy` inside it.
+- **The published APK** is aligned for 16 KB pages.
+
+**Not seen:**
+
+- **Privacy policy on a Mac and on Windows**: only the tests, which
+  hold the command each runs. `open` with an address is what the
+  updater's page already uses on a Mac; `rundll32
+  url.dll,FileProtocolHandler` was never run on the laptop.
+- **The policy's page itself.** Until `PRIVACY.md` is pushed to `main`
+  the address answers "page not found" (that is what both browsers
+  showed).
+- **Anything in a console.** No upload, no declaration, no answer of a
+  reviewer. Whether Google takes a foreground service that waits all
+  the time, and a page of the repository as the policy's address, is
+  not known.
+- **Google Play and the Releases page updating each other's app**, with
+  the same key in both.
+- **The app on a network with IPv6 only**, which Apple's rule 2.5.5
+  asks for.
+- **The iPad's window at every size**: since the iOS 27 SDK no app can
+  refuse to be resized. The tests hold the phone's and four window
+  sizes; nobody dragged the iPad's window.
+- **A signed build for the App Store** (`flutter build ipa`): needs the
+  paid account.
+
+**Waiting for the owner:**
+
+- Reading `PRIVACY.md`, and saying who is named in it and how to be
+  reached (it names nobody now).
+- France or not, which decides `ITSAppUsesNonExemptEncryption`
+  (`docs/stores.md`, "Encryption: one decision"). The key is not in
+  `Info.plist` yet.
+- The page with our contact that Apple wants as the support address.
+- The coffee button: which service, which account, and whether to
+  build the line (`docs/stores.md`, "A coffee button").
+- **Do not build for the iPad with the free Apple ID again** if the
+  bundle id is to be free for the paid account on 2027-01-03.
+
+**Not made:** the 1024 × 500 banner for Google Play, the App Store's
+pictures (an iPhone's and a 13-inch iPad's sizes, with no Android
+phone in them), the film for Google's question about the service and
+the film for Apple's reviewers.
+
+**Known to be imperfect:** the Kotlin of the updater is still inside
+the store's app (unreachable, and without its permission). Two tests
+failed once in a full run while the Mac was busy with a simulator
+(`duplicate_check_test`, "1200 files are asked about in three
+requests", and one of the receiver's, not caught by name); both suites
+passed when run again.
 
 ## Iris, the violet colours (2026-12-27): published in 2.10.0 (build 25)
 

@@ -5107,3 +5107,64 @@ needed, apply it."
   "V03 Soft Colors", with tiles), the shadows and the veil under a
   sheet (Cobalt had left them too), and the small painted coast that
   stands for a photo and a video (`tide_page.dart`).
+
+## The stores: what the app carries for them (2026-12-28)
+
+The owner: "now I would like to publish this app on Google Play Market
+and iOS Apple Market. So make sure that we are ready to it, that all the
+code is prepared and ready. Do not remove update through GitHub yet, we
+can do it as the last step." And a coffee button: research it, and
+whether it is allowed in Serbia. `docs/stores.md` holds the whole of
+it; these are the decisions.
+
+- **Owner's rule: the app's own updating stays** in the files of the
+  Releases page until the owner says otherwise. Nothing was taken from
+  them.
+- **Builder's call: the app for a store is another build of the same
+  code, by one word** (`FS_STORE=true`, only from
+  `tool/package_play.sh`). Google Play refuses an app that can install
+  a newer version of itself, and refuses the permission for it already
+  on a test track, so without this nothing could be uploaded. One word
+  decides both halves, Dart's (`kFromStore`) and the manifest's
+  (`src/store/AndroidManifest.xml` laid over it by `build.gradle.kts`):
+  two switches could disagree, and an app with the permission and no
+  updater, or the other way round, is the worse of both. A product
+  flavour would have changed every existing build command. The Kotlin
+  of the updater stays in the store's app, unreachable: without the
+  permission Android refuses what it would do.
+- **Builder's call: Privacy policy is a line in Settings → App, in the
+  card "File Syncer", in every build**, and it opens a page on the web
+  in the system's browser. Both stores want the policy reachable from
+  inside the app. A page inside the app would have needed the whole
+  text in three languages in `l10n.dart`, and the stores want an
+  address as well: one text in one place. The arrow up and to the
+  right says that the line leaves the app. Where no browser takes it,
+  the address is written under the card, to copy.
+- **Builder's call: the policy is `PRIVACY.md` of the repository**, and
+  the address is its page there (`kPrivacyAddress`). It needs no site
+  and only we can change it. Google does not say whether it takes such
+  a page; if it does not, the same text goes on a plain web page and
+  the constant changes. It names no person and no address of ours: for
+  questions it points at the contact the store shows and at the
+  repository's issues. **The owner has not read it yet.**
+- **Builder's call: the app opens a web page through its own shells**
+  (`Shell.openAddress`: `open` on a Mac, Windows' own handler of
+  addresses, a small call into Kotlin and into Swift), not through a
+  plugin: four short pieces we can read, against one more package in
+  every build. Only `https` and `http` are taken by the phones' parts.
+- **Builder's call: the iPhone and iPad app says of itself what Apple
+  asks** (`PrivacyInfo.xcprivacy`): nothing collected, nobody followed,
+  and a reason for each system call Apple wants one for. The reasons
+  are the narrowest that are true; "shows file dates to the person"
+  was left out, because an iPhone shows the times of transfers, not of
+  files.
+- **Not decided, the owner's:** whether the app is offered in France
+  (which decides the answer about encryption), the page with our
+  contact that Apple wants as the support address, trader or not in
+  the EU, and everything about the coffee button.
+- **The coffee button: found, not built.** Neither store lets its app
+  lead to a donation page; Buy Me a Coffee itself cannot pay out to
+  Serbia (it pays only through Stripe); GitHub Sponsors and PayPal
+  can. So the proposal is a line under Privacy policy in the apps that
+  do not come from a store, and nowhere in those that do.
+

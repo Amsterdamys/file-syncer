@@ -16,6 +16,11 @@ all five of the owner's devices.
 
 ## What is published
 
+(Google Play and the App Store are another road, not taken yet:
+`docs/stores.md`. The Android file for Google Play,
+`dist/FileSyncer-play.aab` from `tool/package_play.sh`, is never put on
+the Releases page: it does not update itself.)
+
 A version is a release on the repository's GitHub Releases page with
 six files:
 
