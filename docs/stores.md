@@ -378,8 +378,9 @@ studio's site, and the studio's support address stands on it:
   `PRIVACY.md`. **Change both together.**
 
 They are `src/pages/filesyncer/` in the site's own repository (not this
-one), written there on 2026-12-28; they are not indexed by search
-engines, like the other apps' pages. `PRIVACY.md` names AI Code Studio
+one), published on 2026-12-28 at the owner's word and seen to open that
+day; they are not indexed by search engines, like the other apps'
+pages. `PRIVACY.md` names AI Code Studio
 as the publisher. In the App Store the seller's name will be the
 owner's own, because Apple enrolls a sole proprietor as an individual.
 

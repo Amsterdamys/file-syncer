@@ -32,12 +32,13 @@ with the Privacy policy line.
   hold the command each runs. `open` with an address is what the
   updater's page already uses on a Mac; `rundll32
   url.dll,FileProtocolHandler` was never run on the laptop.
-- **The policy's page in the app.** The two browsers were seen to open
-  at the address the line had that morning (the repository's page,
-  which answered "page not found" before the push). The address is now
-  `https://aicodestudio.dev/filesyncer/privacy/`; nobody tapped the
-  line since. The page is live only when the studio's site is pushed
-  with it: `docs/stores.md`, "The pages on the studio's site".
+- **The policy's final address on an Android phone.** On the Xiaomi
+  the line was seen to open Chrome while the address was still the
+  repository's page. With the final address
+  (`https://aicodestudio.dev/filesyncer/privacy/`, live since the
+  afternoon of 2026-12-28) it was seen in the simulator only: Safari
+  opened and showed the policy. The Xiaomi had gone from the cable by
+  then.
 - **Anything in a console.** No upload, no declaration, no answer of a
   reviewer. Whether Google takes a foreground service that waits all
   the time, and a page of the repository as the policy's address, is
