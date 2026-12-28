@@ -7,8 +7,9 @@ leave something behind.
 ## The stores: prepared in the code, nothing uploaded (2026-12-28)
 
 `docs/stores.md` (the whole road), `docs/decisions.md`, "The stores:
-what the app carries for them". Committed on `tutorial`, **not pushed
-and not in any release**: the published 2.10.0 has none of it.
+what the app carries for them". On `main` since 2026-12-28 (the owner: "yes"), **in no release**: the
+published 2.10.0 has none of it, and the next release is the first
+with the Privacy policy line.
 
 **Seen:**
 
@@ -31,9 +32,12 @@ and not in any release**: the published 2.10.0 has none of it.
   hold the command each runs. `open` with an address is what the
   updater's page already uses on a Mac; `rundll32
   url.dll,FileProtocolHandler` was never run on the laptop.
-- **The policy's page itself.** Until `PRIVACY.md` is pushed to `main`
-  the address answers "page not found" (that is what both browsers
-  showed).
+- **The policy's page in the app.** The two browsers were seen to open
+  at the address the line had that morning (the repository's page,
+  which answered "page not found" before the push). The address is now
+  `https://aicodestudio.dev/filesyncer/privacy/`; nobody tapped the
+  line since. The page is live only when the studio's site is pushed
+  with it: `docs/stores.md`, "The pages on the studio's site".
 - **Anything in a console.** No upload, no declaration, no answer of a
   reviewer. Whether Google takes a foreground service that waits all
   the time, and a page of the repository as the policy's address, is
@@ -50,14 +54,13 @@ and not in any release**: the published 2.10.0 has none of it.
 
 **Waiting for the owner:**
 
-- Reading `PRIVACY.md`, and saying who is named in it and how to be
-  reached (it names nobody now).
-- France or not, which decides `ITSAppUsesNonExemptEncryption`
-  (`docs/stores.md`, "Encryption: one decision"). The key is not in
-  `Info.plist` yet.
-- The page with our contact that Apple wants as the support address.
-- The coffee button: which service, which account, and whether to
-  build the line (`docs/stores.md`, "A coffee button").
+- Reading `PRIVACY.md` (it names AI Code Studio, as the owner said).
+- **Taking France out of the countries** in App Store Connect:
+  `Info.plist` says the app needs no encryption papers, which is true
+  only without France.
+- The coffee button: the accountant's word, a GitHub Sponsors page,
+  and then whether to build the line (`docs/stores.md`, "A coffee
+  button").
 - **Do not build for the iPad with the free Apple ID again** if the
   bundle id is to be free for the paid account on 2027-01-03.
 

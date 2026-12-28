@@ -1987,7 +1987,8 @@ release build, which takes out the two permissions of updating and
 `UpdateReceiver`. Built without the word, the app is the one of the
 Releases page. `docs/stores.md` has the rest.
 
-**The privacy policy** is `PRIVACY.md`. **Settings → App → Privacy
+**The privacy policy** is `PRIVACY.md`; the page people open is its
+copy on the studio's site (`kPrivacyAddress`). **Settings → App → Privacy
 policy** calls `AppController.openPrivacyPolicy`, which hands
 `kPrivacyAddress` to `Shell.openAddress`: `/usr/bin/open` on a Mac,
 `rundll32 url.dll,FileProtocolHandler` on Windows (the handler of

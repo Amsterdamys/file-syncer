@@ -1041,7 +1041,7 @@ connection between two of them is encrypted (TLS).
 
 Nothing is collected: there is no account and no server of ours. The
 [privacy policy](PRIVACY.md) says what stays where; **Settings → App →
-Privacy policy** opens it in your browser.
+Privacy policy** opens it in your browser, on the studio's site.
 
 What that protects:
 

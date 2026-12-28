@@ -114,12 +114,12 @@ class Arrival {
   final bool canShowSaved;
 }
 
-/// Where the privacy policy is published: `PRIVACY.md` of the repository,
-/// as its page shows it. Google Play and the App Store want the policy to
-/// be reachable from inside the app, and the same address is given to
-/// them (`docs/stores.md`). One address in every language.
-const kPrivacyAddress =
-    'https://github.com/Amsterdamys/file-syncer/blob/main/PRIVACY.md';
+/// Where the privacy policy is published: a page of the studio's site,
+/// with the text of `PRIVACY.md` (change both together). Google Play and
+/// the App Store want the policy to be reachable from inside the app,
+/// and the same address is given to them (`docs/stores.md`). One address
+/// in every language.
+const kPrivacyAddress = 'https://aicodestudio.dev/filesyncer/privacy/';
 
 /// How long home shows a result of receiving that went well (files
 /// that were all saved, what was done with a text) before it lets go of

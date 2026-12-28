@@ -6,6 +6,11 @@ File Syncer sends files and text between your own devices over your
 local network. This page says what happens to your data when you use it,
 on Android, iPhone and iPad, Mac and Windows.
 
+## Who we are
+
+File Syncer is an app for sending files and text between your own
+devices, published by AI Code Studio.
+
 ## In short
 
 - We collect nothing. There is no account, no server of ours, no
@@ -97,6 +102,6 @@ new date.
 
 ## Contact
 
-Questions about privacy: write to the developer's contact address shown
-on the app's page in Google Play or the App Store, or open an issue at
-<https://github.com/Amsterdamys/file-syncer/issues>.
+Questions about this policy or your data: write to the support address
+shown on the app's page in Google Play or the App Store and on this
+policy's web page, <https://aicodestudio.dev/filesyncer/privacy/>.

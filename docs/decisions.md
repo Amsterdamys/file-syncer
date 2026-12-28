@@ -5140,13 +5140,14 @@ it; these are the decisions.
   address as well: one text in one place. The arrow up and to the
   right says that the line leaves the app. Where no browser takes it,
   the address is written under the card, to copy.
-- **Builder's call: the policy is `PRIVACY.md` of the repository**, and
-  the address is its page there (`kPrivacyAddress`). It needs no site
-  and only we can change it. Google does not say whether it takes such
-  a page; if it does not, the same text goes on a plain web page and
-  the constant changes. It names no person and no address of ours: for
-  questions it points at the contact the store shows and at the
-  repository's issues. **The owner has not read it yet.**
+- **Owner's rule (2026-12-28): the policy is done as for their other
+  apps** ("same like it's done for medical app and media hub"). So it
+  names AI Code Studio as the publisher, the page people open is on
+  the studio's site (`https://aicodestudio.dev/filesyncer/privacy/`,
+  which is `kPrivacyAddress`), and for questions it gives the support
+  address shown in the store and on that page. `PRIVACY.md` here is
+  the text; the site's page mirrors it. No address is written in this
+  repository.
 - **Builder's call: the app opens a web page through its own shells**
   (`Shell.openAddress`: `open` on a Mac, Windows' own handler of
   addresses, a small call into Kotlin and into Swift), not through a
@@ -5158,10 +5159,13 @@ it; these are the decisions.
   are the narrowest that are true; "shows file dates to the person"
   was left out, because an iPhone shows the times of transfers, not of
   files.
-- **Not decided, the owner's:** whether the app is offered in France
-  (which decides the answer about encryption), the page with our
-  contact that Apple wants as the support address, trader or not in
-  the EU, and everything about the coffee button.
+- **Owner's rule (2026-12-28): the App Store version is not offered in
+  France** ("no need if it's more complex"): with France, Apple wants
+  a French declaration about encryption filed a month ahead. So
+  `ITSAppUsesNonExemptEncryption` is `false`, and France is taken out
+  of the countries by hand.
+- **Not decided, the owner's:** trader or not in the EU, and whether to
+  build the coffee line.
 - **The coffee button: found, not built.** Neither store lets its app
   lead to a donation page; Buy Me a Coffee itself cannot pay out to
   Serbia (it pays only through Stripe); GitHub Sponsors and PayPal

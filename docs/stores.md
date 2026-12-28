@@ -17,7 +17,7 @@ has its source at the end.
 | Account | The owner has an organization account. | Not yet: the owner enrolls as an individual. |
 | The file to upload | `tool/package_play.sh` makes it. Built and checked. | `flutter build ipa` once the account exists. Only an unsigned release build was made. |
 | Uploaded | No. | No. |
-| Privacy policy | `PRIVACY.md`; the app opens it from **Settings → App**. Its address works once it is pushed. | The same. |
+| Privacy policy | `PRIVACY.md`, shown at `https://aicodestudio.dev/filesyncer/privacy/` (the studio's site, as for the owner's other apps); the app opens that page from **Settings → App**. | The same. |
 | Listing texts | Below, in English, Russian and Serbian. | Below, in English and Russian (the App Store has no Serbian). |
 | Pictures for the listing | The 19 phone pictures of `designs/screenshots/mobile/` have the right size. A 1024 × 500 banner is not made. | Not painted yet (sizes below). |
 
@@ -97,7 +97,7 @@ the Xiaomi from the internal test track before telling anybody.
 
 | Asked | Answer |
 |---|---|
-| Privacy policy | The address in `kPrivacyAddress`. Google wants a page that is public, is not a PDF and that only we can change. If the repository's page is refused, publish the same text as a plain web page and change the constant. |
+| Privacy policy | `https://aicodestudio.dev/filesyncer/privacy/` (`kPrivacyAddress`): a plain page that is public, is not a PDF and that only we can change, which is what Google asks. |
 | Ads | No. |
 | App access | No login. Add for the reviewers: a second device on the same Wi-Fi is needed to see a transfer; **By link** on Home can be tried with any browser on that network. |
 | Target audience | 18 and over, or 13 and over. Not children: the Families rules would apply. |
@@ -170,11 +170,10 @@ official says yes or no to that.
 - **Privacy policy** in Settings → App, seen in the simulator to open
   Safari.
 
-**Not in the code, waiting for a decision:** `ITSAppUsesNonExemptEncryption`
-in `Info.plist` (next section). Without it App Store Connect asks the
-question at every build.
+- `ITSAppUsesNonExemptEncryption` is `false` in `Info.plist`, which
+  holds **only while the app is not offered in France** (next section).
 
-### Encryption: one decision
+### Encryption: not offered in France
 
 The app encrypts with standard algorithms of its own (Dart's TLS, and
 X25519, SPAKE2, HKDF and a cipher from the `cryptography` package), not
@@ -182,19 +181,23 @@ with the system's. Apple's page says that for such an app the French
 encryption declaration is needed **if the app is offered in France**,
 and nothing else.
 
-- **Without France:** take France out of the countries, answer the
-  question truthfully (standard algorithms, not Apple's; not offered in
-  France), and set `ITSAppUsesNonExemptEncryption` to `false`.
-- **With France:** file the declaration with the French agency (ANSSI)
-  a month ahead, upload it, set the key to `true` and add the code
-  Apple then gives.
+**Decided by the owner on 2026-12-28: no France**, because the other
+way is more work ("no need if it's more complex").
+
+- **By hand in App Store Connect: take France out of the countries**
+  the app is offered in, before the first submission. If Apple asks
+  about encryption all the same, the true answers are: standard
+  algorithms, not Apple's own; not offered in France.
+- **Should France be wanted later:** file the declaration with the
+  French agency (ANSSI) a month ahead, upload it, set the key to
+  `true` and add the code Apple then gives.
 
 ### What App Store Connect asks, and the answers
 
 | Asked | Answer |
 |---|---|
-| Privacy policy URL | The address in `kPrivacyAddress`. |
-| Support URL | A page with a way to reach us. Apple wants "actual contact information" there. Not decided which page. |
+| Privacy policy URL | `https://aicodestudio.dev/filesyncer/privacy/`. |
+| Support URL | `https://aicodestudio.dev/filesyncer/`: the app's page on the studio's site, with the support address. Apple wants "actual contact information" there. |
 | App Privacy | "No, we do not collect data from this app." Apple counts only what leaves the device to us or our partners. |
 | Age rating | "None" throughout: 4+. The new questions of November 2026 must be answered by 2027-01-12. |
 | Content rights | No third-party content. |
@@ -364,6 +367,22 @@ open."
 >
 > File Syncer postoji i za Mac i Windows računare.
 
+## The pages on the studio's site
+
+As for the owner's other apps, the policy people read is a page of the
+studio's site, and the studio's support address stands on it:
+
+- `https://aicodestudio.dev/filesyncer/`: what the app is, where to get
+  it, the support address. The support URL for the App Store.
+- `https://aicodestudio.dev/filesyncer/privacy/`: the text of
+  `PRIVACY.md`. **Change both together.**
+
+They are `src/pages/filesyncer/` in the site's own repository (not this
+one), written there on 2026-12-28; they are not indexed by search
+engines, like the other apps' pages. `PRIVACY.md` names AI Code Studio
+as the publisher. In the App Store the seller's name will be the
+owner's own, because Apple enrolls a sole proprietor as an individual.
+
 ## A coffee button
 
 Asked by the owner on 2026-12-28; researched that day, nothing built.
@@ -403,11 +422,31 @@ booked.
   activity. So: the business account, after the accountant has said how
   a payout with no invoice is booked.
 
-**Proposed, not decided:** a line in **Settings → App**, in the card
-"File Syncer" under **Privacy policy**, that opens the page in the
-browser, only in the apps that do not come from a store; and the same
-link in the README. In a store's app the line is not built in at all
-(`kFromStore`, and never on an iPhone or iPad).
+**Recommended** (the owner asked on 2026-12-28 to "recommend what's
+better"); nothing is built until the first step below exists:
+
+1. **GitHub Sponsors, paid to the business account**, once the
+   accountant has said how such a payout is booked. It is the one
+   service that pays to a Serbian bank by an ordinary transfer and that
+   fits a free, open app. Its weakness: the giver needs a GitHub
+   account, which most people who use File Syncer do not have, so
+   little should be expected from it.
+2. **Then a line "Support File Syncer"** in **Settings → App**, in the
+   card "File Syncer" under **Privacy policy**, that opens the Sponsors
+   page in the browser, only in the apps that do not come from a store
+   (Mac, Windows, the Android download), and the same link in the
+   README. In a store's app the line is not built in at all
+   (`kFromStore`, and never on an iPhone or iPad).
+3. **Not PayPal or Ko-fi for now.** They would reach people without a
+   GitHub account, but the law's sentence on receiving money through
+   such a service names sales, and gifts only for humanitarian
+   organizations: the accountant's question first.
+4. **Later, if giving should reach the people of the stores: a tip sold
+   by the store itself**, after the apps are accepted. That is where
+   most people will have the app from, but it costs 15 %, is plainly
+   business income, needs Apple's agreement for paid apps with a bank
+   account and a tax form, and makes "trader" the likely answer in the
+   EU, with an address and a phone number shown on the app's page.
 
 ## Later
 
