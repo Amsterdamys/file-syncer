@@ -500,6 +500,24 @@ void main() {
     }
   });
 
+  group('a web page', () {
+    test('is opened by the device, in its browser, which says whether it '
+        'did', () async {
+      answer = (call) async => call.method == 'openAddress';
+      expect(await shell.openAddress('https://example.com/a?b=1'), isTrue);
+      expect(calls.single.method, 'openAddress');
+      expect(calls.single.arguments, {'address': 'https://example.com/a?b=1'});
+    });
+
+    test('a device that can\'t open it says so and doesn\'t stop the '
+        'app', () async {
+      answer = (_) async => throw PlatformException(code: 'open');
+      expect(await shell.openAddress('https://example.com/'), isFalse);
+      messenger.setMockMethodCallHandler(phoneChannel, null);
+      expect(await shell.openAddress('https://example.com/'), isFalse);
+    });
+  });
+
   group('the folder', () {
     test('is opened in the Files app', () async {
       await shell.showInFinder(_folder, const ['a.jpg']);

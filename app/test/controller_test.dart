@@ -413,6 +413,16 @@ void main() {
     },
   );
 
+  test('the privacy policy is a page on the web, opened in the system\'s '
+      'browser; whether it opened is the answer', () async {
+    final (c, _) = await started();
+    expect(kPrivacyAddress, startsWith('https://'));
+    expect(await c.openPrivacyPolicy(), isTrue);
+    expect(shell.addresses, [kPrivacyAddress]);
+    shell.opensAddresses = false;
+    expect(await c.openPrivacyPolicy(), isFalse);
+  });
+
   test('the menu\'s Show folder reaches the controller', () async {
     await started();
     shell.onShowFolder!();

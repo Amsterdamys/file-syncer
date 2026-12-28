@@ -698,6 +698,13 @@ abstract class Strings {
   String get backgroundGroup;
   String get openInFiles;
   String get startAtLoginFailed;
+
+  /// Settings → App: the line that opens the privacy policy's page in the
+  /// browser, what a screen reader says of it, and what stands under the
+  /// card when no browser could be opened (the address follows it).
+  String get privacyPolicy;
+  String get privacyPolicyOpens;
+  String get privacyPolicyFailed;
   String get joinNoMatch;
   String get joinNobody;
   String get joinFailed;
@@ -2525,6 +2532,13 @@ class _En extends Strings {
   String get startAtLoginFailed =>
       'Couldn’t turn on Start at login. Check that the system allows '
       'it, then try again.';
+  @override
+  String get privacyPolicy => 'Privacy policy';
+  @override
+  String get privacyPolicyOpens => 'Privacy policy, opens in the browser';
+  @override
+  String get privacyPolicyFailed =>
+      'Couldn’t open the browser. The policy is at this address:';
   @override
   String get joinNoMatch => 'That code didn’t match. Check the other screen.';
   @override
@@ -5007,6 +5021,14 @@ class _Ru extends Strings {
   String get startAtLoginFailed =>
       'Не удалось включить запуск при входе. Проверьте, что система '
       'это разрешает, и попробуйте ещё раз.';
+  @override
+  String get privacyPolicy => 'Политика конфиденциальности';
+  @override
+  String get privacyPolicyOpens =>
+      'Политика конфиденциальности, откроется в браузере';
+  @override
+  String get privacyPolicyFailed =>
+      'Не удалось открыть браузер. Политика находится по этому адресу:';
   @override
   String get joinNoMatch => 'Код не подошёл. Сверьте его с другим экраном.';
   @override
@@ -7513,6 +7535,14 @@ class _Sr extends Strings {
   String get startAtLoginFailed =>
       'Pokretanje pri prijavi nije uključeno. Proverite da li sistem '
       'to dozvoljava, pa pokušajte ponovo.';
+  @override
+  String get privacyPolicy => 'Politika privatnosti';
+  @override
+  String get privacyPolicyOpens =>
+      'Politika privatnosti, otvara se u pregledaču';
+  @override
+  String get privacyPolicyFailed =>
+      'Pregledač nije otvoren. Politika je na ovoj adresi:';
   @override
   String get joinNoMatch => 'Kod se ne poklapa. Proverite drugi ekran.';
   @override

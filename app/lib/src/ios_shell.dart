@@ -285,6 +285,11 @@ class IosShell implements Shell {
   @override
   Future<bool> openFile(String path) async => false;
 
+  /// Safari, or the browser the person chose.
+  @override
+  Future<bool> openAddress(String address) =>
+      openAddressWith(phoneChannel, address);
+
   @override
   Future<bool> ask(Incoming request, Strings s) async {
     if (!_inApp.ready) return false;

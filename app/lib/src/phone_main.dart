@@ -263,7 +263,8 @@ Future<void> _run({
   // An Android phone looks for newer versions of the app and installs
   // them; an iPhone or iPad gets the app from a computer. And only the
   // published app does: one built with a key of its own is another app.
-  final updater = updates && isPublishedBuild(kToken)
+  // The app from a store is updated by the store ([kFromStore]).
+  final updater = updates && updatesItself(published: isPublishedBuild(kToken))
       ? makeUpdater(
           app: app,
           send: send,

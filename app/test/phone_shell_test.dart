@@ -304,6 +304,24 @@ void main() {
       expect(await shell.revealFile('/x'), isFalse);
     });
 
+    test('a web page is opened by the phone\'s own part, in the browser '
+        'the phone has, which says whether it did', () async {
+      // Nothing answers yet: it did not open.
+      expect(await shell.openAddress('https://example.com/a?b=1'), isFalse);
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        calls.add(call);
+        return call.method == 'openAddress';
+      });
+      calls.clear();
+      expect(await shell.openAddress('https://example.com/a?b=1'), isTrue);
+      expect(calls.single.method, 'openAddress');
+      expect(calls.single.arguments, {'address': 'https://example.com/a?b=1'});
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        throw PlatformException(code: 'no');
+      });
+      expect(await shell.openAddress('https://example.com/'), isFalse);
+    });
+
     test('the small picture of a film is made by the phone\'s own part; a '
         'phone that makes none, or does not know how, gives none', () async {
       expect(await shell.smallPicture('/x/a.mp4', 160), isNull);

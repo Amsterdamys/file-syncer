@@ -27,6 +27,8 @@ import UniformTypeIdentifiers
 /// - `hold` with `on`: asks iOS for the short while it gives an app that
 ///   left the screen with work under way, or gives it back.
 /// - `openFolder` with `path`: the Files app, at that folder of the app.
+/// - `openAddress` with `address`: a web page, in the device's browser.
+///   Answers whether it opened.
 /// - `shareText` with `text`: the system's sheet of apps to give it to.
 final class Phone: NSObject {
   private let channel: FlutterMethodChannel
@@ -75,6 +77,8 @@ final class Phone: NSObject {
       result(nil)
     case "openFolder":
       openFolder(arguments?["path"] as? String, result)
+    case "openAddress":
+      openAddress(arguments?["address"] as? String, result)
     case "shareText":
       shareText(arguments?["text"] as? String)
       result(nil)
@@ -339,6 +343,20 @@ final class Phone: NSObject {
       return
     }
     UIApplication.shared.open(url, options: [:]) { _ in result(nil) }
+  }
+
+  /// Opens the web page at `address` in Safari, or in the browser the
+  /// person chose. Only `https` and `http` are taken. Answers whether it
+  /// opened.
+  private func openAddress(_ address: String?, _ result: @escaping FlutterResult) {
+    guard let address = address,
+      let url = URL(string: address),
+      url.scheme == "https" || url.scheme == "http"
+    else {
+      result(false)
+      return
+    }
+    UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
   }
 }
 

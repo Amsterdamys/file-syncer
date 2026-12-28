@@ -114,6 +114,13 @@ class Arrival {
   final bool canShowSaved;
 }
 
+/// Where the privacy policy is published: `PRIVACY.md` of the repository,
+/// as its page shows it. Google Play and the App Store want the policy to
+/// be reachable from inside the app, and the same address is given to
+/// them (`docs/stores.md`). One address in every language.
+const kPrivacyAddress =
+    'https://github.com/Amsterdamys/file-syncer/blob/main/PRIVACY.md';
+
 /// How long home shows a result of receiving that went well (files
 /// that were all saved, what was done with a text) before it lets go of
 /// it by itself.
@@ -1984,6 +1991,10 @@ class AppController extends ChangeNotifier {
     }
     return taken || !value;
   }
+
+  /// Opens the privacy policy ([kPrivacyAddress]) in the browser. `false`
+  /// when the system could not open it.
+  Future<bool> openPrivacyPolicy() => shell.openAddress(kPrivacyAddress);
 
   /// Opens the folder in Finder, creating it first if it isn't there yet.
   Future<void> showFolder() async {

@@ -24,6 +24,27 @@ void main() {
     });
   });
 
+  group('whether the app updates itself', () {
+    test('the published app does, from the releases', () {
+      expect(updatesItself(published: true, fromStore: false), isTrue);
+    });
+
+    test('an app from a store does not: the store updates it, and forbids '
+        'an app to install a newer version of itself', () {
+      expect(updatesItself(published: true, fromStore: true), isFalse);
+    });
+
+    test('an app somebody built themselves does not', () {
+      expect(updatesItself(published: false, fromStore: false), isFalse);
+      expect(updatesItself(published: false, fromStore: true), isFalse);
+    });
+
+    test('the app as it is built by default is not the one for a store: '
+        'only the packaging for a store says so', () {
+      expect(kFromStore, isFalse);
+    });
+  });
+
   test('the version the app knows of itself is the one it is built with', () {
     final line = File('pubspec.yaml')
         .readAsLinesSync()

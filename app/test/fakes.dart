@@ -259,6 +259,16 @@ class FakeShell implements Shell {
     return opens;
   }
 
+  /// The web pages asked for, and whether the system opens them.
+  final addresses = <String>[];
+  bool opensAddresses = true;
+
+  @override
+  Future<bool> openAddress(String address) async {
+    addresses.add(address);
+    return opensAddresses;
+  }
+
   @override
   Future<bool> ask(Incoming request, Strings s) {
     calls.add('ask');
@@ -961,6 +971,15 @@ class FakeApp extends AppController {
 
   @override
   Future<void> showFolder() async => calls.add('showFolder');
+
+  /// Whether the system opens the privacy policy's page.
+  bool opensPrivacy = true;
+
+  @override
+  Future<bool> openPrivacyPolicy() async {
+    calls.add('openPrivacyPolicy');
+    return opensPrivacy;
+  }
 
   @override
   Future<void> setDeviceType(DeviceType type) async {

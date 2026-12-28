@@ -145,6 +145,9 @@ object Engine {
             "revealFile" -> result.success(
                 Files.reveal(activity ?: app, call.argument<String>("path")),
             )
+            "openAddress" -> result.success(
+                Files.browse(activity ?: app, call.argument<String>("address")),
+            )
             "scanFiles" -> {
                 val paths = call.argument<List<String>>("paths") ?: emptyList()
                 if (paths.isNotEmpty()) {

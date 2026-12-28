@@ -287,6 +287,10 @@ abstract class Shell {
   /// with. `false` when it could not be started; never throws.
   Future<bool> openFile(String path);
 
+  /// Opens the web page at [address] in the browser this system has.
+  /// `false` when it could not be started; never throws.
+  Future<bool> openAddress(String address);
+
   /// Asks the user whether to save the files of [request]. `true` is Save;
   /// `false` is Decline, or the question was closed with [closeAsk].
   Future<bool> ask(Incoming request, Strings s);
@@ -601,6 +605,16 @@ class ChannelShell implements Shell {
   Future<bool> openFile(String path) async {
     try {
       return (await run('/usr/bin/open', [path])).exitCode == 0;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// `open` hands a web address to the browser the Mac has.
+  @override
+  Future<bool> openAddress(String address) async {
+    try {
+      return (await run('/usr/bin/open', [address])).exitCode == 0;
     } on Object {
       return false;
     }

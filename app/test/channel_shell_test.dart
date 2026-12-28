@@ -106,6 +106,28 @@ void main() {
     expect(await shell.openFile('/Users/me/in/gone.jpg'), isFalse);
   });
 
+  test('a web page is opened in the Mac\'s browser, by the same `open`; a '
+      'Mac that cannot is said so', () async {
+    final started = <List<String>>[];
+    var code = 0;
+    final shell = ChannelShell(
+      home: '/Users/me',
+      run: (exe, args) async {
+        started.add([exe, ...args]);
+        if (code < 0) throw const ProcessException('open', []);
+        return ProcessResult(1, code, '', '');
+      },
+    );
+    expect(await shell.openAddress('https://example.com/a?b=1'), isTrue);
+    expect(started, [
+      ['/usr/bin/open', 'https://example.com/a?b=1'],
+    ]);
+    code = 1;
+    expect(await shell.openAddress('https://example.com/'), isFalse);
+    code = -1;
+    expect(await shell.openAddress('https://example.com/'), isFalse);
+  });
+
   test('files shared from Finder come through the window\'s channel of '
       'files: said when they come, a folder as its files, each given once; '
       'an empty folder is not nothing', () async {

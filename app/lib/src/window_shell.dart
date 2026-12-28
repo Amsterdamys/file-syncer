@@ -295,6 +295,19 @@ class WindowShell implements Shell {
     }
   }
 
+  /// As a double click on a link does: Windows' own handler of addresses
+  /// gives it to the browser the person chose. It shows no window of a
+  /// command line, and its answer says nothing.
+  @override
+  Future<bool> openAddress(String address) async {
+    try {
+      await run('rundll32.exe', ['url.dll,FileProtocolHandler', address]);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
   @override
   Future<bool> ask(Incoming request, Strings s) async {
     await _window.show();

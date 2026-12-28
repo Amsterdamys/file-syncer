@@ -223,6 +223,30 @@ void main() {
       },
     );
 
+    test('a web page is opened in the browser Windows has: the address '
+        'is handed to it as a double click on a link is, with no window '
+        'of a command line', () async {
+      expect(await shell.openAddress('https://example.com/a?b=1'), isTrue);
+      expect(started, [
+        [
+          'rundll32.exe',
+          'url.dll,FileProtocolHandler',
+          'https://example.com/a?b=1',
+        ],
+      ]);
+    });
+
+    test('a web page that cannot be handed over is said so', () async {
+      final failing = WindowShell(
+        navigator,
+        home: home,
+        picker: picker,
+        window: window,
+        run: (exe, args) async => throw const ProcessException('rundll32', []),
+      );
+      expect(await failing.openAddress('https://example.com/'), isFalse);
+    });
+
     test('a file that cannot be handed to Explorer is said so', () async {
       final failing = WindowShell(
         navigator,

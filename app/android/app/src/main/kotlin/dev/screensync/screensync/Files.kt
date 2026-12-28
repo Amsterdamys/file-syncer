@@ -97,6 +97,24 @@ object Files {
     }
 
     /**
+     * Opens the web page at [address] in the browser the phone has (or
+     * its question which one). Only `https` and `http` are taken. `false`
+     * on a phone with no browser.
+     */
+    fun browse(context: Context, address: String?): Boolean {
+        val page = try {
+            Uri.parse(address ?: return false)
+        } catch (e: Exception) {
+            return false
+        }
+        if (page.scheme != "https" && page.scheme != "http") return false
+        val view = Intent(Intent.ACTION_VIEW, page)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return start(context, view)
+    }
+
+    /**
      * Opens the phone's file manager at the folder of the file at [path],
      * where the phone has one that takes a folder so (Android's own Files
      * does). `false` for a folder outside the shared storage and on a

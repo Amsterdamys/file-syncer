@@ -36,3 +36,15 @@ String keyMark(String key) =>
 /// published version is another app to it, and would cut it off from its
 /// devices if it took its place.
 bool isPublishedBuild(String key) => keyMark(key) == kPublishedMark;
+
+/// Whether this app was built for a store (Google Play). A store brings
+/// the newer versions itself and forbids an app to install one, so such
+/// a build has no updater at all. Only `tool/package_play.sh` says so
+/// (`--dart-define=FS_STORE=true`); the files published on the releases
+/// page are built without it and update themselves as before.
+const bool kFromStore = bool.fromEnvironment('FS_STORE');
+
+/// Whether the app looks for newer versions of itself and installs them:
+/// the published app does, unless a store does it for it.
+bool updatesItself({required bool published, bool fromStore = kFromStore}) =>
+    published && !fromStore;

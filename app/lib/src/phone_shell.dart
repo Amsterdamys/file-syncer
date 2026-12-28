@@ -637,6 +637,11 @@ class PhoneShell implements Shell {
   @override
   Future<bool> revealFile(String path) => _withFile('revealFile', path);
 
+  /// The browser the phone has, or its question which one.
+  @override
+  Future<bool> openAddress(String address) =>
+      openAddressWith(phoneChannel, address);
+
   @override
   bool get revealsFiles => true;
 
@@ -1138,4 +1143,20 @@ class _Listing {
   final List<_Listed> rows;
   final SourceProblem? problem;
   final bool complete;
+}
+
+/// Asks the phone's own part, behind [channel], to open the web page at
+/// [address] in its browser (Android and iOS answer the same call).
+/// `false` when it did not; never throws.
+Future<bool> openAddressWith(MethodChannel channel, String address) async {
+  try {
+    return await channel.invokeMethod<bool>('openAddress', {
+          'address': address,
+        }) ??
+        false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
 }

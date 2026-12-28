@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/circle_screens.dart';
 import 'package:screensync/src/connection_page.dart';
+import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/desk_settings.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/device_art.dart';
@@ -1174,6 +1175,38 @@ void main() {
       expect(find.text('Check automatically'), findsNothing);
     });
 
+    for (final system in On.values) {
+      testWidgets('the card "File Syncer" on $system has Privacy policy '
+          'under the version, which opens the policy\'s page in the '
+          'browser', (tester) async {
+        await pump(tester, system);
+        await go(tester, SettingsTab.app);
+        expect(find.text('Privacy policy'), findsOneWidget);
+        final open = tester.widget<PrefsLink>(key('app-privacy'));
+        expect(open.label, 'Open');
+        expect(open.after, Symbol.arrowUpRight);
+        expect(open.semanticLabel, 'Privacy policy, opens in the browser');
+        expect(
+          tester.getCenter(key('app-privacy')).dy,
+          greaterThan(tester.getCenter(find.textContaining('Version ')).dy),
+        );
+        await tap(tester, key('app-privacy'));
+        expect(app.calls, contains('openPrivacyPolicy'));
+        expect(find.text(en.privacyPolicyFailed), findsNothing);
+      });
+    }
+
+    testWidgets('a device that cannot open the browser says where the '
+        'policy is, so that it can be typed', (tester) async {
+      await pump(tester, On.android);
+      await go(tester, SettingsTab.app);
+      app.opensPrivacy = false;
+      await tap(tester, key('app-privacy'));
+      await tester.pump();
+      expect(find.text(en.privacyPolicyFailed), findsOneWidget);
+      expect(find.text(kPrivacyAddress), findsOneWidget);
+    });
+
     testWidgets('only Windows has the plain row Quit File Syncer, with the '
         'words on what closing the window does', (tester) async {
       await pump(tester, On.windows);
@@ -1272,6 +1305,7 @@ void main() {
             if (!phone) key('app-login'),
             if (!ios) key('app-update'),
             if (!ios) key('app-auto'),
+            key('app-privacy'),
             if (system == On.windows) key('app-quit'),
           ]);
           if (!phone) {

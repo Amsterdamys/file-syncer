@@ -94,6 +94,14 @@ class _SettingsBodyState extends State<SettingsBody> {
 
   AppController get app => widget.app;
 
+  /// The privacy policy was to be opened and no browser took it.
+  bool _privacyFailed = false;
+
+  Future<void> _openPrivacy() async {
+    final opened = await app.openPrivacyPolicy();
+    if (mounted) setState(() => _privacyFailed = !opened);
+  }
+
   Future<void> _setStartAtLogin(bool on) async {
     final taken = await app.setStartAtLogin(on);
     if (mounted) setState(() => _loginRefused = !taken);
@@ -649,8 +657,28 @@ class _SettingsBodyState extends State<SettingsBody> {
               onChanged: app.setAutoUpdate,
             ),
           ],
+          // The stores want the policy reachable from inside the app; it
+          // is a page on the web, so the arrow says that it leaves the app.
+          PrefsLine(
+            label: s.privacyPolicy,
+            end: PrefsLink(
+              key: const ValueKey('app-privacy'),
+              label: s.activityHistoryOpen,
+              semanticLabel: s.privacyPolicyOpens,
+              after: Symbol.arrowUpRight,
+              onPressed: _openPrivacy,
+            ),
+          ),
         ],
       ),
+      // No browser took the page: where it is, to copy or to type.
+      if (_privacyFailed) ...[
+        StatusNote(s.privacyPolicyFailed, bad: true),
+        SelectableText(
+          kPrivacyAddress,
+          style: TextStyle(fontSize: 13, height: 1.45, color: p.muted),
+        ),
+      ],
       // What the look for a newer version is doing, or came to.
       if (updater != null)
         StatusNote(note, bad: updater.note == UpdateNote.cantCheck),
