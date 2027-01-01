@@ -212,7 +212,11 @@ the owner data.
 10. **Say what was not checked.** A report lists what was observed on which
     device (emulator, real phone, real Mac) and what nobody has seen yet.
     Unverified things then go into `docs/open-items.md`.
-11. **Do not push or merge unless the owner asks.** Commit messages say what
+11. **Work on `main`, in the repository's own folder, and nowhere
+    else.** The owner's rule since 2027-01-01: no other branches and no
+    worktrees, everything is in `main` (`docs/decisions.md` says what
+    was folded into it that day). **Do not push unless the owner
+    asks.** Commit messages say what
     changed for the user, in plain words. Commits use the GitHub "noreply"
     address set in this repository's git settings; check `git config
     user.email` before the first commit on a new computer, and never

@@ -3,5 +3,9 @@ protocol/lib/token.dart
 build/
 dist/
 
+# The design of 14 and 15 December 2026: about 800 MB, kept only on the
+# owner's Mac (designs/README.md says so).
+designs/latest/
+
 # macOS folder data
 .DS_Store

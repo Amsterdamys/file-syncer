@@ -5172,3 +5172,27 @@ it; these are the decisions.
   can. So the proposal is a line under Privacy policy in the apps that
   do not come from a store, and nowhere in those that do.
 
+## One branch, one folder (2027-01-01)
+
+- **Owner's rule: everything is in `main`, and work is done only
+  there** ("Merge everything to main branch. Everything should be in
+  the main branch. Develop only in the main branch."). Until that day
+  the current code lived on a branch `tutorial` in a second folder
+  (a worktree), and the repository's own folder stood on a branch of
+  11 December with old leftovers. The owner typed `make allow` in the
+  own folder and got "No rule to make target": the command existed,
+  only not there. One place ends that.
+- **What was folded in that day.** Every other branch was inside
+  `tutorial` already, but one: the quick settings tile for wireless
+  debugging, a small tool of 8 December, which now lies in
+  `tool/wireless_debug_tile/`. The tutorial film in the Iris look,
+  rendered on 2026-12-30 and left uncommitted, was committed.
+- **What it costs.** A half-done change has no branch to hide on: it is
+  either finished, or kept out of a commit. A test version for the
+  devices is built from the folder as it is (numbered below the next
+  release, as before), and `main` is pushed only at the owner's word,
+  so what is on GitHub can be behind the folder.
+- **Builder's call: `designs/latest/` is named in `.gitignore`.** The
+  design of 14 and 15 December (about 800 MB) lies in the own folder
+  and was never in git (`designs/README.md`). Now that work happens in
+  that folder, one `git add` of everything would have taken it along.

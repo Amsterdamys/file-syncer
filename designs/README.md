@@ -26,7 +26,8 @@ it.
 
 It is **not in this repository**: with its pictures, its interactive
 preview and its packages it is about 800 MB. It lies in the owner's
-main checkout, in `designs/latest/` (open `index.html` there), with one
+copy of this repository, in `designs/latest/`, which `.gitignore`
+names (open `index.html` there), with one
 package each for Activity, auto-sync folders, the order of the devices,
 the check for duplicates and the tutorial. It was made before sharing
 by link, Recent files and the list of texts were built: those have no
