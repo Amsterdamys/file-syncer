@@ -26,9 +26,25 @@ if [ ! -f "$app/Contents/Info.plist" ]; then
   exit 1
 fi
 
-if xattr -r "$app" 2>/dev/null | grep -q com.apple.quarantine; then
-  xattr -dr com.apple.quarantine "$app"
-  echo "Allowed: $app"
-else
+# How many files in the app carry the mark. The whole list is counted on
+# purpose: a search that stops at the first find ("grep -q") closes the
+# pipe while xattr still writes, xattr then ends with an error, and with
+# "pipefail" that read as "no mark" on every app with more than a few
+# files (seen on 2.10.0, 2027-01-01).
+marked() {
+  { xattr -r "$app" 2>/dev/null || true; } | grep -c com.apple.quarantine || true
+}
+
+if [ "$(marked)" -eq 0 ]; then
   echo "Nothing to do: $app is not held back."
+  exit 0
 fi
+
+xattr -dr com.apple.quarantine "$app" || true
+left="$(marked)"
+if [ "$left" -ne 0 ]; then
+  echo "Could not allow $app: $left of its files still carry the mark." >&2
+  echo "Try again with: sudo $0 \"$app\"" >&2
+  exit 1
+fi
+echo "Allowed: $app"

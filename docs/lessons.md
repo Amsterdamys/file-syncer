@@ -1519,6 +1519,17 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   of. Ask for a number (`| grep -c …`) or for one named field, and keep
   identifiers inside the script that needs them.
 
+- **`… | grep -q` under `set -o pipefail` can say "no" to a "yes".**
+  `grep -q` leaves at the first find and closes the pipe; a program that
+  still writes then ends with an error (141), and with `pipefail` the
+  whole test counts as failed. `tool/allow_mac.sh` asked `xattr -r "$app"
+  | grep -q com.apple.quarantine` this way: on a small folder it worked,
+  on the real app (228 lines from `xattr`) it answered "Nothing to do"
+  and left all 114 marks, so `make allow` did nothing on a downloaded
+  2.10.0 (2027-01-01). Count instead (`grep -c`, which reads to the end),
+  and after changing something look again whether it changed. A script
+  like this is tried on a copy of the real thing, not on a folder of
+  three files.
 - **In zsh `log` is the shell's own command,** not macOS's: `log show …`
   ends with "too many arguments". Write `/usr/bin/log show --start … --end
   … --info --predicate 'process == "Finder"'`: that is how to see
