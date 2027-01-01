@@ -355,7 +355,11 @@ and the bearer are, and no command here may print them.
   with Android 17, 2026-12-10), and `adb install -r` worked as over the
   cable. `adb mdns services` says whether a phone offers it at all. A
   phone that is only "on Wi-Fi" is not reachable: say so to the owner
-  at once, with the switch's name.
+  at once, with the switch's name. A phone that never allowed this Mac
+  must be paired once (**Pair device with pairing code**, then
+  `adb pair`). **The switch as a tile** in the quick settings panel, so
+  that the owner turns it on and off in one tap: the small app in
+  `tool/wireless_debug_tile/`, with its README.
 - **"App not installed" and nothing more, on a Samsung** (One UI 8.5,
   the published 1.3.0, 2026-12-07). Android's box for every failed
   install: it names no reason. Check the published file first

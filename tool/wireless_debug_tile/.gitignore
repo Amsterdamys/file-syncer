@@ -1,0 +1,7 @@
+# Made by Gradle and the build; local.properties holds the SDK path of
+# the computer that builds.
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties

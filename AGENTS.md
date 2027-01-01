@@ -95,7 +95,10 @@ reaches strangers with the next release: `docs/releasing.md`.
   `make_icons.sh` (every icon file from the approved drawings),
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
   and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
-  check the Swift part by running the app).
+  check the Swift part by running the app), `wireless_debug_tile/` (a
+  small Android app of its own, not part of File Syncer: a quick
+  settings tile that switches the phone's wireless debugging, so that
+  builds go onto a phone without a cable).
 - `designs/screenshots/` holds pictures of the apps as they are, with a
   page that says what each shows and how it was taken. The scripts that
   paint them are `app/test_pictures/` (`stage.dart` says how; they are not
