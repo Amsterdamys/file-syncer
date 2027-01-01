@@ -3,10 +3,11 @@ import { createCanvas, Path2D, loadImage } from '@napi-rs/canvas';
 import { fileURLToPath } from 'node:url';
 import { translate,english } from './locale.mjs';
 export const W=1600,H=900;
-export const ink='#201C3A', accent='#5144BD', violet='#6654DA', paper='#FFFAEF',
-  light='#EBE7FF', butter='#FFCE62', peach='#FF8C60', green='#087D60',
-  bg='#F7F7F4', ui='#181C26', muted='#596172', edge='#D9DCE2';
-export const logo=await loadImage(fileURLToPath(new URL('../redesign/assets/app-icon-1024.png',import.meta.url)));
+// Preserve the film's paper, accent and gestures. Iris belongs to the app screens.
+export const ink='#201C3A', accent='#5B3BB3', violet='#6654DA', paper='#FFFAEF',
+  light='#F3EFFF', butter='#FFCE62', peach='#FF8C60', green='#007A58',
+  bg='#FAF9FD', ui='#2A224F', muted='#54506B', edge='#E8E4F4';
+export const logo=await loadImage(fileURLToPath(new URL('../redesign/assets/app-icon.svg',import.meta.url)));
 export const clamp=x=>Math.max(0,Math.min(1,x)), lerp=(a,b,t)=>a+(b-a)*t;
 export const phase=(t,a,b)=>clamp((t-a)/(b-a));
 export function ease(t,a,b){const u=phase(t,a,b);return u*u*(3-2*u)}

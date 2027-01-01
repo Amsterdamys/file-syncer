@@ -11,6 +11,7 @@ import {appLocales} from './locale.mjs';
 const source = realpathSync(fileURLToPath(new URL('.', import.meta.url)));
 const projectAssets = resolve(source, '../../app/assets/tutorial');
 const starts = chapters.map(c => c.start);
+const keepAudio = process.env.VIDEO_KEEP_AUDIO === '1';
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-nostdin','-v','error','-xerror','-n',...args],
   {encoding:'utf8', stdio:['ignore','pipe','inherit']});
 
@@ -68,11 +69,13 @@ function pack(target, check, selected = Object.values(appLocales)) {
     music ??= master.music;
     assert.equal(master.music, music, 'Different soundtrack in ' + locale);
     // Align keyframes to chapter boundaries for seeking in a native player.
-    if (encode) ffmpeg('-threads','2','-i',video,'-map','0:v:0','-map','0:a:0','-map_chapters','0',
+    if (encode) ffmpeg('-threads','2','-i',video,
+      ...(keepAudio ? ['-i',join(projectAssets,locale,'tutorial.mp4')] : []),
+      '-map','0:v:0','-map',keepAudio?'1:a:0':'0:a:0','-map_chapters','0',
       '-filter_threads','2','-vf','scale=1280:720:flags=lanczos,format=yuv420p',
       '-c:v','libx264','-profile:v','high','-level:v','3.1','-threads:v','4',
       '-preset','slow','-crf','28','-g',String(2*fps),'-force_key_frames',starts.join(','),
-      '-c:a','aac','-b:a','96k','-movflags','+faststart',movie);
+      ...(keepAudio ? ['-c:a','copy'] : ['-c:a','aac','-b:a','96k']),'-movflags','+faststart',movie);
     const result = inspect(movie);
     // The playback copies carry the music at a lower rate than the masters:
     // it must be one soundtrack for all of them, not the masters' bytes.

@@ -4,6 +4,28 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-28. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Iris tutorial · local build 2.10.0+25 at 6cdf3611
+
+The [refreshed film](../designs/video/README.md) shows the Devices tab,
+one recipient row, outline icons and pale transfer panels. Android 13
+and newer can ask for notifications on first launch. The old request
+for all files is gone from the film. The five steps, cue boundaries,
+chapter times and AAC audio match the preceding playback copies.
+
+The release APK contained all ten [tutorial assets](../app/assets/tutorial/manifest.json).
+The 42 tutorial and player tests passed. The review player ran offline
+in Chrome on macOS. On the Android 15 emulator, a clean guest showed
+the notification prompt, both setup options and the tutorial. The
+updated APK opened the English, Russian and Serbian Latin posters,
+chapters and video. English captions were visible during photo selection
+and transfer. No personal pairing, live transfer or release was needed.
+
+The Xiaomi was unavailable over USB and wireless debugging. Check the
+updated build there and verify playback on iOS, macOS and Windows.
+Native sound, interruptions and caption clearance on smaller screens
+still need checking. The Windows view is an illustration based on the
+shared desktop controls.
+
 ## The stores: prepared in the code, nothing uploaded (2026-12-28)
 
 `docs/stores.md` (the whole road), `docs/decisions.md`, "The stores:
@@ -128,8 +150,8 @@ which looks at no colour); the new app icon on any system's home
 screen, dock or taskbar (the files were looked at, and macOS keeps an
 old icon in notifications for a while: `docs/lessons.md`).
 
-**Left as it was:** the tutorial film is the violet and pink of before
-2026-12-25, with tiles.
+**At release** the tutorial still showed the old device tiles. The local
+Iris revision above updates the film for the next build.
 
 **One scene of the painter of the pictures fails** ("the order of the
 devices, phone" in `app/test_pictures/home_test.dart`: it taps a key
@@ -258,11 +280,8 @@ middle of a batch; no file is lost.
   The other pages have the new colours and drawings from the palette
   and were looked at only as painted pictures.
 
-**Still violet:** the tutorial film (`designs/video/`,
-`app/assets/tutorial/`) with its first frame, which also still shows
-the tiles of devices, and `designs/redesign/assets/app-icon-1024.png`,
-which the film uses. The app's icon itself is blue on every system, and
-the two pictures of the README are the new ones.
+That build kept the earlier film and poster. The current renderer reads
+the Iris SVG instead of the old `app-icon-1024.png`.
 
 **Seen on the Xiaomi** (test version 2.7.9, installed over the app):
 Home in blue with the list (six devices: three rows show under the
@@ -433,10 +452,6 @@ the app by itself: it was opened over `adb`.
 
 **Known to be imperfect:**
 
-- **The tutorial film still says "Tap Allow file access"** in step 1
-  (about 0:22 to 0:25, in all three languages and in the captions).
-  Android 11 and newer no longer show that page. Flagged in
-  `designs/video/README.md`; the film itself is not changed.
 - **A file picked with Files or Folders has no small picture and no
   View file in Activity** afterwards, as on an iPhone: no path of it is
   kept.

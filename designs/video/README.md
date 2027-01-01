@@ -5,7 +5,7 @@
 For future edits, use the project skill [`$file-syncer-video`](../../.agents/skills/file-syncer-video/SKILL.md).
 Its [production brief](../../.agents/skills/file-syncer-video/references/production.md) records the owner's choices, screen and timing dependencies, and review procedure.
 
-An Android user takes a photo and sends it to a Windows laptop over home Wi-Fi.
+An Android user takes a photo and sends it to a Windows laptop over home Wi-Fi. The walkthrough uses the light Iris interface from File Syncer 2.10.0, build 25.
 All three editions run for 75 seconds at 1920 × 1080 and 30 fps, with H.264 video, the same stereo AAC music and eight chapters. Each video includes localized on-screen instructions and app controls. The matching WebVTT captions are optional.
 
 | App language | Full HD | Captions | Poster |
@@ -26,30 +26,26 @@ they are on the same Wi-Fi and skip to step 4.
 |---|---|
 | 0:00 | Take the photo. |
 | 0:06.5 | Before you start, connect both devices to the same Wi-Fi. |
-| 0:13 | **1. Install File Syncer.** Get the [Windows and Android installers](https://github.com/Amsterdamys/file-syncer#download) and allow file access on Android. |
-| 0:25.5 | **2. Set up your first device.** Start on your phone or PC. Choose **This is my first device** on just one, then open **Settings** and choose **Add a device**. In the video we start on Windows, where this button is under **This PC**. |
-| 0:39.5 | **3. Pair the other device.** On the other device, choose **Add to my devices**, enter the six digits shown on the first device and choose **Join**. Choose **Done** on both. |
-| 0:51.5 | **4. Choose a photo.** Check the recipient, tap **Send file** and pick the photo. |
-| 1:01.5 | **5. Send the photo.** Review the details and tap **Send**. On Windows, open the photo in **Downloads** → **File Syncer**. |
+| 0:13 | **1. Install File Syncer.** Get the [Windows and Android installers](https://github.com/Amsterdamys/file-syncer#download) and allow notifications if Android asks. |
+| 0:25.5 | **2. Set up your first device.** Start on your phone or PC. Choose **Set up my first device** on just one. In this example, choose **Settings → Devices → Add another device** on Windows. Keep the code visible. |
+| 0:39.5 | **3. Pair the other device.** On the phone, choose **Join my devices**, enter the six digits from the PC and choose **Join devices**. Choose **Done** on both. |
+| 0:51.5 | **4. Choose a photo.** Tap the laptop under **Send to** and look for the checkmark. Tap **Media**, select the photo and confirm with **Add (1)** in the illustrated Android picker. |
+| 1:01.5 | **5. Send the photo.** File Syncer checks for duplicates. Verify the laptop and filename, then tap **Send 1 new file**. On Windows, open the photo in **Downloads → File Syncer**. |
 | 1:12 | For your next photo, repeat steps 4 and 5. |
 
 ## What the viewer sees
 
-> **Flagged 2026-12-22, not changed in the film:** step 1 shows and says
-> "Tap Allow file access" (about 0:22 to 0:25, all three languages, and
-> the captions). The app no longer asks for file access on Android 11
-> and newer; Android 10 and older still ask. See
-> [the decision](../../docs/decisions.md) "No access to all files on
-> Android, and no Recent files there".
+The illustrations follow the [current app references](https://github.com/Amsterdamys/file-syncer/tree/6cdf3611/designs/screenshots), [setup flow](https://github.com/Amsterdamys/file-syncer/blob/6cdf3611/app/lib/src/circle_screens.dart), [localized labels](https://github.com/Amsterdamys/file-syncer/blob/6cdf3611/app/lib/src/l10n.dart) and [file review](https://github.com/Amsterdamys/file-syncer/blob/6cdf3611/app/lib/src/review_page.dart). Windows uses the same desktop controls as the Mac inside a Windows frame. The Android phone offers Files, Text, Media and Folders. Computers offer Recent, Files, Text and Folders.
 
-These are illustrations based on the [2.0.0 release](https://github.com/Amsterdamys/file-syncer/tree/v2.0.0), including its [setup flow](https://github.com/Amsterdamys/file-syncer/blob/v2.0.0/app/lib/src/circle_screens.dart) and [localized labels](https://github.com/Amsterdamys/file-syncer/blob/v2.0.0/app/lib/src/l10n.dart).
+Android 11 and later skip the old file access screen. The notification prompt illustrates an Android 13 or later first launch. The prompt depends on Android version and previous permission choices.
+
 The devices use the public sample names and pairing digits. Leave the code open on your first device and use the six digits it displays.
 
-The walkthrough assumes a first install, one computer, automatic saving and the default Windows folder. The download page, system dialogs, permissions and file picker are simplified. For the complete steps and installation warnings, see [Install](https://github.com/Amsterdamys/file-syncer#install). No device recordings or live transfers were used to make the movie.
+The walkthrough assumes a first install, one computer, one new photo, automatic saving and the default Windows folder. The download page, system dialogs, permissions and picker are simplified. The Android confirmation label can vary. If the file is already present, the review and final action can differ from the example. For installation warnings, see [Install](https://github.com/Amsterdamys/file-syncer#install). The movie uses editable illustrations. No live device recordings or transfers were used.
 
 ## Edit and render
 
-On macOS, use Node.js, npm, FFprobe and an FFmpeg build with libx264 and AAC. The lettering uses Avenir Next, Helvetica Neue and Arial. Keep the [app icon](../redesign/assets/app-icon-1024.png) in its existing relative location. The baseline used Node 26.11.1, npm 11.20.0 and FFmpeg 9.0.2.
+On macOS, use Node.js, npm, FFprobe and an FFmpeg build with libx264 and AAC. The lettering uses Avenir Next, Helvetica Neue and Arial. Keep the [app icon](../redesign/assets/app-icon.svg) in its existing relative location. The baseline used Node 26.11.1, npm 11.20.0 and FFmpeg 9.0.2. The Iris refresh used FFmpeg 9.1.
 
 Run `npm ci` here on a clean checkout. Then choose the command for the task.
 
@@ -63,6 +59,19 @@ Run `npm ci` here on a clean checkout. Then choose the command for the task.
 | Refresh [the project's playback package](../../app/assets/tutorial/manifest.json) | `npm run assets` |
 | Check caption timing and compare the device files against the masters and manifest | `npm run check` |
 | Check the offline browser player with Playwright Core and Chrome | `npm run check:player` |
+
+### Keeping the recording for a visual change
+
+For a visual revision with the same duration, first preserve the existing masters and playback copies. From this folder run the following commands. The two rendering commands reuse the original AAC streams at their respective bitrates. This keeps the exact performance, chords and mix even if the FFmpeg encoder has changed.
+
+```sh
+npm run captions
+VIDEO_KEEP_AUDIO=1 npm run rebuild
+VIDEO_KEEP_AUDIO=1 npm run assets
+npm run check
+```
+
+Verify each old and new pair by comparing the output of `ffmpeg -v error -i movie.mp4 -map 0:a:0 -c:a copy -f hash -hash sha256 -`. Omit `VIDEO_KEEP_AUDIO` when changing the score or duration.
 
 For a draft, provide your own output filenames. These examples leave the current masters in place.
 
@@ -91,11 +100,19 @@ When changing timing, keep the video chapters, score, captions and player chapte
 
 ## Device exports
 
-The [device package](../../app/assets/tutorial/) contains one 1280 × 720 MP4 per language, with a keyframe at every chapter. [The exporter](export.mjs) copies the audio, captions and chapter timings and generates a JPEG poster for each language. To make an independent package without replacing the project files, run `node export.mjs ../tutorial-export` with a fresh output folder. Verify it with `node export.mjs --check ../tutorial-export`.
+The [device package](../../app/assets/tutorial/) contains one 1280 × 720 MP4 per language, with a keyframe at every chapter. [The exporter](export.mjs) uses the v2.2.0 playback profile (H.264 High 3.1, CRF 28, AAC-LC stereo at 96 kb/s). It preserves captions and chapter timings and generates a JPEG poster for each language. To make an independent package without replacing the project files, run `node export.mjs ../tutorial-export` with a fresh output folder. Verify it with `node export.mjs --check ../tutorial-export`.
 
-Look up the selected app language code in `manifest.json`. The keys are `en`, `ru` and `sr`. Paths are relative to the manifest, including the `sr-Latn` folder for `sr`. Each entry includes chapter times in milliseconds, byte size and the MP4 SHA-256 checksum. The package is separate from the Flutter application. App integration and native playback checks are still pending.
+Look up the selected app language code in `manifest.json`. The keys are `en`, `ru` and `sr`. Paths are relative to the manifest, including the `sr-Latn` folder for `sr`. Each entry includes chapter times in milliseconds, byte size and the MP4 SHA-256 checksum. [The app](https://github.com/Amsterdamys/file-syncer/blob/6cdf3611/app/pubspec.yaml) bundles these paths. Earlier checkouts can predate the native player. Check the target before building. A media refresh alone does not update installed apps.
+
+The historical V03 walkthrough in the design checkout also contains an English playback copy. Where that folder exists, first verify that its archive matches the approved files. After refreshing English, copy the three files from `app/assets/tutorial/en/` into `designs/latest/assets/`, sync the embedded caption track with `node build.cjs --pages` in `designs/latest/`, then run `python3 package.py` and `python3 package.py --check` there. Review the changed entries and keep unrelated design work out of the archive.
 
 ## Revision record
+
+**Iris · 2.10.0, build 25 · 6cdf3611** — The five steps, chapter cuts, soundtrack, cue times, opening scene and photo remain the same. The icon, device list, action cards, setup screens, review and progress now follow the Iris design. Two instructions changed within their existing shots. Notifications replace the obsolete file access request on current Android phones, and the first Settings tab is Devices.
+
+**14 December 2026 · v2.2.0** — Light scheme in all three languages. Updated permissions, both setup roles, code entry, the selected device tile, the four phone actions, the system photo picker, the duplicate check and progress on both devices. Retained the opening photograph, same-Wi-Fi check, five steps, original score, eight chapters and 25 aligned cues. The native player still needs a playback check with the refreshed files.
+
+Reviewed frames from the Full HD masters and playback copies at phone size. Verified all three masters against the original soundtrack, checked the playback manifest and chapter keyframes, and tested the offline player in Chrome on macOS. The five pauses, language changes, replay, skip, continuous playback and narrow layout passed. The English handoff copy passed playback and caption checks in both a light phone preview and a dark desktop preview. The film stays light in both.
 
 **13 December 2026 · v2.0.0** — Approved Android-to-Windows example with the screen-facing phone, the shared Wi-Fi check, five steps and the choice of either device first. All three languages use the same animation and score. Checked all masters and device exports, synchronized captions, localized chapters, audio identity, offline language switching, pause points and narrow browser layout on macOS. The Flutter asset list was left unchanged.
 

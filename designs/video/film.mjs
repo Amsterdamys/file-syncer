@@ -5,7 +5,7 @@ import { c,W,H,ink,accent,violet,light,paper,butter,peach,green,ui,muted,edge,bo
 import { intro,front,photo,cat } from './studio.mjs';
 import { phone,laptop,icon } from './devices.mjs';
 import { steps, chapters } from './chapters.mjs';
-import {stepNumber,translate,english} from './locale.mjs';
+import {stepNumber,translate,english,paragraphs} from './locale.mjs';
 
 const orange='#EF7940',softGreen='#E0F3EB',softInk='#59556C';
 const boardX=658,top=112,center=1129;
@@ -17,22 +17,22 @@ const tasks=[
   ],
   [
     [25.5,'Choose one device.','You can start with your phone','or your computer.'],
-    [31.8,'Open Settings.','Look at the top of the window.'],
-    [34.5,'Click Add a device.','Find it under This PC.']
+    [31.8,'Open Settings.','Click the gear at the top right.'],
+    [34.5,'Click “Add another device”.','Find it on the Devices tab.']
   ],
   [
-    [39.5,'Tap Add to my devices.','In this example, the phone','joins the PC.'],
+    [39.5,'Join from your phone.',...paragraphs.joinPrompt],
     [42.5,'Enter the six digits.','Use the code shown on','your first device.'],
-    [46.08,'Tap Join, then Done.','Keep the code window open.']
+    [46.08,'Tap “Join devices”.','Keep the code window open.']
   ],
   [
-    [51.5,'Select your PC.','Under Send to, make sure your','computer is checked.'],
-    [55,'Tap Send file.','This opens the file picker.'],
-    [57.6,'Tap your photo.','Find it in Recent files.']
+    [51.5,'Select your PC.','Under “Send to”, tap your PC.','Look for the checkmark.'],
+    [55,'Tap Media.','This opens your photos and videos.'],
+    [57.6,'Choose your photo.','Tap the photo, then “Add (1)”.']
   ],
   [
-    [61.5,'Check the details.','Confirm the recipient and photo.'],
-    [64,'Tap Send.','Look at the bottom of the screen.'],
+    [61.5,'Review the photo.','File Syncer checks for duplicates','before sending.'],
+    [64,'Tap “Send 1 new file”.','Look at the bottom of the screen.'],
     [68.25,'Open the photo on your PC.','The default folder is','Downloads  ›  File Syncer.']
   ]
 ];
@@ -79,10 +79,10 @@ function stepBoard(t,step){
     const isNow=i===active;
     const finished=i<active||(i===2&&t>=[25.28,37.78,51.24,61.22,70.98][step]);
     if(step===0&&i===0&&t>=15.44)hint=['Allow network access on your','home Wi-Fi if prompted.'];
-    if(step===0&&i===2&&t>=21.85){label='Tap Allow file access.';hint=['Turn it on in Android settings.']}
-    if(step===1&&i===0&&t>=28.5)hint=['On this device only, choose','“This is my first device”.'];
+    if(step===0&&i===2&&t>=21.85){label='Allow notifications.';hint=['If Android asks, tap “Allow”.']}
+    if(step===1&&i===0&&t>=28.5)hint=['On this device only, choose','“Set up my first device”.'];
     if(step===1&&i===2&&t>=37.6)hint=['Leave the code window open.'];
-    if(step===2&&i===2&&t>=48.67)hint=['Choose Done on both devices.'];
+    if(step===2&&i===2&&t>=48.67){label='Tap Done.';hint=['On both devices.']}
     if(step===4&&i===1&&t>=66){label='Sending over Wi-Fi…';hint=[]}
     if(step===4&&i===1&&t>=68.25)label='Photo sent.';
     if(i<2)line(90,y+31,90,y+111,finished?'#A2D3C2':'#DFDAD1',2.2);
@@ -247,7 +247,7 @@ function pair(t){
     text('Windows PC',-75,-145,26,ink);
     shadow(22,9,()=>box(-194,-99,388,198,21,'white'));
     if(!done){
-      copy('Add a device',0,-51,27,muted,'center');
+      copy('Add another device',0,-51,27,muted,'center',356);
       text('483 920',0,20,66,accent,700,'center','Arial',333,4);
       const digits=Math.min(6,Math.floor((t-44)/.35)+1);
       if(digits>0&&digits<7)alpha(1-ease(t,45.96,46.39),()=>{
@@ -267,12 +267,16 @@ function pair(t){
   })
 }
 function choose(t){
-  phone(center,702,1.17,t)
+  // Pull back from the chosen PC to show Media in the full four-card grid.
+  // Keep the photo and the system picker's bottom confirmation in view.
+  const reveal=ease(t,54.25,55.06);
+  phone(center,lerp(673,507,reveal),lerp(1.109,.768,reveal),t)
 }
 function send(t){
   if(t<66){
-    const s=1.109;
-    phone(center,lerp(673,322,ease(t,63.8,64.39)),s,t)
+    const reveal=ease(t,63.8,64.39);
+    // Frame the complete file row above Send and leave the caption inset clear.
+    phone(center,lerp(673,330,reveal),lerp(1.109,1.035,reveal),t)
   }else if(t<68.25){
     const u=ease(t,66,68.25);
     wifi(1129,178,52,accent);
@@ -294,7 +298,7 @@ function recap(t){
   logoTag(98,114,66,'white');
   copy('Next time on the same Wi-Fi',98,296,49,'#F1EDFF','left',1195);
   title('Repeat steps 4 and 5.',91,411,105,'white','left',1175);
-  copy('Choose your photo and tap Send.',98,554,49,'#FFEBAB','left',1117);
+  copy('Select your PC, tap Media and send.',98,554,49,'#FFEBAB','left',1117);
   copy('github.com/Amsterdamys/file-syncer',99,750,34,'#EEE9FF');
   const k=pop(t,72,72.66);
   cat(1394,1295-340*k,.91,t,-.2);

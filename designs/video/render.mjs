@@ -28,13 +28,17 @@ if(still){
   const chapters=join(dir,'chapters.ffmeta');
   writeFileSync(chapters,chapterMetadata());
   const output=resolve(process.argv[2]||basename+'.mp4');
-  execFileSync(process.execPath,[fileURLToPath(new URL('./sound.mjs',import.meta.url)),wav],{stdio:'inherit'});
+  // For a visual revision, retain every AAC packet from the approved master.
+  const keepAudio=process.env.VIDEO_KEEP_AUDIO==='1';
+  const original=fileURLToPath(new URL('./'+basename+'.mp4',import.meta.url));
+  if(keepAudio && output===original)throw Error('Use npm run rebuild to stage the video before replacing its audio source.');
+  if(!keepAudio)execFileSync(process.execPath,[fileURLToPath(new URL('./sound.mjs',import.meta.url)),wav],{stdio:'inherit'});
   const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y',
     '-f','rawvideo','-pix_fmt','rgba','-s',width+'x'+height,'-framerate',String(fps),'-i','pipe:0',
-    '-i',wav,'-f','ffmetadata','-i',chapters,'-map','0:v','-map','1:a','-map_chapters','2',
+    '-i',keepAudio?original:wav,'-f','ffmetadata','-i',chapters,'-map','0:v','-map','1:a:0','-map_chapters','2',
     '-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
     '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
-    '-c:v','libx264','-preset','fast','-crf','16','-c:a','aac','-b:a','192k',
+    '-c:v','libx264','-preset','fast','-crf','16',...(keepAudio?['-c:a','copy']:['-c:a','aac','-b:a','192k']),
     '-metadata','title=File Syncer | '+movieTitle,'-movflags','+faststart',output],
     {stdio:['pipe','inherit','inherit']});
   const closed=once(ff,'close');
@@ -46,6 +50,7 @@ if(still){
   ff.stdin.end();
   const [code]=await closed;
   if(code!==0)throw new Error('ffmpeg exited with status '+code);
-  unlinkSync(wav);unlinkSync(chapters);rmdirSync(dir);
+  if(!keepAudio)unlinkSync(wav);
+  unlinkSync(chapters);rmdirSync(dir);
   console.log(output)
 }

@@ -27,8 +27,8 @@ to install File Syncer.
 Open File Syncer on your phone.
 
 00:00:22.500 --> 00:00:25.500
-Tap “Allow file access”.
-Turn it on in Android settings.
+If Android asks about notifications,
+tap “Allow”.
 
 00:00:25.500 --> 00:00:28.500
 Step 2. Start on your phone or PC.
@@ -42,7 +42,7 @@ On just one device, choose
 Open Settings in File Syncer.
 
 00:00:34.500 --> 00:00:37.600
-Under Setup, click “Add another device”.
+Under Devices, click “Add another device”.
 
 00:00:37.600 --> 00:00:39.500
 Leave the code window open.

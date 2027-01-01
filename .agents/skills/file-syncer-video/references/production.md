@@ -2,18 +2,19 @@
 
 ## Owner-approved direction
 
-The 13 December 2026 baseline illustrates File Syncer v2.0.0. Use these decisions for continuity. Follow the owner's newer instructions and the actual target app when either changes.
+The current film follows File Syncer 2.10.0, build 25 at 6cdf3611. Earlier editions used v2.2.0 and v2.0.0. Keep the approved sequence and music for design-only updates. Always check the latest requested revision and app screens first.
 
 - Open with the illustrated man photographing the orange cat. Keep the approved landscape phone, screen facing the viewer, live cat preview, right thumb on the shutter and four fingers together behind the phone. Preserve the natural grip and use the same cat photo in the picker, transfer and result.
 - Show both devices connected to the same Wi-Fi immediately after the photo and before setup. Use the same fictional network name on both devices, two connections to one router and visible success marks.
 - Keep the five numbered steps easy to follow. Show one action at a time, with a steady layout, a top progress strip, a checklist on the left and one highlighted control on the right. Keep warm cream, violet, orange focus and green completion colors. Leave time to read each action. Avoid long cinematic transitions.
-- Either device can go first. Show phone **or** computer, then use Windows as the example. Only one device chooses “This is my first device”. The other joins it. Keep initial setup separate from everyday sending. Show which device displays the code and which enters it. End with where the file arrived and what to repeat next time.
+- Either device can go first. Show phone **or** computer, then use Windows as the example. Only one device chooses “Set up my first device”. Show Settings → Devices → Add another device there and Join my devices on the new one. Keep initial setup separate from everyday sending. Show which device displays the code and which enters it. End with where the file arrived and what to repeat next time.
+- On modern Android, allow notifications if prompted. Android 11 and later skip the old file access page. Use the light Iris device list with outline icons, a status label, a tick on the right and pale progress panels. Follow `app/lib/src/design.dart` and `app/lib/src/line_art.dart`. Tap the laptop to select it even if there is just one. Android shows Files, Text, Media and Folders. Use Media for the cat, confirm the picture in the system picker, show the pre-send check and tap Send 1 new file. Desktop has Recent, Files, Text and Folders.
 - Keep the 2D editable artwork, original motion, positions and shot lengths across languages. Adapt line breaks and type sizes for Russian and Serbian Latin. Keep literal filenames, product names, installer names and URLs. Use the repository's public examples only. The sample pairing digits are `483 920`.
 - Keep the original instrumental “Sunny Side” unless asked to replace it. It uses real sampled Kawai grand piano, plucked double bass and restrained strings. The lively pulse comes from the playing. Avoid arcade tones, bright electronic beeps, repetitive drums, hiss, swishes, clicks and a sleepy ambient feel. No narration in this cut. Music provenance and CC0 source links are in the video README.
 
 ## Verify the target
 
-Read the app version in `app/pubspec.yaml`. Use `git show v2.0.0:app/lib/src/l10n.dart` to inspect the illustrated release without switching branches. Substitute the requested tag or read the target working files directly. Read only relevant paths. For changes since the baseline a useful starting point is `git diff v2.0.0 -- README.md app/lib/src`.
+Read the app version in `app/pubspec.yaml`. Use `git show 6cdf3611:app/lib/src/l10n.dart` to inspect the illustrated release without switching branches. Substitute the requested tag or read the target working files directly. Check `git show 6cdf3611:designs/screenshots/README.md` for the source of the screenshots and how the system and Windows controls are illustrated. Read only relevant paths. For changes since the baseline a useful starting point is `git diff 6cdf3611 -- README.md app/lib/src`.
 
 | Question | Source in the target revision |
 |---|---|
@@ -27,7 +28,7 @@ Treat screenshots and design handoffs as references. The illustrated UI simplifi
 
 ## Editing map
 
-Paths below are in `designs/video/`. The animation uses Node, `@napi-rs/canvas` and FFmpeg with libx264, AAC and FFprobe. The baseline was produced on macOS with Avenir Next, Helvetica Neue and Arial. Font substitutions can change layout. The app icon lives at `../redesign/assets/app-icon-1024.png`. Rendering works offline once dependencies are installed.
+Paths below are in `designs/video/`. The animation uses Node, `@napi-rs/canvas` and FFmpeg with libx264, AAC and FFprobe. The baseline was produced on macOS with Avenir Next, Helvetica Neue and Arial. Font substitutions can change layout. The app icon lives at `../redesign/assets/app-icon.svg`. Rendering works offline once dependencies are installed.
 
 | Edit | Where to work |
 |---|---|
@@ -49,7 +50,7 @@ Use `npm run preview -- 40.5` to see the join screen, for example. Check adjacen
 - The current film is 75 seconds at 30 fps, with 2,250 frames, eight chapters and 25 aligned cues per language. These are baseline values. Use the new behavior to decide the scope of future changes. The current timeline is in `chapters.mjs` and the video README.
 - When retiming, also move absolute scene cuts, action and progress times, hotspot pulses, animated digits, the recap and the poster capture time (currently 5.1 seconds). Keep chapter cuts on frame boundaries. The score uses 35 bars at 112 BPM in 4/4. Its length check ties the chart to the film duration. Rework the melody, harmony and closing phrase together when changing length.
 - For a different number of steps, update the progress strip, checklist indices and completion times, title, localized step counters, recap and the HTML player. Check the chapter buttons and time labels, pause boundaries, next/skip behavior, duration, captions and the player test's shortcut assumption. The shortcut currently starts the last two transfer steps.
-- Use the same cue times and placement in every VTT, including the high caption over the bottom Send button. Keep the tracks continuous. The player needs embedded copies for local playback. Run `npm run captions` after edits.
+- Use the same cue times and placement in every VTT, including the high captions over the bottom Add and Send buttons. Keep the tracks continuous. The player needs embedded copies for local playback. Run `npm run captions` after edits.
 - The app resolves system default to an existing language. English uses `File-Syncer.mp4`, Russian uses `File-Syncer.ru.mp4`, and the app key `sr` uses `File-Syncer.sr-Latn.mp4`. For a new language, update `appLocales`, localized helpers and text, every necessary font and width, VTT, player options, language routing, messages, embedded captions and tests. Check the app's script and fallback behavior.
 
 ## Review and delivery
@@ -64,5 +65,5 @@ npm install --prefix "$tools_dir" --no-save --ignore-scripts playwright-core@1.6
 NODE_PATH="$tools_dir/node_modules" npm run check:player
 ```
 
-- Masters are 1080p. Each `app/assets/tutorial/<locale>/` has a 720p H.264 fast-start MP4, JPEG poster and VTT. The manifest uses app keys `en`, `ru`, `sr` with paths relative to the manifest. Keep these paths stable for the eventual player. `npm run check` checks the media and caption files, chapter times, audio equality and manifest. Compare visuals separately.
+- Masters are 1080p. Each `app/assets/tutorial/<locale>/` has a 720p H.264 fast-start MP4, JPEG poster and VTT. The manifest uses app keys `en`, `ru`, `sr` with paths relative to the manifest. Use the playback profile (CRF 28, AAC-LC stereo at 96 kb/s). Check audio identity among the three masters and separately among the three smaller encodes. Keep the existing paths for the native player. When updating the separate design walkthrough where it exists, follow the video README for its English copy. `npm run check` checks the media and caption files, chapter times, audio equality and manifest. Compare visuals separately.
 - For a standalone candidate package, run `node export.mjs /path/to/new-folder` with a fresh output path outside `designs/video` and an existing parent. Check it with `node export.mjs --check /path/to/new-folder`. The design-handoff ZIP has its own explicit allowlist. Keep tutorial delivery separate from that archive.
